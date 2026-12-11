@@ -7,7 +7,10 @@ from django.test import SimpleTestCase, TestCase
 
 from . import straddle
 from .market_contracts import MARKET_TZ
-from .models import OptionOISnapshot, User
+from django.core.cache import cache
+
+from . import straddle_recorder
+from .models import OptionOISnapshot, StraddleMinute, User
 from .oi_recorder import SPOT_KEYS
 
 DAY = dt.date(2026, 11, 20)
@@ -159,8 +162,11 @@ class StraddleViewTests(TestCase):
 
     def test_the_view_checks_the_user_and_the_inputs(self):
         self.assertEqual(self.client.get("/api/straddle/?index=nifty&expiry=2026-11-24").status_code, 400)
-        bad_index = self.client.get("/api/straddle/?index=bankex&expiry=2026-11-24", **self.headers)
-        self.assertEqual((bad_index.status_code, bad_index.json()["message"]), (400, "Select NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY or SENSEX."))
+        bad_index = self.client.get("/api/straddle/?index=niftyit&expiry=2026-11-24", **self.headers)
+        self.assertEqual((bad_index.status_code, bad_index.json()["message"]),
+                         (400, "Select NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX or BANKEX."))
+        bankex = self.client.get("/api/straddle/?index=bankex&expiry=2026-11-24", **self.headers)
+        self.assertEqual((bankex.status_code, bankex.json()["label"]), (200, "BANKEX"))
         bad_day = self.client.get("/api/straddle/?index=nifty&expiry=2026-11-24&day=yesterday", **self.headers)
         self.assertEqual((bad_day.status_code, bad_day.json()["message"]), (400, "Select a valid day."))
 
@@ -169,3 +175,168 @@ class StraddleViewTests(TestCase):
         with patch("backend.straddle.live_point", return_value=None):
             data = self.client.get(f"/api/straddle/?index=nifty&expiry={EXPIRY}&day={DAY}", **self.headers).json()
         self.assertEqual((data["type"], data["label"], data["current"]["atm"]), ("success", "NIFTY", 25500.0))
+
+
+def minute_rows(day, count, start=dt.time(9, 15), atm=25500.0):
+    rows = []
+    for n in range(count):
+        straddle_price = 200.0 - n
+        rows.append(StraddleMinute(
+            index_key="nifty", expiry=EXPIRY, minute=dt.datetime.combine(day, start) + dt.timedelta(minutes=n), spot=25490.0 + n,
+            spot_close=25400.0, synthetic=25495.0 + n, atm=atm, ce=100.0 - n, pe=100.0, ce_oi=1000.0 + n, pe_oi=2000.0,
+            ce_avg=101.0, pe_avg=99.0, vix=13.5,
+            lines={"ATM": [atm, 100.0 - n, atm, 100.0, straddle_price], "OTM1": [atm + 50, 60.0, atm - 50, 55.0, 115.0]}))
+    return rows
+
+
+class MinuteSeriesTests(TestCase):
+    def setUp(self):
+        straddle.clear_cache()
+        StraddleMinute.objects.bulk_create(minute_rows(DAY, 5))
+        OptionOISnapshot.objects.bulk_create(snapshots(dt.datetime.combine(DAY, dt.time(9, 18)), 25490, prices_around(25500)))
+
+    def at(self, hour, minute):
+        return dt.datetime.combine(DAY, dt.time(hour, minute), tzinfo=MARKET_TZ)
+
+    def test_minute_recordings_draw_the_day_with_vwap_oi_vix_and_a_strike_table(self):
+        with patch("backend.straddle.live_point") as live:
+            payload = straddle.straddle_payload("nifty", EXPIRY, now=self.at(16, 0))
+        live.assert_not_called()
+        series = payload["series"]
+        self.assertEqual(payload["source"], "1min")
+        self.assertEqual(len(series["times"]), 5)
+        self.assertEqual(series["times"][1] - series["times"][0], 60)
+        self.assertEqual(series["lines"]["ATM"], [200.0, 199.0, 198.0, 197.0, 196.0])
+        self.assertEqual((series["vwap"][0], series["vix"][0], series["ceOi"][2], series["peOi"][2]), (200.0, 13.5, 1002.0, 2000.0))
+        current = payload["current"]
+        self.assertEqual((current["atm"], current["ce"], current["pe"]), (25500.0, 96.0, 100.0))
+        otm1 = next(row for row in current["rows"] if row["key"] == "OTM1")
+        self.assertEqual((otm1["ceStrike"], otm1["peStrike"], otm1["total"]), (25550.0, 25450.0, 115.0))
+        # The strike table comes from the latest OI snapshot: ATM ±5, with ATM and the cheapest straddle flagged.
+        table = payload["table"]
+        self.assertEqual([row["strike"] for row in table], [25250.0 + 50 * n for n in range(11)])
+        self.assertEqual([row["strike"] for row in table if row["atm"]], [25500.0])
+        self.assertEqual([row["strike"] for row in table if row["lowest"]], [25500.0])
+        self.assertEqual(table[5]["ceOi"], 1000)
+        self.assertEqual(payload["closeWindow"], {"from": int(self.at(15, 0).timestamp()), "to": int(self.at(15, 30).timestamp())})
+
+    def test_new_minutes_rebuild_the_cached_series(self):
+        with patch("backend.straddle.live_point", return_value=None):
+            straddle.straddle_payload("nifty", EXPIRY, now=self.at(16, 0))
+            StraddleMinute.objects.bulk_create(minute_rows(DAY, 2, start=dt.time(9, 20)))
+            payload = straddle.straddle_payload("nifty", EXPIRY, now=self.at(16, 0))
+        self.assertEqual(len(payload["series"]["times"]), 7)
+
+    def test_live_point_extends_the_minutes_and_brings_its_own_table(self):
+        live = straddle.point(int(self.at(9, 21).timestamp()), STRIKES, prices_around(25550), 25552,
+                              {(25550.0, "CE"): 7.0}, {(25550.0, "CE"): 40.0, (25550.0, "PE"): 41.0})
+        live["table"] = [{"strike": 25550.0, "atm": True}]
+        with patch("backend.straddle.live_point", return_value=live):
+            payload = straddle.straddle_payload("nifty", EXPIRY, now=self.at(9, 21))
+        self.assertTrue(payload["live"])
+        self.assertEqual((payload["series"]["atm"][-1], payload["series"]["vwap"][-1], payload["series"]["ceOi"][-1]), (25550.0, 81.0, 7.0))
+        self.assertEqual(payload["table"], [{"strike": 25550.0, "atm": True}])
+        self.assertNotIn("table", payload["current"])
+
+    def test_the_closing_window_follows_the_new_fno_close_and_expiry_day(self):
+        friday, expiry = dt.date(2026, 12, 11), dt.date(2026, 12, 15)
+        window = straddle.close_window(friday, expiry)
+        self.assertEqual(dt.datetime.fromtimestamp(window["from"], MARKET_TZ).time(), dt.time(15, 15))
+        self.assertEqual(dt.datetime.fromtimestamp(window["to"], MARKET_TZ).time(), dt.time(15, 45))
+        on_expiry = straddle.close_window(expiry, expiry)
+        self.assertEqual(dt.datetime.fromtimestamp(on_expiry["to"], MARKET_TZ).time(), dt.time(15, 30))
+
+
+def option_frame(name="NIFTY", expiries=(EXPIRY, dt.date(2026, 12, 1), dt.date(2026, 12, 8), dt.date(2026, 12, 29)), exchange="NFO"):
+    rows = [{"name": name, "expiry": pd.Timestamp(expiry), "strike": strike, "exchange": exchange, "instrument_type": kind,
+             "tradingsymbol": f"{name}{expiry:%y%m%d}{int(strike)}{kind}", "lot_size": 65}
+            for expiry in expiries for strike in STRIKES for kind in ("CE", "PE")]
+    return pd.DataFrame(rows)
+
+
+class RecorderTests(TestCase):
+    def setUp(self):
+        prices = prices_around(25600)
+
+        class Client:
+            calls = []
+
+            def quote(self, *names):
+                self.calls.append(len(names))
+                quotes = {}
+                for name in names:
+                    if name == SPOT_KEYS["nifty"]:
+                        quotes[name] = {"last_price": 25602.5, "ohlc": {"close": 25500.0}}
+                    elif name == straddle_recorder.VIX_KEY:
+                        quotes[name] = {"last_price": 14.2}
+                    elif name.startswith("NFO:NIFTY"):
+                        symbol = name.split(":", 1)[1]
+                        strike, kind = float(symbol[11:-2]), symbol[-2:]
+                        quotes[name] = {"last_price": prices[(strike, kind)], "oi": 500, "average_price": prices[(strike, kind)] + 1}
+                return quotes
+        self.client = Client()
+        self.frame = option_frame()
+
+    def record(self, moment):
+        with patch("backend.straddle_recorder.catalogue", return_value=self.frame), \
+                patch("backend.straddle_recorder.paced_broker_call", lambda cache_id, call: call()):
+            return straddle_recorder.record_straddles(now=moment, client=self.client)
+
+    def test_each_minute_saves_three_expiries_and_the_watch_strip(self):
+        moment = dt.datetime(2026, 11, 20, 10, 31, 50, tzinfo=MARKET_TZ)
+        self.assertEqual(self.record(moment), 3)
+        rows = list(StraddleMinute.objects.order_by("expiry"))
+        self.assertEqual([row.expiry for row in rows], [EXPIRY, dt.date(2026, 12, 1), dt.date(2026, 12, 8)])
+        first = rows[0]
+        self.assertEqual((first.minute, first.atm, first.spot, first.spot_close, first.vix), (dt.datetime(2026, 11, 20, 10, 31), 25600.0, 25602.5, 25500.0, 14.2))
+        self.assertEqual((first.ce, first.pe, first.ce_oi, first.ce_avg + first.pe_avg), (40.0, 40.0, 500, 82.0))
+        self.assertEqual(first.lines["ATM"], [25600.0, 40.0, 25600.0, 40.0, 80.0])
+        watch = cache.get(straddle_recorder.WATCH_KEY)
+        self.assertEqual(list(watch["indices"]), ["nifty"])
+        entry = watch["indices"]["nifty"]
+        self.assertEqual((entry["expiry"], entry["straddle"], entry["change"], entry["changePct"], entry["pctOfSpot"]),
+                         ("2026-11-24", 80.0, 102.5, 0.4, round(80 / 25602.5 * 100, 2)))
+        # Spot and VIX first, then every chosen strike in one batch; a rerun in the same minute updates the rows.
+        self.assertEqual(self.client.calls[0], len(SPOT_KEYS) + 1)
+        self.assertEqual(self.record(moment), 3)
+        self.assertEqual(StraddleMinute.objects.count(), 3)
+
+    def test_nothing_is_recorded_outside_the_fno_session(self):
+        self.assertEqual(self.record(dt.datetime(2026, 11, 20, 16, 1, tzinfo=MARKET_TZ)), 0)
+        self.assertEqual(self.record(dt.datetime(2026, 11, 20, 9, 14, tzinfo=MARKET_TZ)), 0)
+        self.assertFalse(StraddleMinute.objects.exists())
+
+
+class WatchAndExpiryTests(TestCase):
+    def setUp(self):
+        StraddleMinute.objects.bulk_create(minute_rows(DAY, 3))
+
+    def test_the_watch_strip_reads_the_recorder_and_falls_back_to_the_database(self):
+        now = dt.datetime.combine(DAY, dt.time(16, 0), tzinfo=MARKET_TZ)
+        recorded = straddle.watch_payload(now)
+        self.assertEqual([entry["index"] for entry in recorded["indices"]], ["nifty"])
+        entry = recorded["indices"][0]
+        self.assertEqual((entry["straddle"], entry["dte"], entry["spot"], entry["changePct"]), (198.0, 4, 25492.0, 0.36))
+        cache.set(straddle_recorder.WATCH_KEY, {"at": 1, "vix": 12.0, "indices": {
+            "sensex": {"index": "sensex", "expiry": "2026-11-26", "straddle": 300.0},
+            "nifty": {"index": "nifty", "expiry": "2026-11-24", "straddle": 90.0}}})
+        live = straddle.watch_payload(now)
+        self.assertEqual([(entry["index"], entry["dte"]) for entry in live["indices"]], [("nifty", 4), ("sensex", 6)])
+        self.assertEqual(live["vix"], 12.0)
+
+    def test_three_expiries_are_offered(self):
+        with patch("backend.straddle.catalogue", return_value=option_frame()):
+            result = straddle.straddle_expiries("nifty", today=DAY)
+        self.assertEqual(result["expiries"], ["2026-11-24", "2026-12-01", "2026-12-08"])
+        self.assertEqual(result["recorded"], ["2026-11-24"])
+
+
+class StrikeTableTests(SimpleTestCase):
+    def test_the_table_flags_atm_and_the_cheapest_straddle(self):
+        prices = {(25450.0, "CE"): 90.0, (25450.0, "PE"): 30.0, (25500.0, "CE"): 60.0, (25500.0, "PE"): 55.0,
+                  (25550.0, "CE"): 35.0, (25550.0, "PE"): 90.0}
+        table = straddle.strike_table([25450.0, 25500.0, 25550.0], prices, {(25500.0, "PE"): 9.0}, 25500.0)
+        self.assertEqual([(row["strike"], row["straddle"], row["atm"], row["lowest"]) for row in table],
+                         [(25450.0, 120.0, False, False), (25500.0, 115.0, True, True), (25550.0, 125.0, False, False)])
+        self.assertEqual(table[1]["peOi"], 9.0)
+        self.assertEqual(straddle.strike_table([25450.0], prices, {}, 25500.0), [])

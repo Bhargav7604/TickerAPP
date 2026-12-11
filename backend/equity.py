@@ -5,6 +5,7 @@ import math
 import re
 import time
 import weakref
+from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -21,6 +22,11 @@ from .views import protected
 
 IST = ZoneInfo("Asia/Kolkata")
 MAX_CONTRACTS = 50
+CONTRACT_LOOKUP_LIMIT = 200  # one contracts call resolves every saved watchlist (10 lists of up to 50, deduplicated)
+# Chart interval -> (Kite interval, seconds a fetched chart stays fresh)
+CHART_INTERVALS = {"1": ("minute", 30), "5": ("5minute", 60), "15": ("15minute", 120), "day": ("day", 900)}
+INTRADAY_LOOKBACK_DAYS = 7   # intraday charts show the latest session within a week, so weekends and holidays still chart
+DAILY_LOOKBACK_DAYS = 180
 # The two shared broker caches: REST quotes and REST candle history. Each paces its own calls across all workers.
 QUOTE_CACHE_ID = 2
 HISTORY_CACHE_ID = 3
@@ -29,7 +35,7 @@ BROKER_LOCK_SECONDS = 15     # longest one fetch may hold its cache's lock
 BROKER_WAIT_STEPS = 12       # 12 × 0.1 s a request waits for another worker's fetch
 BROKER_RETENTION = 600       # entries older than this are gone, as before
 BROKER_ERROR_COOLDOWN = 5    # after a broker error, wait before trying again
-INDEX_OPTION_EXCHANGES = {"NIFTY": "NFO", "BANKNIFTY": "NFO", "FINNIFTY": "NFO", "MIDCPNIFTY": "NFO", "SENSEX": "BFO"}
+INDEX_OPTION_EXCHANGES = {"NIFTY": "NFO", "BANKNIFTY": "NFO", "FINNIFTY": "NFO", "MIDCPNIFTY": "NFO", "SENSEX": "BFO", "BANKEX": "BFO"}
 
 
 def stock_derivative_mask(frame):
@@ -93,10 +99,22 @@ def contract(row):
     }
 
 
-def read_ids(request):
+def contract_records(rows):
+    """contract() for a whole frame at once: the futures list has ~600 rows, and iterrows was most of its time."""
+    if rows.empty:
+        return []
+    return pd.DataFrame({
+        "id": rows["exchange"] + ":" + rows["tradingsymbol"], "symbol": rows["tradingsymbol"],
+        "underlying": rows["name"], "kind": rows["instrument_type"],
+        "expiry": rows["expiry"].dt.strftime("%Y-%m-%d"), "strike": rows["strike"].astype(float),
+        "lotSize": rows["lot_size"].astype(int), "tickSize": rows["tick_size"].astype(float),
+    }).to_dict("records")
+
+
+def read_ids(request, limit=MAX_CONTRACTS):
     ids = list(dict.fromkeys(filter(None, request.GET.get("ids", "").split(","))))
-    if len(ids) > MAX_CONTRACTS or any(len(value) > 100 for value in ids):
-        raise ValueError("Select no more than 50 contracts.")
+    if len(ids) > limit or any(len(value) > 100 for value in ids):
+        raise ValueError(f"Select no more than {limit} contracts.")
     return ids
 
 
@@ -144,7 +162,7 @@ def option_contracts(rows, params, index_options=False):
     if page < 0 or page > 10000:
         raise ValueError("Invalid options page.")
     rows = rows.sort_values(["strike", "instrument_type"])
-    return JsonResponse({"type": "success", "contracts": [contract(row) for _, row in rows.iloc[page * 49:(page + 1) * 49].iterrows()],
+    return JsonResponse({"type": "success", "contracts": contract_records(rows.iloc[page * 49:(page + 1) * 49]),
                          "total": len(rows), "asOf": market_today().isoformat(),
                          "filters": {"indices" if index_options else "stocks": stocks, "expiries": expiries, "strikes": strikes,
                                      "underlying": underlying, "expiry": expiry, "strike": strike}})
@@ -158,7 +176,7 @@ def contracts(request, index_options=False):
         return auth
     try:
         rows = catalogue(index_options)
-        ids = read_ids(request)
+        ids = read_ids(request, CONTRACT_LOOKUP_LIMIT)
         if ids:
             rows = rows[(rows["exchange"] + ":" + rows["tradingsymbol"]).isin(ids)]
         else:
@@ -178,7 +196,7 @@ def contracts(request, index_options=False):
         rows = rows.sort_values(["name", "expiry", "strike", "instrument_type"])
         total = len(rows)
         limit = 1000 if not index_options and request.GET.get("kind", "FUT") == "FUT" else 50
-        return JsonResponse({"type": "success", "contracts": [contract(row) for _, row in rows.head(limit).iterrows()],
+        return JsonResponse({"type": "success", "contracts": contract_records(rows.head(limit)),
                              "total": total, "asOf": market_today().isoformat(),
                              "message": "" if total else "No matching contracts. The daily instrument catalogue may need refreshing."})
     except ValueError as exc:
@@ -294,6 +312,25 @@ def cached_broker_result(cache_id, session, keys, ttl, fetch):
     return {key: value for key, value in entries.items() if key in names}
 
 
+def paced_broker_call(cache_id, call, wait=8.0):
+    """One broker call taken in turn with every worker's cached fetches (same lock and pace), for background jobs
+    that must not be skipped. Raises TimeoutError when the broker stays busy for `wait` seconds."""
+    lock, pace = f"broker:{cache_id}:lock", f"broker:{cache_id}:next"
+    deadline = time.time() + wait
+    while True:
+        now = time.time()
+        if now >= (safe_get(pace) or 0) and safe_add(lock, 1, BROKER_LOCK_SECONDS):
+            try:
+                safe_set(pace, now + BROKER_PACE[cache_id], 60)
+                return call()
+            finally:
+                safe_set(pace, time.time() + BROKER_PACE[cache_id], 60)
+                safe_delete(lock)
+        if now >= deadline:
+            raise TimeoutError("The broker stayed busy.")
+        time.sleep(0.05)
+
+
 def cache_retry_ms(cache_id, entries, keys, ttl):
     """None when every key is fresh; else how soon the browser should ask again (until the next allowed fetch)."""
     now = time.time()
@@ -334,28 +371,48 @@ def quotes(request, index_options=False):
         return failure("Quotes unavailable. Check the broker session and market-data access in admin.", 503)
 
 
-def candle_response(row):
-    """Today's five-minute candles for one contract, through the shared rate-limited cache."""
+def chart_interval(request):
+    value = request.GET.get("interval", "5")
+    if value not in CHART_INTERVALS:
+        raise ValueError("Select a 1, 5 or 15 minute or a daily chart.")
+    return value
+
+
+def candle_response(row, interval="5"):
+    """Candles for one contract through the shared rate-limited cache: the latest session's 1, 5 or 15 minute
+    candles (today's while the market is open; the last trading day before it opens, on weekends and holidays),
+    or about six months of daily candles."""
     client, session = broker()
     if not client:
         return JsonResponse({"type": "success", "candles": [], "message": "Connect Zerodha to load the chart."})
+    kite_interval, ttl = CHART_INTERVALS[interval]
     now = dt.datetime.now(IST)
-    start = now.replace(hour=9, minute=15, second=0, microsecond=0)
-    close = fno_close(now.date())
-    end = min(now, now.replace(hour=close.hour, minute=close.minute, second=0, microsecond=0))
-    if end < start or now.weekday() >= 5:
-        return JsonResponse({"type": "success", "candles": [], "message": "No candles for today's session yet."})
-    key = row["exchange"] + ":" + row["tradingsymbol"] + ":ohlc:" + now.date().isoformat()
+    if interval == "day":
+        start = (now - timedelta(days=DAILY_LOOKBACK_DAYS)).replace(hour=0, minute=0, second=0, microsecond=0)
+        end = now
+    else:
+        start = (now - timedelta(days=INTRADAY_LOOKBACK_DAYS)).replace(hour=9, minute=15, second=0, microsecond=0)
+        close = fno_close(now.date())
+        end = min(now, now.replace(hour=close.hour, minute=close.minute, second=0, microsecond=0))
+    key = f"{row['exchange']}:{row['tradingsymbol']}:{kite_interval}:{now.date().isoformat()}"
+
     def fetch(_):
-        candles = client.historical_data(int(row["instrument_token"]), start, end, "5minute", oi=True)
+        candles = [candle for candle in client.historical_data(int(row["instrument_token"]), start, end, kite_interval, oi=True)
+                   if number(candle.get("close")) is not None and number(candle.get("volume")) is not None]
+        if interval != "day" and candles:
+            session_day = max(candle["date"].date() for candle in candles)
+            candles = [candle for candle in candles if candle["date"].date() == session_day]
         return {key: [{"time": int(candle["date"].timestamp()), "close": number(candle.get("close")),
                        "open": number(candle.get("open")), "high": number(candle.get("high")),
                        "low": number(candle.get("low")),
                        "volume": number(candle.get("volume")) / int(row["lot_size"])}
-                      for candle in candles if number(candle.get("close")) is not None and number(candle.get("volume")) is not None]}
-    entries = cached_broker_result(HISTORY_CACHE_ID, session, [key], 60, fetch)
-    return JsonResponse({"type": "success", "symbol": row["tradingsymbol"], "candles": entries.get(key, {}).get("data") or [],
-                         "retryAfterMs": cache_retry_ms(HISTORY_CACHE_ID, entries, [key], 60),
+                      for candle in candles]}
+    entries = cached_broker_result(HISTORY_CACHE_ID, session, [key], ttl, fetch)
+    candles = entries.get(key, {}).get("data") or []
+    session_day = (pd.Timestamp(candles[-1]["time"], unit="s", tz="Asia/Kolkata").date().isoformat()
+                   if candles and interval != "day" else None)
+    return JsonResponse({"type": "success", "symbol": row["tradingsymbol"], "interval": interval, "candles": candles,
+                         "session": session_day, "retryAfterMs": cache_retry_ms(HISTORY_CACHE_ID, entries, [key], ttl),
                          "message": "" if key in entries else "Loading chart. Please wait."})
 
 
@@ -369,7 +426,7 @@ def history(request, index_options=False):
         ids = read_ids(request)
         if len(ids) != 1:
             raise ValueError("Select one contract for the chart.")
-        return candle_response(selected_rows(ids, index_options).iloc[0])
+        return candle_response(selected_rows(ids, index_options).iloc[0], chart_interval(request))
     except ValueError as exc:
         return failure(str(exc))
     except Exception:

@@ -13,7 +13,7 @@ test("Index Options opens all three index selectors, without futures or order co
   await waitFor(() => expect(screen.getAllByRole("button", { name: /^View NIFTY/ })).toHaveLength(6));
   expect(screen.getByRole("heading", { name: "Index Options" })).toBeInTheDocument();
   expect(screen.getByRole("main")).not.toHaveClass("eq-terminal");
-  expect(screen.getByRole("button", { name: "Open terminal view" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Pro view" })).toHaveAttribute("aria-pressed", "false");
   expect(within(screen.getByLabelText("Option index")).getAllByRole("option").map(option => option.value)).toEqual(["NIFTY", "BANKNIFTY", "SENSEX"]);
   expect(screen.queryByRole("button", { name: /^(All futures|Futures|Buy|Sell|Place order)$/i })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /^View .*FUT/ })).not.toBeInTheDocument();
@@ -61,14 +61,14 @@ test("BFO watchlists persist separately from equity watchlists", async () => {
   expect(await screen.findByRole("button", { name: /^View SENSEX/ })).toBeInTheDocument();
 });
 
-test("mobile index row expands the matching depth panel", async () => {
+test("mobile index row opens the matching depth and chart in a sheet", async () => {
   window.innerWidth = 390;
   render(<Equity indexOptions api={makeEquityPreviewApi(true)} username="demo" />);
   fireEvent.click((await screen.findAllByRole("button", { name: /^View NIFTY/ }))[1]);
   expect(screen.getByRole("complementary", { name: "Market depth" })).toHaveTextContent("NIFTY");
   expect(screen.getByRole("complementary", { name: "Market depth" })).toHaveTextContent("PE");
   await waitFor(() => expect(screen.getByTestId("equity-chart")).toHaveTextContent("27 candles"));
-  fireEvent.click(screen.getByRole("button", { name: "Collapse market depth" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close details" }));
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
 
@@ -91,7 +91,7 @@ test("index API uses separate endpoints and preserves BFO identifiers", async ()
   await api.history("BFO:SENSEXCE");
   expect(request.mock.calls.map(call => call[0])).toEqual([
     "index-options/contracts/?kind=options&underlying=SENSEX",
-    "index-options/quotes/?ids=BFO%3ASENSEXCE", "index-options/history/?ids=BFO%3ASENSEXCE",
+    "index-options/quotes/?ids=BFO%3ASENSEXCE", "index-options/history/?ids=BFO%3ASENSEXCE&interval=5",
   ]);
 });
 

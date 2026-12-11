@@ -271,3 +271,60 @@ class EquityTests(TestCase):
         response = self.client.get("/api/equity/history/", {"ids": "NFO:RELIANCE0FUT"}, **self.headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["candles"], [{"time": int(now.timestamp()), "open": 99, "high": 102, "low": 98, "close": 101, "volume": 3}])
+
+
+class ChartIntervalAndLookupTests(TestCase):
+    """Charts in 1/5/15 minute or daily candles, showing the last session when the market is shut; one contracts
+    call resolves every watchlist."""
+
+    def setUp(self):
+        EquityTests.setUp(self)
+
+    def kite(self, candles):
+        client = Mock()
+        client.historical_data.return_value = candles
+        return client
+
+    @patch("backend.equity.dt")
+    @patch("backend.equity.cached_broker_result")
+    @patch("backend.equity.broker")
+    def test_a_weekend_chart_shows_the_last_session_only(self, broker, cached, clock):
+        ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+        saturday = dt.datetime(2026, 12, 12, 10, 0, tzinfo=ist)
+        clock.datetime.now.return_value = saturday
+        thursday = dt.datetime(2026, 12, 10, 15, 25, tzinfo=ist)
+        friday = [dt.datetime(2026, 12, 11, 9, 15, tzinfo=ist), dt.datetime(2026, 12, 11, 15, 25, tzinfo=ist)]
+        candle = lambda when: {"date": when, "open": 99, "high": 102, "low": 98, "close": 101, "volume": 1500}
+        client = self.kite([candle(thursday), *map(candle, friday)])
+        broker.return_value = (client, "test-session")
+        cached.side_effect = lambda cache_id, session, keys, ttl, fetch: {key: {"data": value, "at": time.time()} for key, value in fetch(keys).items()}
+        body = self.client.get("/api/equity/history/", {"ids": "NFO:RELIANCE0FUT", "interval": "15"}, **self.headers).json()
+        self.assertEqual([candle["time"] for candle in body["candles"]], [int(when.timestamp()) for when in friday])
+        self.assertEqual(body["session"], "2026-12-11")
+        self.assertEqual(client.historical_data.call_args.args[3], "15minute")
+        self.assertEqual(client.historical_data.call_args.args[1].date(), dt.date(2026, 12, 5))
+
+    @patch("backend.equity.dt")
+    @patch("backend.equity.cached_broker_result")
+    @patch("backend.equity.broker")
+    def test_daily_candles_cover_months_and_bad_intervals_are_refused(self, broker, cached, clock):
+        ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+        clock.datetime.now.return_value = dt.datetime(2026, 12, 11, 12, 0, tzinfo=ist)
+        days = [dt.datetime(2026, 12, day, tzinfo=ist) for day in (9, 10, 11)]
+        client = self.kite([{"date": when, "open": 1, "high": 2, "low": 1, "close": 2, "volume": 500} for when in days])
+        broker.return_value = (client, "test-session")
+        cached.side_effect = lambda cache_id, session, keys, ttl, fetch: {key: {"data": value, "at": time.time()} for key, value in fetch(keys).items()}
+        body = self.client.get("/api/equity/history/", {"ids": "NFO:RELIANCE0FUT", "interval": "day"}, **self.headers).json()
+        self.assertEqual(len(body["candles"]), 3)
+        self.assertIsNone(body["session"])
+        self.assertEqual(client.historical_data.call_args.args[3], "day")
+        self.assertEqual(client.historical_data.call_args.args[1].date(), dt.date(2026, 6, 14))
+        self.assertEqual(self.client.get("/api/equity/history/", {"ids": "NFO:RELIANCE0FUT", "interval": "2"}, **self.headers).status_code, 400)
+
+    def test_contract_lookup_takes_every_watchlist_in_one_call(self):
+        ids = ",".join(f"NFO:TEST{i}" for i in range(150))
+        self.assertEqual(self.client.get("/api/equity/contracts/", {"ids": ids}, **self.headers).status_code, 200)
+        too_many = ",".join(f"NFO:TEST{i}" for i in range(201))
+        response = self.client.get("/api/equity/contracts/", {"ids": too_many}, **self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["message"], "Select no more than 200 contracts.")

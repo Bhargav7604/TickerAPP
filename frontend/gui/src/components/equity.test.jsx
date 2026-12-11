@@ -1,56 +1,18 @@
 import React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Equity from "./equity";
 import { makeEquityPreviewApi } from "../equityFixtures";
 import { equityPollDelay, futuresForMonth, readEquityPreferences } from "../equityData";
 import { ThemeProvider } from "../theme";
 import Navbar from "./navbar";
 
-jest.mock("./equityChart", () => ({ __esModule: true, default: ({ contract, candles }) => <div data-testid="equity-chart">{contract.symbol} / {candles.length} candles</div> }));
-
-jest.mock("./straddleView", () => ({ __esModule: true, default: ({ api }) => <h2>Straddle view / {api.name}</h2> }));
+jest.mock("./equityChart", () => ({ __esModule: true, default: ({ contract, candles, interval, onInterval }) => <div data-testid="equity-chart">
+  {contract.symbol} / {candles.length} candles / {interval}<button onClick={() => onInterval("day")}>Daily candles</button></div> }));
 
 beforeEach(() => { localStorage.clear(); window.innerWidth = 1440; });
 
-test("Equity opens on the Straddles tab, which swaps the market watch for the straddle view and back", async () => {
-  render(<Equity api={makeEquityPreviewApi()} username="demo" straddleApi={{ name: "straddles" }} />);
-  expect(await screen.findByRole("heading", { name: "Straddle view / straddles" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Straddles" })).toHaveAttribute("aria-pressed", "true");
-  // Straddles comes first in the tab row.
-  const tabs = [...document.querySelectorAll(".eq-watch-tabs > button:not(.eq-icon)")].map(button => button.textContent);
-  expect(tabs).toEqual(["Straddles", "My watchlists", "All futures", "Stock options"]);
-  expect(screen.queryByRole("region", { name: "Equity market watch" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Search stock futures or options" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "My watchlists" }));
-  fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" }));
-  expect(await screen.findByRole("region", { name: "Equity market watch" })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "Straddle view / straddles" })).not.toBeInTheDocument();
-  await waitFor(() => expect(screen.getAllByText("1,408.20").length).toBeGreaterThan(0));   // quotes start
-  fireEvent.click(screen.getByRole("button", { name: "Straddles" }));
-  expect(await screen.findByRole("heading", { name: "Straddle view / straddles" })).toBeInTheDocument();
-  expect(screen.queryByRole("region", { name: "Equity market watch" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "My watchlists" }));
-  expect(screen.getByRole("region", { name: "Equity market watch" })).toBeInTheDocument();
-  await waitFor(() => expect(screen.getAllByText("1,408.20").length).toBeGreaterThan(0));   // quotes resume
-});
-
-test("the Straddles tab stays in the terminal layout, in its own scrolling area under the tabs", async () => {
-  const { container } = render(<Equity api={makeEquityPreviewApi()} username="demo" straddleApi={{ name: "straddles" }} />);
-  const view = await screen.findByRole("heading", { name: "Straddle view / straddles" });
-  expect(container.querySelector("main")).toHaveClass("eq-terminal");
-  expect(view.closest(".eq-straddles")).not.toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "My watchlists" }));
-  expect(container.querySelector(".eq-straddles")).toBeNull();
-  await screen.findByRole("region", { name: "Equity market watch" });
-  fireEvent.click(screen.getByRole("button", { name: "Straddles" }));
-  expect((await screen.findByRole("heading", { name: "Straddle view / straddles" })).closest(".eq-straddles")).not.toBeNull();
-  expect(container.querySelector("main")).toHaveClass("eq-terminal");
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
-});
-
-test("without a straddle feed there is no Straddles tab", async () => {
+test("Equity has no Straddles tab: straddles have their own page", async () => {
   render(<Equity api={makeEquityPreviewApi()} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" }));
   await screen.findByRole("region", { name: "Equity market watch" });
   expect(screen.queryByRole("button", { name: "Straddles" })).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getAllByText("1,408.20").length).toBeGreaterThan(0));
@@ -59,7 +21,6 @@ afterEach(() => { delete document.documentElement.dataset.theme; });
 
 test("watchlist selection remains highlighted when the theme changes", async () => {
   render(<ThemeProvider><Navbar currentPage="equity" /><Equity api={makeEquityPreviewApi()} username="demo" /></ThemeProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" }));
   const selected = await screen.findByRole("button", { name: /View HDFCBANK.*FUT/ });
   await act(async () => { fireEvent.click(selected); });
   expect(selected).toHaveAttribute("aria-pressed", "true");
@@ -73,7 +34,6 @@ test("watchlist selection remains highlighted when the theme changes", async () 
 
 test("read-only watchlist and collapsible depth preserve data", async () => {
   render(<Equity api={makeEquityPreviewApi()} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" }));
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
   await waitFor(() => expect(screen.getAllByText("1,408.20").length).toBeGreaterThan(0));
   expect(screen.queryByRole("complementary", { name: "Market depth" })).not.toBeInTheDocument();
@@ -85,14 +45,64 @@ test("read-only watchlist and collapsible depth preserve data", async () => {
   expect(screen.queryByRole("button", { name: /^(buy|sell|trade|place order)$/i })).not.toBeInTheDocument();
 });
 
-test("mobile row selection expands depth and collapse persists", async () => {
+test("on a phone, tapping a contract opens its depth and chart in a sheet", async () => {
   window.innerWidth = 390;
-  render(<Equity api={makeEquityPreviewApi()} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" }));
+  const api = makeEquityPreviewApi();
+  api.history = jest.fn(api.history);
+  render(<Equity api={api} username="demo" />);
   fireEvent.click(await screen.findByRole("button", { name: /View HDFCBANK.*FUT/ }));
-  expect(screen.getByRole("complementary")).toHaveTextContent("HDFCBANK");
-  fireEvent.click(screen.getByRole("button", { name: "Collapse market depth" }));
-  await waitFor(() => expect(JSON.parse(localStorage.getItem("index-tool-equity-v1:preview")).depthOpen).toBe(false));
+  const sheet = screen.getByRole("dialog", { name: /HDFCBANK.*details/ });
+  expect(sheet.querySelector("aside")).toHaveTextContent("HDFCBANK");
+  expect(await screen.findByTestId("equity-chart")).toHaveTextContent("HDFCBANK");
+  expect(document.body.style.overflow).toBe("hidden");
+  // Phones keep the toolbar short: no column, depth or chart buttons beside the list.
+  ["Customize equity columns", "Market depth", "Open chart", "Close chart"].forEach(name => expect(screen.queryByRole("button", { name })).not.toBeInTheDocument());
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("equity-chart")).not.toBeInTheDocument();
+  expect(document.body.style.overflow).not.toBe("hidden");
+  fireEvent.click(screen.getByRole("button", { name: /View RELIANCE.*FUT/ }));
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close details" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+test("Equity opens in the standard view with labelled tools, a frozen head and one set of tabs", async () => {
+  const { container } = render(<Equity api={makeEquityPreviewApi()} username="demo" />);
+  await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
+  expect(screen.getByRole("main")).not.toHaveClass("eq-terminal");
+  const tools = within(screen.getByRole("group", { name: "Equity tools" }));
+  expect(tools.getAllByRole("button").map(button => button.textContent)).toEqual(["Columns", "Refresh", "Depth", "Chart", "Pro view"]);
+  expect(tools.getByRole("button", { name: "Pro view" })).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("group", { name: "Contract type" })).not.toBeInTheDocument();
+  const head = container.querySelector(".eq-head");
+  expect(head).toHaveClass("page-sticky-head");
+  expect(head).toContainElement(screen.getByRole("group", { name: "Contract lists" }));
+  expect(within(screen.getByRole("group", { name: "Contract lists" })).getAllByRole("button", { pressed: true }).map(button => button.textContent)).toEqual(["My watchlists"]);
+});
+
+test("every saved watchlist loads in one request alongside the futures list", async () => {
+  const api = makeEquityPreviewApi(), contracts = api.contracts;
+  const futures = (await contracts({ kind: "FUT" })).contracts;
+  localStorage.setItem("index-tool-equity-v1:preview", JSON.stringify({ lists: [
+    { id: "a", name: "Banks", ids: [futures[0].id, futures[1].id] }, { id: "b", name: "IT", ids: [futures[2].id, futures[0].id] }] }));
+  api.contracts = jest.fn(contracts);
+  render(<Equity api={api} username="demo" />);
+  await screen.findByRole("button", { name: `View ${futures[0].symbol}` });
+  expect(api.contracts).toHaveBeenCalledTimes(2);
+  expect(api.contracts).toHaveBeenCalledWith({ kind: "FUT" }, expect.anything());
+  expect(api.contracts).toHaveBeenCalledWith({ ids: [futures[0].id, futures[1].id, futures[2].id].join(",") }, expect.anything());
+});
+
+test("the chart interval is passed to the history request and remembered", async () => {
+  const api = makeEquityPreviewApi();
+  api.history = jest.fn(api.history);
+  render(<Equity api={api} username="demo" />);
+  await waitFor(() => expect(screen.getByTestId("equity-chart")).toHaveTextContent("27 candles / 5"));
+  expect(api.history).toHaveBeenLastCalledWith(expect.stringContaining("RELIANCE"), expect.anything(), "5");
+  fireEvent.click(screen.getByRole("button", { name: "Daily candles" }));
+  await waitFor(() => expect(screen.getByTestId("equity-chart")).toHaveTextContent("120 candles / day"));
+  expect(api.history).toHaveBeenLastCalledWith(expect.stringContaining("RELIANCE"), expect.anything(), "day");
+  expect(JSON.parse(localStorage.getItem("index-tool-equity-v1:preview")).interval).toBe("day");
 });
 
 test("search can add only the requested CE contract to an empty named list", async () => {
@@ -125,7 +135,6 @@ test("next month replaces displayed futures without mixing current data", async 
 
 test("column settings hide and reorder desktop metrics", async () => {
   render(<Equity api={makeEquityPreviewApi()} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" }));
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
   fireEvent.click(screen.getByRole("button", { name: "Customize equity columns" }));
   fireEvent.click(screen.getByLabelText("Bid"));
@@ -166,7 +175,6 @@ test("a late chart response cannot overwrite a newly selected contract", async (
     .mockResolvedValue({ candles: [{ time: 1, close: 25, volume: 2 }] });
   render(<Equity api={api} username="demo" />);
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
-  fireEvent.click(screen.getByRole("button", { name: "Open chart" }));
   await waitFor(() => expect(api.history).toHaveBeenCalledTimes(1));
   fireEvent.click(await screen.findByRole("button", { name: /View HDFCBANK.*FUT/ }));
   await waitFor(() => expect(screen.getByTestId("equity-chart")).toHaveTextContent("1 candles"));
@@ -184,7 +192,7 @@ test("Options browses stock, expiry, strike and side without changing an empty w
   const api = makeEquityPreviewApi();
   const metadata = (await api.contracts({ kind: "options", underlying: "HDFCBANK" })).filters;
   render(<Equity api={api} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Options", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Stock options" }));
   await waitFor(() => expect(screen.getAllByRole("button", { name: /^View RELIANCE/ })).toHaveLength(6));
   expect(screen.queryByRole("button", { name: /^View .*FUT/ })).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Option stock"), { target: { value: "HDFCBANK" } });
@@ -207,7 +215,7 @@ test("changing stock resets expiry and strike and ignores late options responses
   api.contracts = jest.fn(params => params.underlying === "HDFCBANK"
     ? new Promise(resolve => { late = resolve; }) : contracts(params));
   render(<Equity api={api} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Options", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Stock options" }));
   await screen.findAllByRole("button", { name: /^View RELIANCE.*CE/ });
   fireEvent.change(screen.getByLabelText("Option strike"), { target: { value: "1400" } });
   await waitFor(() => expect(screen.getAllByRole("button", { name: /^View / })).toHaveLength(2));
@@ -236,7 +244,7 @@ test("options pagination fetches the requested page and preserves filters", asyn
     return params.kind === "options" ? { ...result, total: 60 } : result;
   });
   render(<Equity api={api} username="demo" />);
-  fireEvent.click(screen.getByRole("button", { name: "Options", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Stock options" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Next contracts" })).not.toBeDisabled());
   fireEvent.click(screen.getByRole("button", { name: "Next contracts" }));
   await waitFor(() => expect(api.contracts).toHaveBeenCalledWith(expect.objectContaining({ kind: "options", page: 1 }), expect.anything()));
@@ -249,7 +257,6 @@ test("pending quotes and charts retry promptly instead of waiting a full polling
   api.history = jest.fn().mockResolvedValueOnce({ candles: [], message: "Loading chart. Please wait.", retryAfterMs: 250 }).mockImplementation(history);
   render(<Equity api={api} username="demo" />);
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
-  fireEvent.click(screen.getByRole("button", { name: "Open chart" }));
   await waitFor(() => expect(api.quotes).toHaveBeenCalledTimes(2), { timeout: 1500 });
   await waitFor(() => expect(screen.getByTestId("equity-chart")).toHaveTextContent("27 candles"), { timeout: 1500 });
   expect(api.history).toHaveBeenCalledTimes(2);
@@ -260,7 +267,6 @@ test("refresh preserves a searched contract outside the watchlist", async () => 
   const api = makeEquityPreviewApi(); api.preview = false;
   render(<Equity api={api} username="demo" />);
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
-  fireEvent.click(screen.getByRole("button", { name: "Open chart" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Search stock futures or options" }), { target: { value: "RELIANCE CE" } });
   fireEvent.click((await screen.findAllByRole("button", { name: /^RELIANCE .*CE \/ / }))[0]);
   await waitFor(() => expect(screen.getByTestId("equity-chart")).toHaveTextContent("CE /"));

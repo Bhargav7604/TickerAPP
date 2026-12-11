@@ -10,6 +10,7 @@ OPTION_SPOT_INSTRUMENTS = {
     **SPOT_INSTRUMENTS,
     "finnifty": ("NSE", "NIFTY FIN SERVICE"),
     "midcpnifty": ("NSE", "NIFTY MID SELECT"),
+    "bankex": ("BSE", "BANKEX"),
 }
 
 

@@ -14,7 +14,7 @@ from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result
 from .live_cache import read_feed, remember
 from .market_contracts import MARKET_TZ, market_today
 from .models import OptionOIBaseline, OptionOISnapshot
-from .oi_recorder import OPTION_INDEXES, SPOT_KEYS, is_recording_time, quote_all, select_strikes
+from .oi_recorder import INDEX_CHOICE_MESSAGE, OPTION_INDEXES, SPOT_KEYS, is_recording_time, quote_all, select_strikes
 from .views import protected
 
 RISK_FREE_RATE = 0.065
@@ -234,7 +234,7 @@ def atm_strike(strikes, underlying):
 def parse_request(request, need_interval=False):
     index_key = request.GET.get("index", "nifty")
     if index_key not in OPTION_INDEXES:
-        raise ValueError("Select NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY or SENSEX.")
+        raise ValueError(INDEX_CHOICE_MESSAGE)
     try:
         expiry = dt.date.fromisoformat(request.GET.get("expiry", ""))
     except ValueError:
@@ -357,7 +357,7 @@ def live_quote_fetcher(client):
     """Fetches Zerodha quotes for cache keys "oi|EXCHANGE:SYMBOL" in the shape the OI and Straddle pages share."""
     def fetch(missing):
         raw = quote_all(client, [key[len(LIVE_KEY_PREFIX):] for key in missing])
-        return {LIVE_KEY_PREFIX + name: {"oi": quote.get("oi"), "ltp": quote.get("last_price"),
+        return {LIVE_KEY_PREFIX + name: {"oi": quote.get("oi"), "ltp": quote.get("last_price"), "avg": quote.get("average_price"),
                                          "close": (quote.get("ohlc") or {}).get("close"), "volume": quote.get("volume")}
                 for name, quote in raw.items()}
     return fetch
@@ -512,7 +512,7 @@ def oi_expiries(request):
         return auth
     index_key = request.GET.get("index", "nifty")
     if index_key not in OPTION_INDEXES:
-        return JsonResponse({"type": "error", "message": "Select NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY or SENSEX."}, status=400)
+        return JsonResponse({"type": "error", "message": INDEX_CHOICE_MESSAGE}, status=400)
     try:
         return JsonResponse({"type": "success", **expiries_payload(index_key)})
     except (OSError, KeyError):

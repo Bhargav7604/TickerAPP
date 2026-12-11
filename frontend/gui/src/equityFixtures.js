@@ -57,13 +57,17 @@ export function makeEquityPreviewApi(indexOptions = false) {
       return { type: "success", contracts: rows.slice(0, kind === "FUT" ? 1000 : 50), total: rows.length };
     },
     quotes: async ids => ({ type: "success", status: "sample", quotes: Object.fromEntries(ids.filter(id => quotes[id]).map(id => [id, { ...quotes[id], fetchedAt: Date.now() / 1000 }])) }),
-    history: async id => {
+    history: async (id, signal, interval = "5") => {
       const quote = quotes[id];
       const start = new Date(day); start.setHours(9, 15, 0, 0);
-      const price = i => quote.ltp * (.993 + i * .00026 + Math.sin(i * 1.7) * .00065);
-      return { type: "success", candles: quote ? Array.from({ length: 27 }, (_, i) => {
+      const step = { 1: 60, 5: 300, 15: 900, day: 86400 }[interval] || 300;
+      const count = interval === "day" ? 120 : 27;
+      const first = interval === "day" ? start.getTime() / 1000 - (count - 1) * step : start.getTime() / 1000;
+      const swing = interval === "day" ? .004 : .00065;
+      const price = i => quote.ltp * (.993 + i * .00026 + Math.sin(i * 1.7) * swing);
+      return { type: "success", interval, session: interval === "day" ? null : new Intl.DateTimeFormat("en-CA").format(day), candles: quote ? Array.from({ length: count }, (_, i) => {
         const open = price(i - 1), close = price(i);
-        return { time: start.getTime() / 1000 + i * 300, open, close,
+        return { time: first + i * step, open, close,
           high: Math.max(open, close) + quote.ltp * .00035, low: Math.min(open, close) - quote.ltp * .00025,
           volume: 400 + (i * 173) % 700 };
       }) : [] };

@@ -6,6 +6,10 @@
   background: var(--ui-page); color: var(--ui-ink); font: 12px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 html:has(.eq-terminal) { overflow: hidden; }
+/* The standard view's sticky head groups the toolbar and tabs; in Pro view they are separate rows of the terminal. */
+.eq-terminal .eq-head { display: contents; }
+.eq-terminal .eq-tools { gap: 4px; }
+.eq-terminal .eq-tool { height: 32px; padding: 0 10px; font-size: 12px; }
 .eq-terminal .eq-command { order: 0; flex: none; display: block; min-height: 0; padding: 8px 0; background: var(--ui-page); }
 .eq-terminal .eq-command .eq-heading { min-height: 28px; max-width: none; gap: 12px; flex-wrap: nowrap; }
 .eq-terminal .eq-heading h1 { font-size: 18px; font-weight: 750; color: var(--ui-ink); }
@@ -18,9 +22,6 @@ html:has(.eq-terminal) { overflow: hidden; }
 .eq-terminal .eq-search > svg { width: 15px; }
 .eq-terminal .eq-search-results { top: 36px; }
 .eq-terminal .eq-icon { width: 32px; height: 32px; }
-.eq-terminal .eq-depth-toggle { height: 32px; padding: 0 10px; gap: 6px; margin-left: 0; color: var(--ui-ink); }
-.eq-terminal .eq-depth-toggle.active, .eq-terminal .eq-depth-toggle[aria-expanded="true"] { color: var(--ui-blue); background: var(--ui-selected); border-color: var(--ui-line); }
-.eq-terminal .eq-toolbar > .eq-icon:last-child { margin-left: auto; }
 .eq-terminal .eq-segments { height: 32px; padding: 2px; }
 .eq-terminal .eq-segments button { height: 26px; padding: 0 12px; font-size: 12px; }
 .eq-terminal .eq-option-filters { order: 2; flex: none; padding: 6px 0 8px; gap: 10px; grid-template-columns: repeat(4, minmax(0, 200px)); }
@@ -45,15 +46,19 @@ html:has(.eq-terminal) { overflow: hidden; }
 .terminal-table tr:hover td { background-color: var(--ui-hover); }
 .eq-terminal .terminal-table tr.is-selected td { background-color: var(--ui-selected); }
 .eq-terminal .terminal-table tr.is-selected td:first-child { box-shadow: inset 3px 0 var(--ui-blue); }
-.eq-terminal .terminal-table td.terminal-tick-up { background: var(--eq-tick-up); color: #fff; }
-.eq-terminal .terminal-table td.terminal-tick-down { background: var(--eq-tick-down); color: #fff; }
+/* Changed cells flash: solid for most of a second, then fade. Two animation names alternate per quote update
+   (terminal-beat-0/1) so a cell that changes again restarts its flash. */
+.eq-terminal .terminal-table td.terminal-tick-up { --eq-tick: var(--eq-tick-up); animation: eq-tick-a 1.1s ease-out; }
+.eq-terminal .terminal-table td.terminal-tick-down { --eq-tick: var(--eq-tick-down); animation: eq-tick-a 1.1s ease-out; }
+.eq-terminal .terminal-table td.terminal-beat-1 { animation-name: eq-tick-b; }
+@keyframes eq-tick-a { 0%, 70% { background-color: var(--eq-tick); color: #fff; } 100% { background-color: transparent; } }
+@keyframes eq-tick-b { 0%, 70% { background-color: var(--eq-tick); color: #fff; } 100% { background-color: transparent; } }
 .terminal-table .is-stale td:not(.terminal-symbol) { color: var(--ui-muted); opacity: .7; }
 .terminal-table .terminal-action button { display: flex; align-items: center; justify-content: center; background: none; border: 0; height: 22px; width: 22px; padding: 0; color: var(--ui-muted); }
 .terminal-table .terminal-action button:hover { color: var(--ui-blue); }
 .eq-terminal .eq-table-footer { flex: none; min-height: 28px; padding: 0 10px; font-size: 11px; color: var(--ui-muted); background: var(--ui-subtle); border-top: 1px solid var(--ui-line); }
 .eq-terminal .eq-table-footer .eq-icon { height: 22px; width: 24px; }
 /* The Straddles tab fills the space under the tabs and scrolls on its own, like the market watch. */
-.eq-terminal .eq-straddles { order: 2; flex: 1 1 0; min-height: 0; overflow-y: auto; margin: 0 -16px; }
 /* The tabs sit on top, under the toolbar, as their own strip. */
 .eq-terminal .eq-watch-tabs { order: 1; flex: none; min-height: 36px; gap: 2px; padding: 0 6px; margin: 0 0 6px; flex-wrap: nowrap; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 6px; }
 .eq-terminal .eq-watch-tabs > button:not(.eq-icon) { height: 35px; font-size: 12px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--ui-muted); background: transparent; }
@@ -76,8 +81,6 @@ html:has(.eq-terminal) { overflow: hidden; }
 .eq-terminal .eq-backdrop { z-index: 80; }
 @media (max-width: 900px) {
   .eq-terminal .eq-search { flex: 1; width: auto; min-width: 150px; }
-  .eq-terminal .eq-depth-toggle span { display: none; }
-  .eq-terminal .eq-terminal-chart-toggle span { display: inline; }
 }
 @media (max-width: 700px) {
   .eq-page.eq-terminal { --eq-terminal-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); padding: 0 8px 4px; }
@@ -87,11 +90,10 @@ html:has(.eq-terminal) { overflow: hidden; }
   .eq-terminal .eq-heading h1 { font-size: 15px; }
   .eq-terminal .eq-heading .eq-state, .eq-terminal .eq-readonly { font-size: 11px; }
   .eq-terminal .eq-command .eq-toolbar { flex-wrap: wrap; gap: 4px; }
+  .eq-terminal .eq-icon, .eq-terminal .eq-tool, .eq-terminal .eq-segments { height: 34px; }
   .eq-terminal .eq-search { flex-basis: 100%; height: 34px; margin: 0; }
   .eq-terminal .eq-search input { height: 32px; }
-  .eq-terminal .eq-icon, .eq-terminal .eq-depth-toggle, .eq-terminal .eq-segments { height: 34px; }
   .eq-terminal .eq-segments button { height: 28px; padding: 0 10px; }
-  .eq-terminal .eq-depth-toggle { width: auto; }
   .eq-terminal .eq-workspace.with-depth { grid-template-columns: minmax(0, 1fr); position: relative; }
   .eq-terminal .with-depth .eq-depth { position: absolute; right: 0; top: 0; bottom: 0; width: min(310px, 92%); z-index: 5; background: var(--ui-surface); border-left: 1px solid var(--ui-border); box-shadow: -6px 0 18px var(--ui-shadow); }
   .eq-terminal .with-depth .eq-table-scroll { max-height: none; }
@@ -111,10 +113,7 @@ html:has(.eq-terminal) { overflow: hidden; }
   .eq-page.eq-terminal { --eq-terminal-top: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .eq-terminal .terminal-table td.terminal-tick-up, .eq-terminal .terminal-table td.terminal-tick-down { background: inherit; color: inherit; }
-}
-@media (max-width: 360px) {
-  .eq-terminal .eq-terminal-chart-toggle span { display: none; }
+  .eq-terminal .terminal-table td.terminal-tick-up, .eq-terminal .terminal-table td.terminal-tick-down { animation: none; }
 }
 @media (max-height: 560px) {
   .eq-page.eq-terminal.has-chart { overflow-y: auto; }

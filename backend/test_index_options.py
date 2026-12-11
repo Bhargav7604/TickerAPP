@@ -143,5 +143,6 @@ class IndexOptionsTests(TestCase):
         broker.return_value = (client, "session")
         client.historical_data.return_value = [{"date": now, "close": 101, "volume": 200}]
         data = self.get("history", ids=self.sensex).json()
-        client.historical_data.assert_called_once_with(1012, now.replace(hour=9, minute=15), now, "5minute", oi=True)
+        # The request reaches back a week so a chart opened before 09:15 or on a holiday shows the last session.
+        client.historical_data.assert_called_once_with(1012, (now - dt.timedelta(days=7)).replace(hour=9, minute=15), now, "5minute", oi=True)
         self.assertEqual(data["candles"], [{"time": int(now.timestamp()), "open": None, "high": None, "low": None, "close": 101, "volume": 10}])

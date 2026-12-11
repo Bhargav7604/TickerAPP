@@ -1,4 +1,4 @@
-"""Three-minute open-interest recorder for NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY and SENSEX option chains.
+"""Three-minute open-interest recorder for NIFTY, BANKNIFTY, FINNIFTY, MIDCPNIFTY, SENSEX and BANKEX option chains.
 
 Live quotes are saved every three minutes. Zerodha's 3-minute history then fills
 the rest of the session (late starts, a sleeping laptop) and supplies the previous
@@ -32,7 +32,9 @@ MARKET_OPEN = dt.time(9, 15)
 MARKET_CLOSE = dt.time(15, 30)
 STEP = dt.timedelta(minutes=OI_INTERVAL_MINUTES)
 # Indices with option chains (wider than the futures-based screens, which stay on NIFTY, BANKNIFTY and SENSEX).
-OPTION_INDEXES = {"nifty": "NIFTY", "banknifty": "BANKNIFTY", "finnifty": "FINNIFTY", "midcpnifty": "MIDCPNIFTY", "sensex": "SENSEX"}
+OPTION_INDEXES = {"nifty": "NIFTY", "banknifty": "BANKNIFTY", "finnifty": "FINNIFTY", "midcpnifty": "MIDCPNIFTY", "sensex": "SENSEX",
+                  "bankex": "BANKEX"}
+INDEX_CHOICE_MESSAGE = "Select " + ", ".join(list(OPTION_INDEXES.values())[:-1]) + " or " + list(OPTION_INDEXES.values())[-1] + "."
 SPOT_KEYS = {key: f"{exchange}:{symbol}" for key, (exchange, symbol) in OPTION_SPOT_INSTRUMENTS.items()}
 _history_attempts = {}
 

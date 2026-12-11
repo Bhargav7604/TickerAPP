@@ -6,6 +6,9 @@ export const EQUITY_COLUMNS = [
   { id: "volumeLots", label: "Volume (lots)" }, { id: "oiLots", label: "OI (lots)" },
 ];
 export const DEFAULT_EQUITY_COLUMNS = EQUITY_COLUMNS.map(column => column.id);
+export const CHART_INTERVALS = [["1", "1m", "1-minute"], ["5", "5m", "5-minute"], ["15", "15m", "15-minute"], ["day", "1D", "Daily"]];
+const CHART_INTERVAL_IDS = CHART_INTERVALS.map(([id]) => id);
+export const LOOKUP_BATCH = 150;   // ids per contracts request, well inside a URL's length
 export const formatPrice = value => Number.isFinite(value)
   ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "\u2014";
 export const formatLots = value => Number.isFinite(value)
@@ -52,11 +55,23 @@ export function readEquityPreferences(key, exchanges = ["NFO:"]) {
     if (lists?.length) {
       const columns = [...new Set((value.columns || []).filter(id => DEFAULT_EQUITY_COLUMNS.includes(id)))];
       return { lists, activeList: lists.some(list => list.id === value.activeList) ? value.activeList : lists[0].id,
-        columns: columns.length ? columns : DEFAULT_EQUITY_COLUMNS, depthOpen: value.depthOpen === true };
+        columns: columns.length ? columns : DEFAULT_EQUITY_COLUMNS, depthOpen: value.depthOpen === true,
+        pro: value.pro === true, chartOpen: value.chartOpen !== false, interval: CHART_INTERVAL_IDS.includes(value.interval) ? value.interval : "5" };
     }
-  } catch (error) { /* A damaged or unavailable browser store must not block the terminal. */ }
-  return { lists: [{ id: "default", name: "My watchlist", ids: [] }], activeList: "default", columns: DEFAULT_EQUITY_COLUMNS, depthOpen: false, initialise: true };
+  } catch (error) { /* A damaged or unavailable browser store must not block the page. */ }
+  return { lists: [{ id: "default", name: "My watchlist", ids: [] }], activeList: "default", columns: DEFAULT_EQUITY_COLUMNS, depthOpen: false,
+    pro: false, chartOpen: true, interval: "5", initialise: true };
 }
+
+/** Splits ids into request-sized batches. */
+export function batches(ids, size = LOOKUP_BATCH) {
+  const result = [];
+  for (let start = 0; start < ids.length; start += size) result.push(ids.slice(start, start + size));
+  return result;
+}
+
+/** Unique contracts by id, later rows replacing earlier ones. */
+export const mergeContracts = (...groups) => [...new Map(groups.flat().map(contract => [contract.id, contract])).values()];
 
 export function makeEquityApi(request, namespace = "equity") {
   async function get(route, params, signal) {
@@ -67,6 +82,6 @@ export function makeEquityApi(request, namespace = "equity") {
   return {
     contracts: (params, signal) => get("contracts", params, signal),
     quotes: (ids, signal) => get("quotes", { ids: ids.join(",") }, signal),
-    history: (id, signal) => get("history", { ids: id }, signal),
+    history: (id, signal, interval = "5") => get("history", { ids: id, interval }, signal),
   };
 }

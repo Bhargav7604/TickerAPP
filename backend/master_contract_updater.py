@@ -10,7 +10,7 @@ from .instruments import OPTION_SPOT_INSTRUMENTS, resolve_spot_tokens
 from .equity import stock_derivative_mask
 from .models import IndexConstituent
 
-INDEX_OPTION_NAMES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX"}
+INDEX_OPTION_NAMES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX"}
 
 
 def fetch_master_contract():

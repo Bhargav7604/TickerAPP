@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Plus, Star } from "lucide-react";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -37,45 +37,56 @@ export function terminalChanges(previous, next, contracts) {
   return changes;
 }
 
-function TerminalRow({ contract, quote, flashes, selected, onSelect, onChart, watched, onWatch, sortable }) {
+// A flash is a CSS animation on the changed cell (equityTerminal.css). Each quote update alternates the animation's
+// name, so a cell that changes on two updates in a row flashes twice, with no timers and no extra renders.
+const tick = (flash, beat) => flash ? ` terminal-tick-${flash} terminal-beat-${beat}` : "";
+
+const TerminalRow = memo(function TerminalRow({ contract, quote, flash, beat, selected, onSelect, onChart, watched, onWatch, sortable }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: contract.id, disabled: !sortable });
   return <tr ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`${selected ? "is-selected" : ""} ${quote?.stale ? "is-stale" : ""}`}
-    aria-selected={selected} onClick={onSelect} onDoubleClick={onChart}>
+    aria-selected={selected} onClick={() => onSelect(contract)} onDoubleClick={() => onChart(contract)}>
     <td className="terminal-exchange">{contract.id.split(":")[0]}</td>
-    <td className={`terminal-symbol${flashes[`${contract.id}:ltp`] ? ` terminal-tick-${flashes[`${contract.id}:ltp`]}` : ""}`}><div>
+    <td className={`terminal-symbol${tick(flash?.ltp, beat)}`}><div>
       {sortable && <button className="terminal-drag" title="Reorder contract" aria-label={`Reorder ${contract.symbol}`} {...attributes} {...listeners}><GripVertical size={11} /></button>}
-      <button aria-label={`View ${contract.symbol}`} aria-pressed={selected} onClick={onSelect} title={`${contract.symbol} / ${contract.expiry}${quote?.stale ? " / Delayed quote" : ""}`}>{contract.symbol}</button>
+      <button aria-label={`View ${contract.symbol}`} aria-pressed={selected} onClick={() => onSelect(contract)} title={`${contract.symbol} / ${contract.expiry}${quote?.stale ? " / Delayed quote" : ""}`}>{contract.symbol}</button>
     </div></td>
     <td className="terminal-underlying">{contract.underlying}</td>
-    {TERMINAL_COLUMNS.map(column => <td key={column.id} data-column={column.id} className={flashes[`${contract.id}:${column.id}`] ? `terminal-tick-${flashes[`${contract.id}:${column.id}`]}` : ""}>
+    {TERMINAL_COLUMNS.map(column => <td key={column.id} data-column={column.id} className={tick(flash?.[column.id], beat).trim()}>
       {display(column.value(quote, contract), column.integer)}
     </td>)}
     <td className="terminal-action"><button aria-label={`${watched ? "Remove" : "Add"} ${contract.symbol}`} title={watched ? "Remove from watchlist" : "Add to watchlist"}
-      onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onWatch(); }}>{watched ? <Star size={11} fill="currentColor" /> : <Plus size={12} />}</button></td>
+      onDoubleClick={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onWatch(contract); }}>{watched ? <Star size={11} fill="currentColor" /> : <Plus size={12} />}</button></td>
   </tr>;
-}
+});
 
 export default function EquityTerminal({ rows, quotes, selectedId, onSelect, onChart, watchedIds, onWatch, sortable }) {
   const [sort, setSort] = useState(null);
-  const [flashes, setFlashes] = useState({});
   const previous = useRef({});
+  const beat = useRef(0);
   const contracts = useRef(rows); contracts.current = rows;
-  useEffect(() => {
-    setFlashes(terminalChanges(previous.current, quotes, contracts.current));
-    previous.current = quotes;
-    const timer = setTimeout(() => setFlashes({}), 1100);
-    return () => clearTimeout(timer);
+  // Changes against the last quotes this table showed, grouped per contract: { [id]: { [column]: "up" | "down" } }.
+  const flashes = useMemo(() => {
+    beat.current = 1 - beat.current;
+    const byRow = {};
+    Object.entries(terminalChanges(previous.current, quotes, contracts.current)).forEach(([key, direction]) => {
+      const cut = key.lastIndexOf(":");
+      const id = key.slice(0, cut);
+      byRow[id] = { ...byRow[id], [key.slice(cut + 1)]: direction };
+    });
+    return byRow;
   }, [quotes]);
-  const ordered = [...rows];
-  if (sort) {
+  useEffect(() => { previous.current = quotes; }, [quotes]);
+  const watched = useMemo(() => new Set(watchedIds), [watchedIds]);
+  const ordered = useMemo(() => {
+    if (!sort) return rows;
     const column = TERMINAL_COLUMNS.find(item => item.id === sort.id);
-    ordered.sort((a, b) => {
+    return [...rows].sort((a, b) => {
       const av = column.value(quotes[a.id], a), bv = column.value(quotes[b.id], b);
       if (!Number.isFinite(av)) return Number.isFinite(bv) ? 1 : 0;
       if (!Number.isFinite(bv)) return -1;
       return (av - bv) * sort.direction;
     });
-  }
+  }, [rows, quotes, sort]);
   return <table className="terminal-table" aria-label="Terminal market watch" onKeyDown={event => {
     if (event.target.closest("thead") || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
@@ -95,8 +106,8 @@ export default function EquityTerminal({ rows, quotes, selectedId, onSelect, onC
       </th>)}<th scope="col"><span className="sr-only">Watchlist</span></th>
     </tr></thead>
     <SortableContext items={ordered.map(row => row.id)} strategy={verticalListSortingStrategy}><tbody>
-      {ordered.map(row => <TerminalRow key={row.id} contract={row} quote={quotes[row.id]} flashes={flashes} selected={selectedId === row.id}
-        onSelect={() => onSelect(row)} onChart={() => onChart(row)} watched={watchedIds.includes(row.id)} onWatch={() => onWatch(row)} sortable={sortable && !sort} />)}
+      {ordered.map(row => <TerminalRow key={row.id} contract={row} quote={quotes[row.id]} flash={flashes[row.id]} beat={beat.current} selected={selectedId === row.id}
+        onSelect={onSelect} onChart={onChart} watched={watched.has(row.id)} onWatch={onWatch} sortable={sortable && !sort} />)}
     </tbody></SortableContext>
   </table>;
 }

@@ -214,6 +214,34 @@ class OptionOIBaseline(models.Model):
         ]
 
 
+class StraddleMinute(models.Model):
+    """The ATM straddle and strangles of one index option expiry, recorded every minute (minute is naive IST).
+
+    ce/pe are the ATM call and put prices, ce_avg/pe_avg their day's average traded prices (the straddle VWAP is their
+    sum), and lines holds each pair: {"ITM1" | "ATM" | "OTM1".."OTM7": [call strike, call, put strike, put, total]}.
+    """
+
+    index_key = models.CharField(max_length=20)
+    expiry = models.DateField()
+    minute = models.DateTimeField()
+    spot = models.FloatField(blank=True, null=True)
+    spot_close = models.FloatField(blank=True, null=True)
+    synthetic = models.FloatField(blank=True, null=True)
+    atm = models.FloatField()
+    ce = models.FloatField(blank=True, null=True)
+    pe = models.FloatField(blank=True, null=True)
+    ce_oi = models.FloatField(blank=True, null=True)
+    pe_oi = models.FloatField(blank=True, null=True)
+    ce_avg = models.FloatField(blank=True, null=True)
+    pe_avg = models.FloatField(blank=True, null=True)
+    vix = models.FloatField(blank=True, null=True)
+    lines = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["index_key", "expiry", "minute"], name="unique_straddle_minute")]
+        indexes = [models.Index(fields=["index_key", "expiry", "minute"])]
+
+
 class MarketNote(models.Model):
     """An admin-written 'Must know today' item, such as big news or a rule change."""
 

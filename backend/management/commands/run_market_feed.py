@@ -10,6 +10,7 @@ from twisted.internet import reactor
 from backend.live_feed import SharedMarketFeed
 from backend.master_contract_updater import fetch_master_contract
 from backend.oi_recorder import record_option_oi
+from backend.straddle_recorder import record_straddles
 from backend.alerts import run_alert_cycle
 from backend.index_stocks import refresh_stock_history, sync_index_constituents
 from backend.index_weights import refresh_all_index_weights
@@ -54,6 +55,9 @@ class Command(BaseCommand):
                           args=[record_option_oi], coalesce=True, max_instances=1)
         scheduler.add_job(guarded, "cron", minute="*/5", second=40,
                           args=[run_alert_cycle], coalesce=True, max_instances=1)
+        # Straddle Chart: every index's ATM straddle and strangles for its three nearest expiries, each minute.
+        scheduler.add_job(guarded, "cron", minute="*", second=50,
+                          args=[record_straddles], coalesce=True, max_instances=1)
         scheduler.add_job(guarded, "cron", day_of_week="mon-fri", hour=8, minute=40, args=[sync_index_constituents])
         scheduler.add_job(guarded, "date", args=[refresh_stock_history])
         # Market, Money Flow and Intraday pages: cap lists, quotes, missed minute bars and daily stats; then the scanner.

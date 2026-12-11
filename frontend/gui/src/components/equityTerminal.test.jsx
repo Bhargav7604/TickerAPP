@@ -8,16 +8,26 @@ import { makeEquityPreviewApi } from "../equityFixtures";
 jest.mock("./equityChart", () => ({ __esModule: true, default: ({ contract, onClose }) => <section aria-label="Test chart">{contract.symbol}<button onClick={onClose}>Collapse chart panel</button></section> }));
 beforeEach(() => { localStorage.clear(); window.innerWidth = 1440; });
 
-test("equity defaults to full-height terminal and loads chart only on demand", async () => {
+async function openPro(api = makeEquityPreviewApi()) {
+  render(<Equity api={api} username="demo" />);
+  await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pro view" })));
+  return api;
+}
+
+test("Pro view is a full-height terminal that loads its chart only on demand", async () => {
   const api = makeEquityPreviewApi();
   api.history = jest.fn(api.history);
   render(<Equity api={api} username="demo" />);
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
+  expect(screen.getByRole("main")).not.toHaveClass("eq-terminal");
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pro view" })));
+  expect(screen.getByRole("button", { name: "Pro view" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("main")).toHaveClass("eq-terminal");
   expect(screen.queryByRole("region", { name: "Test chart" })).not.toBeInTheDocument();
   expect(document.body.style.overflow).toBe("hidden");
   expect(screen.queryByRole("complementary", { name: "Market depth" })).not.toBeInTheDocument();
-  expect(api.history).not.toHaveBeenCalled();
+  api.history.mockClear();
   fireEvent.click(screen.getByRole("button", { name: /View HDFCBANK.*FUT/ }));
   expect(api.history).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Open chart" }));
@@ -27,23 +37,24 @@ test("equity defaults to full-height terminal and loads chart only on demand", a
   fireEvent.click(screen.getByRole("button", { name: "Collapse chart panel" }));
   expect(screen.queryByRole("region", { name: "Test chart" })).not.toBeInTheDocument();
   expect(screen.getByRole("main")).not.toHaveClass("has-chart");
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pro view" })));
   expect(screen.getByRole("main")).not.toHaveClass("eq-terminal");
   expect(document.body.style.overflow).not.toBe("hidden");
   expect(screen.queryByRole("complementary", { name: "Market depth" })).not.toBeInTheDocument();
   expect(await screen.findByRole("region", { name: "Test chart" })).toHaveTextContent("HDFCBANK");
   fireEvent.click(screen.getByRole("button", { name: "Market depth", exact: true }));
-  fireEvent.click(screen.getByRole("button", { name: "Open terminal view" }));
+  fireEvent.click(screen.getByRole("button", { name: "Pro view" }));
   expect(screen.queryByRole("complementary", { name: "Market depth" })).not.toBeInTheDocument();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pro view" })));
   expect(screen.getByRole("complementary", { name: "Market depth" })).toBeInTheDocument();
 });
 
-test("returning to equity opens terminal again with chart collapsed", async () => {
+test("Pro view is remembered and reopens with its chart collapsed", async () => {
   const api = makeEquityPreviewApi();
   const first = render(<Equity api={api} username="demo" />);
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Exit terminal view" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Pro view" })));
+  fireEvent.click(screen.getByRole("button", { name: "Open chart" }));
   first.unmount();
   render(<Equity api={api} username="demo" />);
   await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
@@ -53,8 +64,7 @@ test("returning to equity opens terminal again with chart collapsed", async () =
 
 test("terminal row selection on mobile does not unexpectedly open depth", async () => {
   window.innerWidth = 390;
-  render(<Equity api={makeEquityPreviewApi()} username="demo" />);
-  await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
+  await openPro();
   const row = screen.getByRole("button", { name: /View HDFCBANK.*FUT/ });
   fireEvent.click(row);
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
@@ -64,8 +74,7 @@ test("terminal row selection on mobile does not unexpectedly open depth", async 
 });
 
 test("terminal keeps options expiry and strike browsing functional", async () => {
-  render(<Equity api={makeEquityPreviewApi()} username="demo" />);
-  await screen.findByRole("button", { name: /View RELIANCE.*FUT/ });
+  await openPro();
   fireEvent.click(screen.getByRole("button", { name: "Stock options" }));
   await screen.findAllByRole("button", { name: /^View RELIANCE.*CE/ });
   fireEvent.change(screen.getByLabelText("Option strike"), { target: { value: "1400" } });
@@ -93,8 +102,8 @@ test("a delayed broker snapshot cannot move the displayed price backwards in tim
     const response = await quotes(ids);
     return { ...response, quotes: Object.fromEntries(Object.entries(response.quotes).map(([id, quote]) => [id, { ...quote, ...snapshot }])) };
   };
-  render(<Equity api={api} username="demo" />);
-  const row = (await screen.findByRole("button", { name: /View RELIANCE.*FUT/ })).closest("tr");
+  await openPro(api);
+  const row = screen.getByRole("button", { name: /View RELIANCE.*FUT/ }).closest("tr");
   const price = () => row.querySelector('[data-column="ltp"]');
   await waitFor(() => expect(price()).toHaveTextContent("101.00"));
   snapshot = { ltp: 95, quotedAt: "2026-10-13T10:00:00+05:30", fetchedAt: fetchedAt + 4 };
@@ -126,8 +135,17 @@ test("changed cells flash briefly, sort correctly and keyboard selection works",
     const view = render(ui({ "NFO:A": { ltp: 100 }, "NFO:B": { ltp: 80 } }));
     view.rerender(ui({ "NFO:A": { ltp: 101 }, "NFO:B": { ltp: 80 } }));
     expect(screen.getByText("101.00")).toHaveClass("terminal-tick-up");
-    act(() => jest.advanceTimersByTime(1100));
+    // The flash is a CSS animation: no timer re-renders the table, and the next update clears it or restarts it.
+    expect(jest.getTimerCount()).toBe(0);
+    view.rerender(ui({ "NFO:A": { ltp: 101 }, "NFO:B": { ltp: 80 } }));
     expect(screen.getByText("101.00")).not.toHaveClass("terminal-tick-up");
+    const beat = text => [...screen.getByText(text).classList].find(name => name.startsWith("terminal-beat-"));
+    view.rerender(ui({ "NFO:A": { ltp: 102 }, "NFO:B": { ltp: 80 } }));
+    expect(screen.getByText("102.00")).toHaveClass("terminal-tick-up");
+    const first = beat("102.00");
+    view.rerender(ui({ "NFO:A": { ltp: 103 }, "NFO:B": { ltp: 80 } }));
+    expect(screen.getByText("103.00")).toHaveClass("terminal-tick-up");
+    expect(beat("103.00")).not.toBe(first);   // a back-to-back change restarts the animation
     fireEvent.click(screen.getByRole("button", { name: "LTP" }));
     expect(screen.getAllByRole("button", { name: /^View / }).map(button => button.textContent)).toEqual(["B", "A"]);
     fireEvent.keyDown(screen.getByRole("button", { name: "View A" }), { key: "ArrowUp" });
