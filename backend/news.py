@@ -20,6 +20,7 @@ from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
 from .board_universe import FLAG_FNO, FLAG_N50, FLAG_N500, FLAG_SENSEX, universe
+from .live_cache import remember
 from .logger import log
 from .market_contracts import MARKET_TZ
 from .views import protected
@@ -34,6 +35,7 @@ NEWS_FEEDS = (
 )
 NSE_FEED = ("nse", "NSE", "https://nsearchives.nseindia.com/content/RSS/Online_announcements.xml")
 REFRESH_SECONDS = 180
+NEWS_PAYLOAD_TTL = 60
 TIMEOUT_SECONDS = 8
 MAX_BYTES = 4_000_000
 MAX_NEWS = 150
@@ -304,7 +306,8 @@ def market_news(request):
     auth = protected(request)
     if isinstance(auth, JsonResponse):
         return auth
-    payload = build_payload(feeds(), current_matcher())
+    # One worker refreshes the feeds and tags the stories; every request and worker shares the result for a minute.
+    payload = remember("news:payload", NEWS_PAYLOAD_TTL, lambda: build_payload(feeds(), current_matcher()))
     if not payload["news"] and not payload["announcements"]:
         return JsonResponse({"type": "success", **payload, "updated": dt.datetime.now(MARKET_TZ).isoformat(),
                              "message": "News sources are not responding right now. The page will try again shortly."})

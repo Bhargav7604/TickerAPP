@@ -12,12 +12,14 @@ from django.utils import timezone
 
 from .board_signals import (CORE, INDICATORS, SESSION_MINUTES, finite, indicators, pct, sector_flow, trade_plan)
 from .board_universe import previous_candle, previous_oi, universe
+from .live_cache import publish_feed
 from .market_contracts import MARKET_TZ
 from .models import IndexWeights, LiveMarketFeed, OptionOISnapshot, UniverseStats
 
 SNAPSHOT_ID = 7
 SCANNER_IDS = {1: 8, 3: 9, 5: 10}
 SNAPSHOT_EVERY = 3
+SNAPSHOT_DB_EVERY = 30  # the shared cache gets every snapshot; Postgres keeps a copy this often as a fallback
 SESSION_OPEN = dt.time(9, 15)
 SESSION_CLOSE = dt.time(15, 30)
 QUOTE_BATCH = 450
@@ -71,6 +73,7 @@ class BoardTracker:
         self.started = None
         self.last_tick = 0.0
         self.last_publish = 0.0
+        self.last_db_publish = 0.0
         self.extras = {}
         self.stats_cache = (0.0, {})
 
@@ -401,7 +404,10 @@ class BoardTracker:
             return False
         self.last_publish = time.time()
         payload = self.snapshot(now)
-        LiveMarketFeed.objects.update_or_create(pk=SNAPSHOT_ID, defaults={"payload": payload, "updated_at": timezone.now()})
+        publish_feed(SNAPSHOT_ID, payload)
+        if force or time.time() - self.last_db_publish >= SNAPSHOT_DB_EVERY:
+            self.last_db_publish = time.time()
+            LiveMarketFeed.objects.update_or_create(pk=SNAPSHOT_ID, defaults={"payload": payload, "updated_at": timezone.now()})
         return True
 
     def scanner(self, now=None):
@@ -434,6 +440,7 @@ class BoardTracker:
     def publish_scanner(self, now=None):
         results, sectors = self.scanner(now)
         for size, payload in results.items():
+            publish_feed(SCANNER_IDS[size], payload)
             LiveMarketFeed.objects.update_or_create(pk=SCANNER_IDS[size], defaults={"payload": payload, "updated_at": timezone.now()})
         self.extras = {**self.extras, "sectorFlow": sectors, **self.minute_extras()}
         return len(results)

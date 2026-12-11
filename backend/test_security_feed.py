@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from zoneinfo import ZoneInfo
 
 from django.apps import apps
+from django.core.cache import cache
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -14,6 +15,7 @@ from django.test import RequestFactory, TestCase
 from django.utils import timezone
 
 from .admin import TickerUserAdmin
+from .live_cache import feed_key
 from .live_feed import SharedMarketFeed
 from .models import KiteSettings, LiveMarketFeed, MarketSnapshot, User
 from .snapshot_recorder import record_market_snapshot
@@ -238,6 +240,8 @@ class SharedMarketFeedTests(TestCase):
         self.feed.on_ticks(ticker, [{"instrument_token": 101, "last_price": 25000}])
         self.feed.publish()
         LiveMarketFeed.objects.filter(pk=1).update(updated_at=timezone.now() - dt.timedelta(seconds=11))
+        published_at, body = cache.get(feed_key(1))  # the shared copy ages with the worker too
+        cache.set(feed_key(1), (published_at - 11, body), 900)
         with patch("backend.views.protected", return_value=[{}, SimpleNamespace(contract_month="current")]):
             payload = json.loads(market_data(RequestFactory().get("/api/market-data/")).content)
         self.assertEqual(payload["feedStatus"], "offline")

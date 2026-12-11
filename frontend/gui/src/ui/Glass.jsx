@@ -20,14 +20,22 @@ export function PageShell({ children, className, maxWidth = 1480 }) {
   </Fade>;
 }
 
+/** A page's title row and its controls, kept in view while the page scrolls (styles: .page-sticky-head in index.css).
+ * Under 900 px it sits below the phone's top bar. */
+export function StickyHead({ children, className, sx, ...props }) {
+  return <Box className={`page-sticky-head${className ? ` ${className}` : ""}`} sx={sx} {...props}>{children}</Box>;
+}
+
 export function PageHeader({ title, subtitle, actions }) {
-  return <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ md: "flex-end" }} justifyContent="space-between" sx={{ mb: 2 }}>
-    <Box sx={{ minWidth: 0 }}>
-      <Typography variant="h1" component="h1">{title}</Typography>
-      {subtitle && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>}
-    </Box>
-    {actions && <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">{actions}</Stack>}
-  </Stack>;
+  return <StickyHead sx={{ mb: 2 }}>
+    <Stack direction={{ xs: "column", md: "row" }} spacing={1.5} alignItems={{ md: "flex-end" }} justifyContent="space-between">
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="h1" component="h1">{title}</Typography>
+        {subtitle && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>}
+      </Box>
+      {actions && <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">{actions}</Stack>}
+    </Stack>
+  </StickyHead>;
 }
 
 // The page's main switch: a tinted track and a brand-coloured selected pill.

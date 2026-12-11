@@ -47,4 +47,5 @@ USER app
 EXPOSE 8008
 
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["gunicorn", "--workers", "3", "--bind", "0.0.0.0:8008", "webapp.wsgi:application"]
+# Threads let one worker keep serving while another request waits on Zerodha, Redis or the database.
+CMD ["gunicorn", "--worker-class", "gthread", "--workers", "3", "--threads", "4", "--timeout", "60", "--bind", "0.0.0.0:8008", "webapp.wsgi:application"]

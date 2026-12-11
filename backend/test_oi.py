@@ -240,6 +240,9 @@ class LiveChainTests(TestCase):
                                     "strike": strike, "instrument_type": option_type, "expiry": pd.Timestamp(EXPIRY)}
                                    for strike in range(22000, 23250, 50) for option_type in ("CE", "PE")])
         self.client = FakeKite()
+        pace = patch.dict("backend.equity.BROKER_PACE", {2: 0, 3: 0})
+        pace.start()
+        self.addCleanup(pace.stop)
 
     def live(self):
         with patch("backend.oi_analysis.broker", return_value=(self.client, "session")), \
@@ -247,10 +250,7 @@ class LiveChainTests(TestCase):
             return live_chain_payload("nifty", EXPIRY)
 
     def test_prices_the_index_then_streams_the_atm_window(self):
-        first = self.live()
-        self.assertEqual((first["rows"], first["retryAfterMs"] > 0), ([], True))
-        LiveMarketFeedRow = __import__("backend.models", fromlist=["LiveMarketFeed"]).LiveMarketFeed
-        LiveMarketFeedRow.objects.filter(pk=2).update(lease_until=0)
+        # One request prices the index, then fetches the strike window around ATM: no empty first answer any more.
         data = self.live()
         self.assertTrue(data["live"])
         self.assertEqual(len(data["rows"]), 25)

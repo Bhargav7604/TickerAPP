@@ -34,6 +34,12 @@ export const HOLIDAY_YEARS = [...new Set(HOLIDAYS.map(row => row.date.slice(0, 4
 
 export const KINDS = { trading: "Trading holiday", settlement: "Settlement holiday", special: "Special session" };
 export const EQUITY_HOURS = ["09:15", "15:30"];
+// From 7 Dec 2026 (NSE circulars of 6 Nov 2026): F&O trades to 15:45 (contracts expiring that day stop at 15:30);
+// cash closes at 15:30, then the closing auction for F&O stocks runs 15:30-15:40 and the post-close session 15:50-16:00.
+export const FNO_EXTENDED_FROM = "2026-12-07";
+export const FNO_CLOSE = "15:45";
+export const CLOSING_AUCTION = ["15:30", "15:40"];
+export const POST_CLOSE = ["15:50", "16:00"];
 export const MCX_OPEN = "09:00";
 export const MCX_EVENING = "17:00";
 const PRE_OPEN_MINUTES = 15;
@@ -41,8 +47,8 @@ const PRE_OPEN_MINUTES = 15;
 export const EXCHANGES = [
   { key: "NSE", name: "NSE cash", group: "equity", preOpen: true },
   { key: "BSE", name: "BSE cash", group: "equity", preOpen: true },
-  { key: "NFO", name: "NSE F&O", group: "equity" },
-  { key: "BFO", name: "BSE F&O", group: "equity" },
+  { key: "NFO", name: "NSE F&O", group: "equity", derivatives: true },
+  { key: "BFO", name: "BSE F&O", group: "equity", derivatives: true },
   { key: "MCX", name: "Commodities", group: "mcx" },
 ];
 
@@ -90,10 +96,17 @@ const sessionText = session => (session ? `Open ${session[0]}–${session[1]}` :
 /** How a holiday row reads for "equity" or "mcx": "Closed" or "Open 17:00–23:55". */
 export const holidaySession = (group, iso) => sessionText(sessionOn(group, iso));
 
+/** An exchange's own session on a date: F&O runs past the cash close on regular days from FNO_EXTENDED_FROM. */
+export function exchangeSession(exchange, iso) {
+  const session = sessionOn(exchange.group, iso);
+  if (exchange.derivatives && session && session[1] === EQUITY_HOURS[1] && iso >= FNO_EXTENDED_FROM) return [session[0], FNO_CLOSE];
+  return session;
+}
+
 function nextOpen(exchange, iso, minute) {
   for (let ahead = 0; ahead <= 21; ahead += 1) {
     const day = addDays(iso, ahead);
-    const session = sessionOn(exchange.group, day);
+    const session = exchangeSession(exchange, day);
     if (session && (ahead > 0 || minute < toMinutes(session[0]))) return { date: day, time: session[0] };
   }
   return null;
@@ -102,7 +115,7 @@ function nextOpen(exchange, iso, minute) {
 /** Whether an exchange is open at a moment, when it closes or next opens, and the holiday behind a closure. */
 export function exchangeStatus(exchange, ms) {
   const { iso, minute } = indiaTime(ms);
-  const session = sessionOn(exchange.group, iso);
+  const session = exchangeSession(exchange, iso);
   const holiday = holidayOn(iso);
   if (session) {
     const [open, close] = session.map(toMinutes);
@@ -112,6 +125,17 @@ export function exchangeStatus(exchange, ms) {
     }
     if (exchange.preOpen && session[0] === EQUITY_HOURS[0] && minute >= open - PRE_OPEN_MINUTES && minute < open) {
       return { state: "pre-open", opens: { date: iso, time: session[0] }, holiday };
+    }
+    // After a regular cash close: the closing auction, then the post-close session at the closing price.
+    if (exchange.preOpen && session[1] === EQUITY_HOURS[1] && iso >= FNO_EXTENDED_FROM) {
+      const [auctionFrom, auctionTo] = CLOSING_AUCTION.map(toMinutes);
+      if (minute >= auctionFrom && minute < auctionTo) {
+        return { state: "auction", closes: CLOSING_AUCTION[1], session, holiday, note: "Closing auction for F&O stocks" };
+      }
+      const [postFrom, postTo] = POST_CLOSE.map(toMinutes);
+      if (minute >= postFrom && minute < postTo) {
+        return { state: "post-close", closes: POST_CLOSE[1], session, holiday, note: "Trades at the closing price" };
+      }
     }
   }
   const weekend = [0, 6].includes(asDate(iso).getUTCDay());

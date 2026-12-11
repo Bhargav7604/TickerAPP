@@ -4,6 +4,7 @@ import time
 from unittest.mock import Mock, patch
 
 import pandas as pd
+from django.core.cache import cache
 from django.test import TestCase
 
 from .equity import cache_retry_ms, cached_broker_result, catalogue, quote_payload, stock_derivative_mask
@@ -140,6 +141,7 @@ class EquityTests(TestCase):
         self.assertEqual(data["change"], 0)
         self.assertEqual(data["volumeLots"], 0)
 
+    @patch.dict("backend.equity.BROKER_PACE", {2: 0, 3: 0})
     def test_cache_reuses_quotes_and_does_not_touch_index_feed(self):
         LiveMarketFeed.objects.create(pk=1, payload={"status": "live", "ticks": {"123": {"last_price": 42}}})
         fetch = Mock(return_value={"NFO:A": {"ltp": 123}})
@@ -148,14 +150,26 @@ class EquityTests(TestCase):
             self.assertEqual(data["NFO:A"]["data"]["ltp"], 123)
         fetch.assert_called_once()
         self.assertEqual(LiveMarketFeed.objects.get(pk=1).payload["ticks"]["123"]["last_price"], 42)
-        self.assertEqual(cached_broker_result(2, "new-session", ["NFO:A"], 3, fetch), {})
+        # A new broker login never sees the old session's quotes: it fetches its own.
+        cached_broker_result(2, "new-session", ["NFO:A"], 3, fetch)
+        self.assertEqual(fetch.call_count, 2)
 
-    def test_cross_worker_cooldown_prevents_another_broker_request(self):
-        fetch = Mock(return_value={"A": {"ltp": 1}})
-        cached_broker_result(2, "session", ["A"], 3, fetch)
-        self.assertEqual(cached_broker_result(2, "session", ["B"], 3, fetch), {})
-        fetch.assert_called_once()
+    def test_broker_calls_are_paced_across_workers_and_waiters_get_the_result(self):
+        clock = [100.0]
+        calls = []
+        fetch = Mock(side_effect=lambda keys: (calls.append(clock[0]), {key: {"ltp": 1} for key in keys})[1])
+        with patch("backend.equity.time.time", side_effect=lambda: clock[0]), \
+                patch("backend.equity.time.sleep", side_effect=lambda seconds: clock.__setitem__(0, clock[0] + seconds)):
+            cached_broker_result(2, "session", ["A"], 3, fetch)
+            data = cached_broker_result(2, "session", ["B"], 3, fetch)
+            self.assertEqual(data["B"]["data"], {"ltp": 1})
+            self.assertEqual(len(calls), 2)
+            self.assertGreaterEqual(calls[1] - calls[0], 1.05)   # one quote call a second, across all workers
+            with patch("backend.equity.BROKER_WAIT_STEPS", 2):
+                self.assertEqual(cached_broker_result(2, "session", ["C"], 3, fetch), {})   # pace not open within the wait
+            self.assertEqual(fetch.call_count, 2)
 
+    @patch("backend.equity.BROKER_WAIT_STEPS", 0)
     @patch("backend.equity.time.time")
     @patch("backend.equity.broker")
     def test_partial_quotes_retry_at_cooldown_then_complete(self, broker, clock):
@@ -167,8 +181,8 @@ class EquityTests(TestCase):
         ids = "NFO:RELIANCE0FUT,NFO:RELIANCE1CE"
         waiting = self.client.get("/api/equity/quotes/", {"ids": ids}, **self.headers).json()
         self.assertEqual(waiting["status"], "waiting")
-        self.assertGreaterEqual(waiting["retryAfterMs"], 1099)
-        self.assertLessEqual(waiting["retryAfterMs"], 1101)
+        self.assertGreaterEqual(waiting["retryAfterMs"], 1049)
+        self.assertLessEqual(waiting["retryAfterMs"], 1051)
         self.assertIn("NFO:RELIANCE0FUT", waiting["quotes"])
         client.quote.assert_called_once()
         clock.return_value = 101.2
@@ -187,9 +201,13 @@ class EquityTests(TestCase):
         self.assertEqual(response["unavailableIds"], ["NFO:RELIANCE1CE"])
 
     @patch("backend.equity.time.time", return_value=100)
-    def test_inflight_history_lease_returns_short_retry(self, clock):
-        LiveMarketFeed.objects.create(pk=3, lease_until=115)
+    def test_retry_hint_follows_the_next_allowed_fetch(self, clock):
+        self.assertEqual(cache_retry_ms(3, {}, ["history"], 60), 250)
+        cache.set("broker:3:next", 115)
         self.assertEqual(cache_retry_ms(3, {}, ["history"], 60), 1500)
+        cache.set("broker:3:next", 100.6)
+        self.assertEqual(cache_retry_ms(3, {}, ["history"], 60), 600)
+        self.assertIsNone(cache_retry_ms(3, {"history": {"at": 99, "data": []}}, ["history"], 60))
 
     @patch("backend.equity.broker")
     def test_quote_output_contains_only_public_fields(self, broker):

@@ -3,7 +3,7 @@ import { Box, Paper, Stack, TextField, Typography } from "@mui/material";
 import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
 import { Segmented, mono } from "../ui/Glass";
 
-const TIME_RANGES = [["full", "Full day"], ["morning", "09:00-11:00"], ["midday", "11:00-13:00"], ["afternoon", "13:00-15:30"], ["last60", "Last 60 min"]];
+const TIME_RANGES = [["full", "Full day"], ["morning", "09:00-11:00"], ["midday", "11:00-13:00"], ["afternoon", "13:00-15:45"], ["last60", "Last 60 min"]];
 const INDEX_NAMES = { nifty: "Nifty", banknifty: "Banknifty", sensex: "Sensex" };
 export const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"], ["columns", "Columns"]];
 const TYPE_KEY = "utraders-chart-type";

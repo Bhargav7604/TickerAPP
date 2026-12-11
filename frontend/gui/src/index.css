@@ -7,3 +7,18 @@ body {
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .design-preview-notice { padding: 8px 16px; background: var(--ui-blue-soft); color: var(--ui-muted); font-size: 13px; }
+
+/* Frozen page headers: each page's title row and controls stay in view while it scrolls. The opaque band reaches the
+   window edges through a spread shadow clipped to the header's own height, so pages keep their own gutters. */
+:root { --app-top: 0px; }
+@media (max-width: 899.95px) { :root { --app-top: 60px; } }
+.page-sticky-head {
+  position: sticky;
+  top: var(--app-top);
+  z-index: 20;
+  background: var(--ui-page);
+  box-shadow: 0 0 0 100vmax var(--ui-page);
+  clip-path: inset(0 -100vmax);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}

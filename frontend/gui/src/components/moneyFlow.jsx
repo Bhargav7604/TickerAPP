@@ -5,7 +5,7 @@ import { FLOW_TAGS, analyse, breadthGroups, capRead, contributions, flowRead, in
   segmentLabel, useBoard } from "../boardData";
 import { BoardMessage, BuildTag, DOWN, FilterBar, NameButton, Panel, Pct, SegBadges, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
-import { PageShell, Segmented, mono } from "../ui/Glass";
+import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 import { arrow, withArrow } from "../trend";
 
 const LOCK_KEY = "utraders-flow-sector";
@@ -100,16 +100,22 @@ function SectorsPanel({ A, lock, onLock, onHover }) {
       return <Box key={s.sector} component="button" type="button" data-sector-row={s.sector} aria-pressed={on}
         onClick={() => onLock(on ? null : { sector: s.sector })} onMouseEnter={() => onHover({ sector: s.sector })} onMouseLeave={() => onHover(null)}
         title={`${s.sector}: click to ${on ? "stop tracing" : "trace its money on the board"}`}
-        sx={{ all: "unset", boxSizing: "border-box", width: "100%", cursor: "pointer", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 22px 40px 28px",
+        aria-label={`${s.sector}: ${s.bull} leaning bull, ${s.bear} leaning bear, ${s.neutral} neutral of ${s.n}; net ${s.net}`}
+        sx={{ all: "unset", boxSizing: "border-box", width: "100%", cursor: "pointer", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 66px 40px 28px",
           alignItems: "center", gap: 0.6, px: 0.6, py: 0.4, borderRadius: 1.5, fontSize: 12,
           bgcolor: on ? "action.selected" : "transparent", "&:hover, &:focus-visible": { bgcolor: "action.hover" } }}>
         <Box component="span" sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: on ? 800 : 600 }}>{s.sector}</Box>
-        <Box component="span" sx={{ color: "text.secondary", textAlign: "right", ...mono }}>{s.n}</Box>
+        <Box component="span" data-sector-split sx={{ textAlign: "right", whiteSpace: "nowrap", fontSize: 11, ...mono }}>
+          <Box component="span" sx={{ color: UP }}>{s.bull}▲</Box> <Box component="span" sx={{ color: DOWN }}>{s.bear}▼</Box>{" "}
+          <Box component="span" sx={{ color: "text.secondary" }}>{s.neutral}·</Box>
+        </Box>
         <DivergingBar value={s.net} max={top} />
         <Box component="span" sx={{ ...mono, textAlign: "right", fontWeight: 800, color: toneColor(s.net) }}>{withArrow(s.net, `${s.net > 0 ? "+" : ""}${s.net}`, 0)}</Box>
       </Box>;
     }) : <Typography variant="body2" color="text.secondary">No names in view.</Typography>}
-    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>net = bull lists − bear lists · click to trace</Typography>
+    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+      ▲ leaning bull · ▼ leaning bear · · neutral (no list, or evenly split); net = bull lists − bear lists · click to trace
+    </Typography>
   </Panel>;
 }
 
@@ -142,14 +148,14 @@ function ConditionPanel({ cond, number, onPick, onHover }) {
   </Panel>;
 }
 
-function Tunnel({ side, count }) {
+function Tunnel({ side, count, total }) {
   const bull = side === "bull";
   return <Box data-tunnel={side} role="group" aria-label={bull ? "Bullish names" : "Bearish names"}
     sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, px: 1.5, py: 1.25, borderRadius: 2, border: 1,
       borderColor: bull ? "success.main" : "error.main", bgcolor: theme => alpha(theme.palette[bull ? "success" : "error"].main, 0.08) }}>
     <Box>
       <Typography sx={{ fontWeight: 900, letterSpacing: 1, color: bull ? UP : DOWN }}>{bull ? "▲ BULLISH" : "▼ BEARISH"}</Typography>
-      <Typography variant="caption" color="text.secondary">names in ≥1 {side} list</Typography>
+      <Typography variant="caption" color="text.secondary">more {side} lists than {bull ? "bear" : "bull"} · of {total}</Typography>
     </Box>
     <Typography sx={{ ...mono, fontSize: 26, fontWeight: 900, color: bull ? UP : DOWN }}>{count}</Typography>
   </Box>;
@@ -162,14 +168,16 @@ function BreadthPanel({ stocks }) {
   return <Panel title="Market breadth" note={`A/D ${ratio}`} aria-label="Market breadth">
     {groups.map(g => {
       const n = g.n || 1;
-      return <Box key={g.label} sx={{ display: "grid", gridTemplateColumns: "72px 1fr 64px", gap: 1, alignItems: "center", fontSize: 12, py: 0.25 }}>
+      return <Box key={g.label} sx={{ display: "grid", gridTemplateColumns: "72px 1fr 78px", gap: 1, alignItems: "center", fontSize: 12, py: 0.25 }}>
         <Box component="span" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>{g.label}</Box>
         <Box sx={{ display: "flex", height: 7, borderRadius: 1, overflow: "hidden", bgcolor: "action.hover" }}>
           <Box sx={{ width: `${g.up / n * 100}%`, bgcolor: UP }} />
           <Box sx={{ width: `${g.flat / n * 100}%`, bgcolor: "text.disabled", opacity: 0.35 }} />
           <Box sx={{ width: `${g.down / n * 100}%`, bgcolor: DOWN }} />
         </Box>
-        <Box component="span" sx={{ ...mono, textAlign: "right" }}><Box component="span" sx={{ color: UP }}>{g.up}</Box> / <Box component="span" sx={{ color: DOWN }}>{g.down}</Box></Box>
+        <Box component="span" sx={{ ...mono, textAlign: "right", whiteSpace: "nowrap" }} title={`${g.up} up, ${g.flat} flat, ${g.down} down`}>
+          <Box component="span" sx={{ color: UP }}>{g.up}</Box>/<Box component="span" sx={{ color: "text.secondary" }}>{g.flat}</Box>/<Box component="span" sx={{ color: DOWN }}>{g.down}</Box>
+        </Box>
       </Box>;
     })}
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>{capRead(groups)}</Typography>
@@ -397,7 +405,8 @@ export default function MoneyFlow({ api }) {
   const status = !snapshot && !error ? "Loading market data…" : "";
 
   return <PageShell className="money-flow" maxWidth={1760}>
-    <Stack direction={{ xs: "column", md: "row" }} spacing={1} justifyContent="space-between" alignItems={{ md: "center" }} sx={{ mb: 1.5 }}>
+    <StickyHead sx={{ mb: 1 }}>
+    <Stack direction={{ xs: "column", md: "row" }} spacing={1} justifyContent="space-between" alignItems={{ md: "center" }} sx={{ mb: 1 }}>
       <Box sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={1} alignItems="center">
           <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Money Flow</Typography>
@@ -410,6 +419,7 @@ export default function MoneyFlow({ api }) {
       {lock && <Chip label={`Tracing ${lock.sector}`} onDelete={() => setLock(null)} color="warning" variant="outlined" size="small" />}
     </Stack>
     <FilterBar filter={filter} onChange={setFilter} shown={snapshot ? rows.length : undefined} total={stocks.length} />
+    </StickyHead>
     <BoardMessage snapshot={snapshot} error={error} />
     {status && <Typography role="status" variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{status}</Typography>}
 
@@ -432,9 +442,17 @@ export default function MoneyFlow({ api }) {
         {A.conds.map((cond, i) => <ConditionPanel key={cond.id} cond={cond} number={i + 2} onPick={setPick} onHover={setHover} />)}
       </Stack>
       <Stack spacing={1.25} sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
-        <Tunnel side="bull" count={A.inBull} />
-        <Tunnel side="bear" count={A.inBear} />
-        <BreadthPanel stocks={stocks} />
+        <Tunnel side="bull" count={A.leaning.bull} total={A.rows.length} />
+        <Tunnel side="bear" count={A.leaning.bear} total={A.rows.length} />
+        <Box role="group" aria-label="Neutral names" sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, px: 1.5, py: 1,
+          borderRadius: 2, border: 1, borderColor: "divider", bgcolor: "action.hover" }}>
+          <Box>
+            <Typography sx={{ fontWeight: 900, letterSpacing: 1, color: "text.secondary" }}>· NEUTRAL</Typography>
+            <Typography variant="caption" color="text.secondary">in no list, or evenly split · of {A.rows.length}</Typography>
+          </Box>
+          <Typography sx={{ ...mono, fontSize: 22, fontWeight: 900, color: "text.secondary" }}>{A.leaning.neutral}</Typography>
+        </Box>
+        <BreadthPanel stocks={rows} />
         <MoversPanel snapshot={snapshot || { idx: {}, bySym: {}, weights: {} }} indexKey={indexKey} onIndex={setIndexKey} onPick={setPick} />
         <SignalLog log={log} nAvail={A.nAvail} onPick={setPick} />
         <DayChart series={series} />

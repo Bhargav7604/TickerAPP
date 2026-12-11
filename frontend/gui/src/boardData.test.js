@@ -40,6 +40,13 @@ test("the board ranks names into bull and bear lists and finds strong names", ()
   const chg = A.conds[0];
   expect(chg.bTop[0].v).toBeGreaterThanOrEqual(chg.bTop[1].v);
   expect(A.sectors[0].net).toBeGreaterThanOrEqual(A.sectors[A.sectors.length - 1].net);
+  // Every stock leans one way, so bull + bear + neutral is the whole view, in total and in each sector.
+  expect(A.leaning.bull + A.leaning.bear + A.leaning.neutral).toBe(stocks.length);
+  expect(A.leaning.neutral).toBeGreaterThan(0);
+  A.sectors.forEach(s => expect(s.bull + s.bear + s.neutral).toBe(s.n));
+  expect(A.sectors.reduce((sum, s) => sum + s.n, 0)).toBe(stocks.length);
+  const nifty = analyse(stocks.filter(st => st.n50));
+  expect(nifty.leaning.bull + nifty.leaning.bear + nifty.leaning.neutral).toBe(nifty.rows.length);
   const line = readLine(A, "All", "14:20");
   expect(line.tape).toMatch(/^Viewing All: \d+ up · \d+ down — a .* tape at 14:20\.$/);
   expect(CONDS.find(c => c.id === "del").need).toMatch(/Zerodha/);

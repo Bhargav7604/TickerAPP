@@ -4,7 +4,7 @@ import { INDICATORS, TIME_ZONES, cprRead, fp, fpc, inView, isNum, levelsOf, minu
   useBoard } from "../boardData";
 import { BoardMessage, DOWN, Dots, FilterBar, NameButton, Panel, Pct, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
-import { PageShell, mono } from "../ui/Glass";
+import { PageShell, StickyHead, mono } from "../ui/Glass";
 
 const SETTINGS_KEY = "utraders-scanner";
 const DEFAULTS = { side: "both", minPct: 80, bars: 3, volume: false, liquidOnly: true };
@@ -174,13 +174,15 @@ export default function Intraday({ api }) {
   const started = Object.keys(scan || {}).length > 0;
 
   return <PageShell className="intraday-page">
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.5 }}>
-      <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Intraday</Typography>
-      <StatusChip snapshot={snapshot} error={error} />
-    </Box>
+    <StickyHead sx={{ mb: 1 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 1 }}>
+        <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Intraday</Typography>
+        <StatusChip snapshot={snapshot} error={error} />
+      </Box>
+      <FilterBar filter={filter} onChange={setFilter} shown={view.length} total={stocks.length} />
+    </StickyHead>
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>When to trade, today's index levels, and stocks where most indicators agree.</Typography>
     <BoardMessage snapshot={snapshot} error={error} />
-    <FilterBar filter={filter} onChange={setFilter} shown={view.length} total={stocks.length} />
     <IntradayClock />
     <Box sx={{ display: "grid", gap: 1.5, mb: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>
       {levels.map(ix => <LevelCard key={ix.key} ix={ix} />)}

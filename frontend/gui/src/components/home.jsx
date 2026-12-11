@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, Chip, Collapse, IconButton, Paper, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, BellRing, BookOpen, CalendarDays, ChartScatter, ChevronDown, Info, Mic, Share2, ShieldAlert, Users, Volume2 } from "lucide-react";
 import { GLOSSARY, glossaryText, LANGUAGES, marketSummary, readLanguage, saveLanguage, speechLang, t, translate } from "../i18n";
-import { mono, PageShell, Segmented } from "../ui/Glass";
+import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import SectorContribution from "./sectorContribution";
 import { withArrow } from "../trend";
 
@@ -272,7 +272,8 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
       {translate("Last hour of expiry. Prices can jump fast. Keep your exit ready or stay out.", lang)}
     </Alert>}
 
-    <Stack direction={{ xs: "column", md: "row" }} spacing={1.25} alignItems={{ md: "center" }} justifyContent="space-between" sx={{ mb: 2 }}>
+    <StickyHead sx={{ mb: 2 }}>
+    <Stack direction={{ xs: "column", md: "row" }} spacing={1.25} alignItems={{ md: "center" }} justifyContent="space-between">
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>{t("Today's market", lang)}</Typography>
         <Typography variant="body2" color="text.secondary">{t("Know the trend. Spot the trap. Protect your money.", lang)}</Typography>
@@ -289,6 +290,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
         </Stack>}
       </Stack>
     </Stack>
+    </StickyHead>
 
     {latestSwing && sameDay(latestSwing.time, Date.now()) && <LatestSwing alert={latestSwing} lang={lang} onSeeAll={seeAllSwings} />}
     {voiceNote && <Alert severity="info" role="status" sx={{ mb: 2 }}>{voiceNote}</Alert>}

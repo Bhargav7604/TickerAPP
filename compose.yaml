@@ -15,11 +15,25 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # Shared live data for the web workers and the market-feed worker. Memory only, capped; losing it just means a
+  # few seconds of refetching.
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   backend:
     image: ${ECR_REGISTRY:?ECR_REGISTRY is required}/${BACKEND_IMAGE_REPOSITORY:-tickerapp-backend}:${IMAGE_TAG:-latest}
     pull_policy: always
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     environment: &backend-environment
       RAJESH_SRIWASTAVA_TICKER_WEBAPP: prod
@@ -32,6 +46,7 @@ services:
       RAJESH_TICKER_DB_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
       RAJESH_TICKER_DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       MASTER_CONTRACT_PATH: /app/runtime/master_contract.csv
+      REDIS_URL: redis://redis:6379/0
     volumes:
       - market_data:/app/runtime
     healthcheck:

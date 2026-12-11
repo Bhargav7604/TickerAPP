@@ -11,6 +11,7 @@ from bisect import bisect_left
 from django.db.models import Count
 from kiteconnect.exceptions import TokenException
 
+from .market_hours import is_fno_session
 from .equity import broker, catalogue
 from .instruments import OPTION_SPOT_INSTRUMENTS, resolve_spot_tokens
 from .logger import log
@@ -41,7 +42,8 @@ def bucket_for(now):
 
 
 def is_recording_time(now):
-    return now.weekday() < 5 and MARKET_OPEN <= now.time() <= dt.time(MARKET_CLOSE.hour, MARKET_CLOSE.minute, 59)
+    """Option OI is recorded while equity derivatives trade: to 15:45 from 7 Dec 2026, 15:30 before."""
+    return is_fno_session(now)
 
 
 def select_strikes(strikes, spot, recorded=(), each_side=STRIKES_EACH_SIDE):

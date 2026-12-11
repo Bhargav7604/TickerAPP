@@ -9,20 +9,22 @@ import time
 
 import requests
 from django.http import JsonResponse
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .equity import broker, catalogue
+from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
+from .live_cache import read_feed, remember, safe_get, safe_set
+from .market_hours import EXPIRING_CONTRACT_CLOSE, fno_close
 from .market_contracts import CONTRACT_NAMES, MARKET_TZ, resolve_contracts
-from .models import LiveMarketFeed, MarketNote, MarketSnapshot
+from .models import MarketNote, MarketSnapshot
 from .oi_analysis import chain_payload, trend_payload, years_to_expiry
 from .risk import expiry_close_level, option_cost
 from .views import protected
 
 LABELS = {"nifty": "NIFTY", "banknifty": "BANKNIFTY", "sensex": "SENSEX"}
 STRIKE_STEPS = {"nifty": 50, "banknifty": 100, "sensex": 100}
-MARKET_OPEN, MARKET_CLOSE = dt.time(9, 15), dt.time(15, 30)
+MARKET_OPEN = dt.time(9, 15)
 OPENING_CAUTION_END = dt.time(9, 30)
 EXPIRY_LAST_HOUR = dt.time(14, 30)
 LATE_AFTER = dt.timedelta(minutes=10)
@@ -31,6 +33,7 @@ DIRECTION_MIN_MOVE_PCT = 0.15
 OI_STRENGTH_MIN = 20
 BAN_LIST_URL = "https://nsearchives.nseindia.com/content/fo/fo_secban.csv"
 BAN_LIST_RETRY = 15 * 60
+DECISION_TTL = 15  # seconds one built set of cards is shared by every request
 DISCLAIMER = ("Utraders describes the market. It does not tell you to buy or sell. F&O trading is high risk and most "
               "traders lose money. Please talk to a SEBI-registered adviser before you invest.")
 _ban_cache = {}
@@ -46,7 +49,8 @@ def compact(value):
 
 
 def market_open(now):
-    return now.weekday() < 5 and MARKET_OPEN <= now.time() <= MARKET_CLOSE
+    """Index futures trade to 15:45 from 7 Dec 2026 (15:30 before)."""
+    return now.weekday() < 5 and MARKET_OPEN <= now.time() <= fno_close(now.date())
 
 
 def direction(points):
@@ -148,7 +152,9 @@ def expected_range(key, chain, expiry, now):
 
 
 def ban_list(today):
-    cached = _ban_cache.get(today)
+    """Today's NSE F&O ban list, fetched once for every worker (a failed fetch is retried after BAN_LIST_RETRY)."""
+    key = f"decision:ban:{today.isoformat()}"
+    cached = _ban_cache.get(today) or safe_get(key)
     if cached and (cached["names"] is not None or time.time() - cached["at"] < BAN_LIST_RETRY):
         return cached["names"]
     names = None
@@ -159,8 +165,10 @@ def ban_list(today):
         names = [line.split(",", 1)[1].strip() for line in lines[1:] if "," in line]
     except Exception:
         names = None
+    entry = {"names": names, "at": time.time()}
     _ban_cache.clear()
-    _ban_cache[today] = {"names": names, "at": time.time()}
+    _ban_cache[today] = entry
+    safe_set(key, entry, 86400 if names is not None else BAN_LIST_RETRY)
     return names
 
 
@@ -178,10 +186,10 @@ def expiry_calendar(today):
 
 
 def live_quotes():
-    state = LiveMarketFeed.objects.filter(pk=1).first()
-    if not state or state.payload.get("status") != "live" or (timezone.now() - state.updated_at).total_seconds() > 15:
+    payload, age = read_feed(1)
+    if not payload or payload.get("status") != "live" or age > 15:
         return None
-    return state.payload
+    return payload
 
 
 def card(key, now, contracts, calendar, danger_notes, feed):
@@ -260,6 +268,12 @@ def must_know(now, cards, calendar, notes, banned):
 
 
 def india_vix():
+    """India VIX from the board feed, which streams it; a broker quote only when the feed has none."""
+    snapshot, age = read_feed(BOARD_SNAPSHOT_ID)
+    if snapshot and age is not None and age < 60:
+        vix = next((index.get("ltp") for index in snapshot.get("indices", []) if index.get("key") == "INDIAVIX"), None)
+        if vix:
+            return vix
     client, _ = broker()
     if not client:
         return None
@@ -279,11 +293,12 @@ def decision_payload(now=None):
     feed = live_quotes()
     cards = [card(key, now, contracts, calendar, danger_notes, feed) for key in CONTRACT_NAMES]
     expiring = [key for key, expiries in calendar.items() if expiries and expiries[0]["label"] == "Today"]
-    close = dt.datetime.combine(today, MARKET_CLOSE, tzinfo=MARKET_TZ)
+    # On expiry day the countdown is to the expiring contracts' close (15:30); other days to the F&O close.
+    close = dt.datetime.combine(today, EXPIRING_CONTRACT_CLOSE if expiring else fno_close(today), tzinfo=MARKET_TZ)
     return {
         "cards": cards, "mustKnow": must_know(now, cards, calendar, notes, ban_list(today)), "calendar": calendar,
         "expiryToday": expiring, "marketOpen": market_open(now),
-        "lastHour": bool(expiring and market_open(now) and now.time() >= EXPIRY_LAST_HOUR),
+        "lastHour": bool(expiring and market_open(now) and EXPIRY_LAST_HOUR <= now.time() <= EXPIRING_CONTRACT_CLOSE),
         "closesAt": int(close.timestamp()), "now": int(now.timestamp()), "disclaimer": DISCLAIMER,
         "optionCost": option_cost(india_vix()) if market_open(now) else None,
     }
@@ -296,6 +311,8 @@ def decision(request):
     if isinstance(auth, JsonResponse):
         return auth
     try:
-        return JsonResponse({"type": "success", **decision_payload()})
+        # Every user sees the same cards, so one build serves all requests for DECISION_TTL seconds.
+        payload = remember("decision:payload", DECISION_TTL, decision_payload)
+        return JsonResponse({"type": "success", **payload, "now": int(time.time())})
     except (OSError, KeyError):
         return JsonResponse({"type": "error", "message": "Market data is unavailable right now."}, status=503)

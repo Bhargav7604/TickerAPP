@@ -1,10 +1,10 @@
 """Read-only API for the Market, Money Flow, Intraday and Tools pages. The market-feed worker does the work."""
 import datetime as dt
+import json
 import threading
 
 import pandas as pd
-from django.http import JsonResponse
-from django.utils import timezone
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
@@ -12,8 +12,8 @@ from django.views.decorators.http import require_GET
 from .board_tracker import SCANNER_IDS, SESSION_CLOSE, SESSION_OPEN, SNAPSHOT_ID
 from .board_universe import universe
 from .equity import HISTORY_CACHE_ID, broker, cache_retry_ms, cached_broker_result
+from .live_cache import read_feed, read_feed_body
 from .market_contracts import MARKET_TZ, get_master_contract
-from .models import LiveMarketFeed
 from .views import protected
 
 STALE_SECONDS = 30
@@ -54,10 +54,14 @@ def cached_calendar(today):
 
 
 def published(pk):
-    row = LiveMarketFeed.objects.filter(pk=pk).values("payload", "updated_at").first()
-    if not row or not row["payload"]:
-        return None, None
-    return row["payload"], (timezone.now() - row["updated_at"]).total_seconds()
+    """(payload, age in seconds) of a feed the market-feed worker publishes; (None, None) before the first one."""
+    return read_feed(pk)
+
+
+def json_reply(*parts):
+    """One JSON object from already-serialised object bodies, later keys winning, sent without re-encoding."""
+    inner = ",".join(part[1:-1] for part in parts if len(part) > 2)
+    return HttpResponse("{" + inner + "}", content_type="application/json")
 
 
 @gzip_page
@@ -73,14 +77,14 @@ def board_snapshot(request):
     except Exception:
         calendar = []
     extra = {"calendar": calendar, "holidays": MARKET_HOLIDAYS}
-    payload, age = published(SNAPSHOT_ID)
-    if payload is None:
+    body, age = read_feed_body(SNAPSHOT_ID)
+    if body is None:
         return JsonResponse({"type": "success", "status": "offline", "rows": [], "fields": [], "indices": [], **extra,
                              "message": "Market data is starting up. Prices appear once Zerodha is connected."})
-    if age > STALE_SECONDS:
-        payload = {**payload, "status": "stale",
-                   "message": "The market feed has paused. Showing the last prices received; they refresh when it reconnects."}
-    return JsonResponse({"type": "success", "message": "", **payload, **extra})
+    # The worker's JSON goes out as it was published: no decoding and re-encoding of ~200 KB on every request.
+    stale = {"status": "stale", "message": "The market feed has paused. Showing the last prices received; they refresh when it reconnects."} \
+        if age > STALE_SECONDS else {}
+    return json_reply('{"type":"success","message":""}', body, json.dumps(extra, default=str), json.dumps(stale))
 
 
 @gzip_page
@@ -96,11 +100,11 @@ def board_scanner(request):
         size = 0
     if size not in SCANNER_IDS:
         return JsonResponse({"type": "error", "message": "Choose 1, 3 or 5-minute bars."}, status=400)
-    payload, age = published(SCANNER_IDS[size])
-    if payload is None:
+    body, age = read_feed_body(SCANNER_IDS[size])
+    if body is None:
         return JsonResponse({"type": "success", "rows": [], "bars": size,
                              "message": "The scanner starts a minute after market data arrives."})
-    return JsonResponse({"type": "success", "message": "", **payload, "stale": age > 120})
+    return json_reply('{"type":"success","message":""}', body, json.dumps({"stale": age > 120}))
 
 
 def candles_payload(symbol, now=None):

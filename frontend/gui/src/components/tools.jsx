@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { fp, isNum, levelsOf, useBoard } from "../boardData";
 import { BuildTag, DOWN, NameButton, Panel, Pct, StatusChip, UP } from "./boardUi";
 import StockDrawer from "./stockDrawer";
-import { PageShell, mono } from "../ui/Glass";
+import { PageShell, StickyHead, mono } from "../ui/Glass";
 import { upcomingHolidays } from "../holidayData";
 
 const WATCH_KEY = "utraders-board-watch";
@@ -246,8 +246,8 @@ function Calendar({ snapshot }) {
       <Box component="span" sx={{ color: "text.secondary", ...mono }}>{daysBetween(today, date)}d</Box>
     </Box>) : <Typography variant="body2" color="text.secondary">No more holidays this year.</Typography>}
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-      Next year's holidays are added when NSE publishes its circular. Market hours: pre-open 09:00–09:15 · normal 09:15–15:30 · closing
-      session 15:40–16:00. Most brokers auto square-off intraday positions from about 15:15–15:20.{" "}
+      Next year's holidays are added when NSE publishes its circular. Market hours: pre-open 09:00–09:15 · cash 09:15–15:30 · closing
+      auction (F&O stocks) 15:30–15:40 · F&O 09:15–15:45, expiring contracts to 15:30 · post-close 15:50–16:00. Most brokers auto square-off intraday positions from about 15:15–15:20.{" "}
       <Link href="#holidays" underline="hover" sx={{ fontWeight: 700 }}>All market holidays and live status</Link>
     </Typography>
   </Panel>;
@@ -315,10 +315,10 @@ export default function Tools({ api }) {
   const nifty = snapshot?.idx?.NIFTY;
   const niftyDays = (snapshot?.calendar || []).find(row => row.index === "NIFTY")?.daysTo;
   return <PageShell className="tools-page">
-    <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.5 }}>
+    <StickyHead sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 0.5 }}>
       <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Tools</Typography>
       <StatusChip snapshot={snapshot} error={error} />
-    </Box>
+    </StickyHead>
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Calculators for sizing, costs, levels and option prices, the expiry calendar and your watchlist.</Typography>
     <Box sx={{ display: "grid", gap: 1.5, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
       <PositionSize />

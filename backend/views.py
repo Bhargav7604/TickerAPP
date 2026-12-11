@@ -4,8 +4,10 @@ import secrets
 import traceback
 import datetime as dt
 from zoneinfo import ZoneInfo
+from .market_hours import fno_close_minutes
 from .throttle import allow_once, blocked_minutes, clear, record_failure
 from .logger import log
+from .live_cache import read_feed
 # from alice_blue import AliceBlue
 from django.conf import settings
 from django.core.mail import EmailMessage, get_connection
@@ -19,7 +21,7 @@ from django.utils import timezone
 from django.contrib.auth.hashers import make_password
 
 # Models
-from .models import KiteSettings, LiveMarketFeed, MarketSnapshot, SMTPSettings, User
+from .models import KiteSettings, MarketSnapshot, SMTPSettings, User
 from .market_contracts import (
     CONTRACT_MONTH_INDEX,
     CONTRACT_NAMES,
@@ -155,7 +157,7 @@ def get_market_minutes(value):
 
 def is_market_open(value):
     minutes = get_market_minutes(value)
-    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= MARKET_CLOSE_MINUTES
+    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
 
 
 def snapshot_payload(snapshot):
@@ -347,9 +349,9 @@ def market_data(request):
     month = request.GET.get("contractMonth", res[1].contract_month)
     if month not in CONTRACT_MONTH_INDEX:
         return JsonResponse({"type": "error", "message": "Invalid contract month."}, status=400)
-    state = LiveMarketFeed.objects.filter(pk=1).first()
-    payload = state.payload if state else {}
-    fresh = bool(state and (timezone.now() - state.updated_at).total_seconds() < 10)
+    payload, age = read_feed(1)
+    payload = payload or {}
+    fresh = age is not None and age < 10
     status = payload.get("status", "offline") if fresh else "offline"
     symbols = payload.get("contracts", {}).get(month, {})
     ticks = payload.get("ticks", {}) if status == "live" else {}

@@ -242,6 +242,7 @@ function OiAnalysis({ api, boardApi }) {
     : `${indexLabel} options · ${refreshedAt ? `updated ${clockLabel(refreshedAt / 1000)} IST` : "loading"} · refreshes every 30 sec`;
 
   return <main className="oi-page">
+    <div className="page-sticky-head oi-sticky">
     <header className="oi-command">
       <div className="oi-title">
         <h1>{tab === "chain" ? "Option chain" : tab === "stocks" ? "Stock F&O" : "OI Analysis"}</h1>
@@ -289,6 +290,7 @@ function OiAnalysis({ api, boardApi }) {
 
     <div className="oi-tabs" role="tablist" aria-label="OI views">
       {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
+    </div>
     </div>
 
     {error && <p className="oi-notice oi-error" role="alert">{error}</p>}

@@ -34,7 +34,7 @@ const CONTRACT_OPTIONS = [
   ["far", "Far"]
 ];
 const MARKET_OPEN_MINUTES = 9 * 60;
-const MARKET_CLOSE_MINUTES = (15 * 60) + 30;
+const MARKET_CLOSE_MINUTES = (15 * 60) + 45; // index futures trade to 15:45 (from 7 Dec 2026)
 const MARKET_AXIS_STEP_MINUTES = 5;
 const MARKET_TIME_ZONE = "Asia/Kolkata";
 const MARKET_DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
@@ -53,7 +53,7 @@ const CHART_TIME_RANGES = [
   ["full", "Full day", MARKET_OPEN_MINUTES, MARKET_CLOSE_MINUTES],
   ["morning", "09:00-11:00", MARKET_OPEN_MINUTES, 11 * 60],
   ["midday", "11:00-13:00", 11 * 60, 13 * 60],
-  ["afternoon", "13:00-15:30", 13 * 60, MARKET_CLOSE_MINUTES],
+  ["afternoon", "13:00-15:45", 13 * 60, MARKET_CLOSE_MINUTES],
   ["last60", "Last 60 min", null, null]
 ];
 // Defaults used when the backend response hasn't loaded yet. The backend is

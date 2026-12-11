@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from kiteconnect import KiteConnect
 from kiteconnect.exceptions import TokenException
 
+from .market_hours import fno_close_minutes
 from .logger import log
 from .market_contracts import (
     CONTRACT_NAMES,
@@ -32,7 +33,7 @@ def get_market_minutes(value):
 
 def is_market_time(value):
     minutes = get_market_minutes(value)
-    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= MARKET_CLOSE_MINUTES
+    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
 
 
 def current_bucket_time(value):

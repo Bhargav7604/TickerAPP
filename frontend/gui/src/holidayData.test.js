@@ -67,3 +67,18 @@ test("upcoming holidays and long weekends", () => {
   const byDate = date => HOLIDAYS.find(row => row.date === date);
   expect(["2026-12-25", "2026-01-26", "2026-11-24", "2026-04-01"].map(date => longWeekend(byDate(date)))).toEqual([true, true, false, false]);
 });
+
+test("from 7 Dec 2026 F&O trades to 15:45 and cash has a closing auction and a post-close session", () => {
+  // Friday 11 Dec 2026, after the change.
+  expect(status("NFO", "2026-12-11T15:40:00")).toMatchObject({ state: "open", closes: "15:45" });
+  expect(status("BFO", "2026-12-11T15:44:00").state).toBe("open");
+  expect(status("NFO", "2026-12-11T15:46:00").state).toBe("closed");
+  expect(status("NSE", "2026-12-11T15:20:00")).toMatchObject({ state: "open", closes: "15:30" });
+  expect(status("NSE", "2026-12-11T15:35:00")).toMatchObject({ state: "auction", closes: "15:40", note: "Closing auction for F&O stocks" });
+  expect(status("BSE", "2026-12-11T15:45:00").state).toBe("closed");
+  expect(status("NSE", "2026-12-11T15:55:00")).toMatchObject({ state: "post-close", closes: "16:00" });
+  expect(status("NSE", "2026-12-11T16:01:00").state).toBe("closed");
+  // Friday 4 Dec 2026, before it: F&O closed with cash and no extra sessions.
+  expect(status("NFO", "2026-12-04T15:40:00").state).toBe("closed");
+  expect(status("NSE", "2026-12-04T15:35:00").state).toBe("closed");
+});

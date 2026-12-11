@@ -142,16 +142,26 @@ export function analyse(rows) {
   const byBear = (a, b) => mem[b.sym].bear.size - mem[a.sym].bear.size || a.pc - b.pc;
   strongB.sort(byBull); strongS.sort(byBear); nearB.sort(byBull); nearS.sort(byBear);
   const members = Object.values(mem);
+  // Every stock in view leans one way: more bull lists than bear lists, the reverse, or neither (evenly split or in
+  // no list at all). The three counts always add up to the stocks shown.
+  const lean = st => {
+    const M = mem[st.sym];
+    return M.bull.size > M.bear.size ? "bull" : M.bear.size > M.bull.size ? "bear" : "neutral";
+  };
+  const leaning = { bull: 0, bear: 0, neutral: 0 };
   const sectors = {};
   rows.forEach(st => {
-    const row = sectors[st.sector] = sectors[st.sector] || { sector: st.sector, n: 0, net: 0 };
+    const side = lean(st);
+    leaning[side] += 1;
+    const row = sectors[st.sector] = sectors[st.sector] || { sector: st.sector, n: 0, net: 0, bull: 0, bear: 0, neutral: 0 };
     row.n += 1;
+    row[side] += 1;
     row.net += mem[st.sym].bull.size - mem[st.sym].bear.size;
   });
   return {
-    rows, conds, nAvail, need, mem, strongB, strongS, nearB, nearS, TOPN,
+    rows, conds, nAvail, need, mem, strongB, strongS, nearB, nearS, TOPN, leaning,
     inBull: members.filter(M => M.bull.size > 0).length, inBear: members.filter(M => M.bear.size > 0).length,
-    sectors: Object.values(sectors).sort((a, b) => b.net - a.net),
+    sectors: Object.values(sectors).sort((a, b) => b.net - a.net || b.bull - a.bull || a.bear - b.bear),
   };
 }
 

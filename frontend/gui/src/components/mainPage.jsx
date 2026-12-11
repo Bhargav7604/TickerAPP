@@ -19,7 +19,13 @@ import { makeNewsApi } from "../newsData";
 import { makeStraddleApi } from "../straddleData";
 import { MARKETS, makeCommodityApi, readMarket, saveMarket } from "../commodityData";
 
-const PAGES = ["index-analysis", "market", "news", "money-flow", "intraday", "charts", "index-stocks", "equity", "index-options", "oi-analysis", "tools", "holidays", "trading", "settings"];
+// Old links keep working: #market and #index open Home.
+const PAGE_ALIASES = { market: "dashboard", index: "dashboard" };
+const pageFromHash = () => {
+  const hash = window.location.hash.slice(1);
+  return PAGES.includes(hash) ? hash : PAGE_ALIASES[hash] || "dashboard";
+};
+const PAGES = ["index-analysis", "straddles", "news", "money-flow", "intraday", "charts", "index-stocks", "equity", "index-options", "oi-analysis", "tools", "holidays", "trading", "settings"];
 const Equity = lazy(() => import("./equity.jsx"));
 const IndexStocks = lazy(() => import("./indexStocks.jsx"));
 const LiveDashboard = lazy(() => import("./liveDashboard.jsx"));
@@ -32,13 +38,13 @@ const Tools = lazy(() => import("./tools.jsx"));
 const MarketHolidays = lazy(() => import("./marketHolidays.jsx"));
 const News = lazy(() => import("./news.jsx"));
 const CommodityDetails = lazy(() => import("./commodityDetails.jsx"));
-const Overview = lazy(() => import("./overview.jsx"));
+const StraddleChart = lazy(() => import("./straddleChart.jsx"));
 
 class MainPage extends Component {
   constructor(props) {
     super(props);
 
-    const currentPage = PAGES.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "dashboard";
+    const currentPage = pageFromHash();
     this.state = {
       currentPage,
       menuOpen: false,
@@ -63,7 +69,7 @@ class MainPage extends Component {
   componentDidMount() { window.addEventListener("hashchange", this.syncPage); }
   componentWillUnmount() { window.removeEventListener("hashchange", this.syncPage); }
   syncPage = () => {
-    const currentPage = PAGES.includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : "dashboard";
+    const currentPage = pageFromHash();
     if (INDIA_ONLY.includes(currentPage) && this.state.market === "commodity") saveMarket("india");
     this.setState(state => ({ currentPage, market: INDIA_ONLY.includes(currentPage) ? "india" : state.market }));
   }
@@ -96,9 +102,8 @@ class MainPage extends Component {
       page = <Home key="commodity" api={this.commodityHomeApi} market="commodity"
         details={<Suspense fallback={null}><CommodityDetails api={this.commodityApi} /></Suspense>} />;
     } else if (this.state.currentPage === "dashboard") {
-      // Home: one screen with a box for each part of the app; each box opens its page.
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Home...</div>}><Overview boardApi={this.boardApi} decisionApi={this.decisionApi}
-        oiApi={this.oiApi} newsApi={this.newsApi} straddleApi={this.straddleApi} onOpen={this.changePage} onOpenStocks={this.openStocks} /></Suspense>;
+      // Home in the Indian market is the Market page: indices, mood, movers, sectors and global cues.
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Market...</div>}><MarketPage api={this.boardApi} /></Suspense>;
     } else if (this.state.currentPage === "index-analysis") {
       // The index futures signals that used to be Home.
       const swingAlerts = this.props.swingAlerts || [];
@@ -123,8 +128,8 @@ class MainPage extends Component {
         loadCandles={this.decisionApi.candles}
       />} />
 
-    } else if (this.state.currentPage === "market") {
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Market...</div>}><MarketPage api={this.boardApi} /></Suspense>;
+    } else if (this.state.currentPage === "straddles") {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Straddle Chart...</div>}><StraddleChart api={this.straddleApi} /></Suspense>;
     } else if (this.state.currentPage === "money-flow") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Money Flow...</div>}><MoneyFlow api={this.boardApi} /></Suspense>;
     } else if (this.state.currentPage === "intraday") {
@@ -141,7 +146,7 @@ class MainPage extends Component {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Index Stocks...</div>}><IndexStocks api={this.indexStocksApi} /></Suspense>;
     } else if (["equity", "index-options"].includes(this.state.currentPage)) {
       const indexOptions = this.state.currentPage === "index-options";
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading {indexOptions ? "Index Options" : "Equity"}...</div>}><Equity key={`${this.props.username}:${this.state.currentPage}`} username={this.props.username} indexOptions={indexOptions} api={indexOptions ? this.indexOptionsApi : this.equityApi} straddleApi={indexOptions ? null : this.straddleApi} /></Suspense>;
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading {indexOptions ? "Index Options" : "Equity"}...</div>}><Equity key={`${this.props.username}:${this.state.currentPage}`} username={this.props.username} indexOptions={indexOptions} api={indexOptions ? this.indexOptionsApi : this.equityApi} /></Suspense>;
     } else if (this.state.currentPage === "oi-analysis") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading OI Analysis...</div>}><OiAnalysis api={this.oiApi} boardApi={this.boardApi} /></Suspense>;
     } else if (this.state.currentPage === "trading") {
@@ -164,7 +169,7 @@ class MainPage extends Component {
           <Box component="nav" aria-label="Market" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", px: { xs: 2, md: 3 }, pt: { xs: 1.5, md: 2 } }}>
             <Segmented label="Choose market" value={market} onChange={this.changeMarket} options={MARKETS} highlight />
             <Typography variant="caption" color="text.secondary">
-              {market === "commodity" ? "MCX futures · 09:00–23:30/23:55 IST" : "NSE · BSE · 09:15–15:30 IST"}
+              {market === "commodity" ? "MCX futures · 09:00–23:30/23:55 IST" : "NSE · BSE 09:15–15:30 · F&O to 15:45 IST"}
             </Typography>
           </Box>
           {page}

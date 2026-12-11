@@ -5,15 +5,15 @@ from collections import defaultdict
 
 from types import SimpleNamespace
 
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.http import JsonResponse
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, catalogue
+from .live_cache import read_feed, remember
 from .market_contracts import MARKET_TZ, market_today
-from .models import LiveMarketFeed, OptionOIBaseline, OptionOISnapshot
+from .models import OptionOIBaseline, OptionOISnapshot
 from .oi_recorder import OPTION_INDEXES, SPOT_KEYS, is_recording_time, quote_all, select_strikes
 from .views import protected
 
@@ -26,6 +26,7 @@ LIVE_QUOTE_TTL = 3
 LIVE_STRIKES_EACH_SIDE = 12   # "ATM ±12": 25 strikes on screen
 STRIKE_RANGES = ("atm", "all")
 FULL_CHAIN_TTL = 60           # far strikes only feed max pain, so their OI is refreshed once a minute
+OI_CACHE_TTL = 240            # recordings land every 3 minutes; cached results are keyed by the newest one anyway
 # Keys in the shared quote cache are namespaced so they never collide with the Equity pages' quote format.
 LIVE_KEY_PREFIX = "oi|"
 NO_DATA = ("No OI recorded yet for this expiry. OI is saved every 3 minutes during market hours "
@@ -124,19 +125,45 @@ def ratio(numerator, denominator):
     return round(numerator / denominator, 2) if denominator else None
 
 
+def latest_bucket(index_key, expiry):
+    """Time of the newest recording of this expiry, or None."""
+    return OptionOISnapshot.objects.filter(index_key=index_key, expiry=expiry).aggregate(Max("bucket_time"))["bucket_time__max"]
+
+
 def latest_day(index_key, expiry):
-    latest = OptionOISnapshot.objects.filter(index_key=index_key, expiry=expiry).aggregate(Max("bucket_time"))["bucket_time__max"]
+    latest = latest_bucket(index_key, expiry)
     return latest.date() if latest else None
 
 
-def day_snapshots(index_key, expiry, day):
-    start = dt.datetime.combine(day, dt.time.min)
+SNAPSHOT_FIELDS = ("strike", "option_type", "bucket_time", "underlying", "oi", "ltp", "prev_close", "volume")
+
+
+def _load_day(index_key, expiry, start):
     rows = OptionOISnapshot.objects.filter(index_key=index_key, expiry=expiry, bucket_time__gte=start,
-                                           bucket_time__lt=start + dt.timedelta(days=1)).order_by("bucket_time")
+                                           bucket_time__lt=start + dt.timedelta(days=1)).order_by("bucket_time").values(*SNAPSHOT_FIELDS)
     buckets = defaultdict(dict)
     for row in rows:
-        buckets[row.bucket_time][(row.strike, row.option_type)] = row
+        buckets[row["bucket_time"]][(row["strike"], row["option_type"])] = SimpleNamespace(**row)
     return dict(sorted(buckets.items()))
+
+
+def day_snapshots(index_key, expiry, day):
+    """Every recording of one expiry on one day as {bucket time: {(strike, type): row}}, shared by all workers until
+    the next recording lands (the cache key carries the newest bucket and the row count)."""
+    start = dt.datetime.combine(day, dt.time.min)
+    stamp = OptionOISnapshot.objects.filter(index_key=index_key, expiry=expiry, bucket_time__gte=start,
+                                            bucket_time__lt=start + dt.timedelta(days=1)).aggregate(Max("bucket_time"), Count("id"))
+    if not stamp["id__count"]:
+        return {}
+    key = f"oi:day:{index_key}:{expiry}:{day}:{stamp['bucket_time__max']:%H%M%S}:{stamp['id__count']}"
+    return remember(key, OI_CACHE_TTL, lambda: _load_day(index_key, expiry, start))
+
+
+def cached_by_recording(name, index_key, expiry, build, *options):
+    """A chain or trend result, rebuilt only when a new recording of this expiry lands."""
+    latest = latest_bucket(index_key, expiry)
+    key = f"oi:{name}:{index_key}:{expiry}:{latest:%Y%m%d%H%M%S}:" + ":".join(str(option) for option in options) if latest else None
+    return remember(key, OI_CACHE_TTL, build) if key else build()
 
 
 def baselines(index_key, expiry, day, buckets, items):
@@ -292,6 +319,11 @@ def listed_strike_count(index_key, expiry):
 
 
 def chain_payload(index_key, expiry, window=DEFAULT_CHANGE_WINDOW, strike_range="atm"):
+    return cached_by_recording("chain", index_key, expiry, lambda: _chain_payload(index_key, expiry, window, strike_range),
+                               window, strike_range)
+
+
+def _chain_payload(index_key, expiry, window, strike_range):
     day = latest_day(index_key, expiry)
     if not day:
         return {"rows": [], "message": NO_DATA}
@@ -311,10 +343,10 @@ def chain_payload(index_key, expiry, window=DEFAULT_CHANGE_WINDOW, strike_range=
 
 def live_spot(index_key):
     """Spot from the streaming index feed when it is live, else the latest recorded underlying."""
-    state = LiveMarketFeed.objects.filter(pk=1).first()
-    if state and state.payload.get("status") == "live" and (timezone.now() - state.updated_at).total_seconds() < 15:
-        token = state.payload.get("spotTokens", {}).get(index_key)
-        price = (state.payload.get("ticks", {}).get(str(token)) or {}).get("last_price")
+    payload, age = read_feed(1)
+    if payload and payload.get("status") == "live" and age < 15:
+        token = payload.get("spotTokens", {}).get(index_key)
+        price = (payload.get("ticks", {}).get(str(token)) or {}).get("last_price")
         if price:
             return price
     return (OptionOISnapshot.objects.filter(index_key=index_key, underlying__isnull=False)
@@ -389,6 +421,11 @@ def live_chain_payload(index_key, expiry, window=DEFAULT_CHANGE_WINDOW, strike_r
 
 
 def trend_payload(index_key, expiry, interval, window, day=None):
+    return cached_by_recording("trend", index_key, expiry, lambda: _trend_payload(index_key, expiry, interval, window, day),
+                               interval, window, day)
+
+
+def _trend_payload(index_key, expiry, interval, window, day=None):
     day = day or latest_day(index_key, expiry)
     if not day:
         return {"rows": [], "series": [], "message": NO_DATA}

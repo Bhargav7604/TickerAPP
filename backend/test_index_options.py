@@ -118,6 +118,7 @@ class IndexOptionsTests(TestCase):
         quote = response.json()["quotes"][self.sensex]
         self.assertEqual((quote["volumeLots"], quote["oiLots"], quote["depth"]["buy"][0]["lots"]), (10, 50, 3))
 
+    @patch("backend.equity.BROKER_WAIT_STEPS", 0)
     @patch("backend.equity.time.time", return_value=100)
     @patch("backend.equity.broker")
     def test_equity_and_index_options_share_quote_cooldown(self, broker, clock):
@@ -127,7 +128,7 @@ class IndexOptionsTests(TestCase):
         self.client.get("/api/equity/quotes/", {"ids": "NFO:RELIANCE0FUT"}, **self.headers)
         waiting = self.get("quotes", ids=self.sensex).json()
         self.assertEqual(waiting["status"], "waiting")
-        self.assertGreaterEqual(waiting["retryAfterMs"], 1099)
+        self.assertGreaterEqual(waiting["retryAfterMs"], 1049)
         client.quote.assert_called_once()
         clock.return_value = 101.2
         self.assertEqual(self.get("quotes", ids=self.sensex).json()["status"], "ready")

@@ -47,6 +47,26 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+# Live data the market-feed worker and every web worker share. Production sets REDIS_URL; without it (tests, local
+# runs) each process keeps its own in-memory cache, which is enough for a single process.
+REDIS_URL = os.environ.get("REDIS_URL", "")
+if REDIS_URL:
+    CACHES = {"default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "KEY_PREFIX": "tickerapp",
+        "TIMEOUT": 300,
+        "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 2},
+    }}
+else:
+    CACHES = {"default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "tickerapp",
+        "OPTIONS": {"MAX_ENTRIES": 20000},
+    }}
+
+TEST_RUNNER = "webapp.test_runner.TestRunner"
+
 X_FRAME_OPTIONS = "SAMEORIGIN"
 SILENCED_SYSTEM_CHECKS = ["security.W019"]
 

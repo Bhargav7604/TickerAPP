@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Box, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import { Panel, Tag } from "./boardUi";
-import { PageShell, Segmented, mono } from "../ui/Glass";
+import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 import { EXCHANGES, HOLIDAYS, HOLIDAY_YEARS, KINDS, dateLabel, daysBetween, exchangeStatus, holidaySession, indiaTime, longWeekend,
   upcomingHolidays, weekday, whenLabel } from "../holidayData";
 
@@ -46,12 +46,15 @@ function SessionTag({ group, date }) {
 function statusLook(status) {
   if (status.state === "open") return { word: "Open", color: "success.main" };
   if (status.state === "pre-open") return { word: "Pre-open", color: "warning.main" };
+  if (status.state === "auction") return { word: "Closing auction", color: "warning.main" };
+  if (status.state === "post-close") return { word: "Post-close", color: "info.main" };
   return { word: "Closed", color: status.note.startsWith("Holiday") ? "error.main" : "text.disabled" };
 }
 
 function statusDetail(status, today) {
   if (status.state === "open") return `Closes ${status.closes}${status.note ? ` · ${status.note}` : ""}`;
   if (status.state === "pre-open") return `Trading starts ${status.opens.time}`;
+  if (status.state === "auction" || status.state === "post-close") return `${status.note} · until ${status.closes}`;
   const opens = status.opens ? `Opens ${whenLabel(today, status.opens)}` : "";
   return [status.note, opens].filter(Boolean).join(" · ");
 }
@@ -175,7 +178,9 @@ export default function MarketHolidays() {
   const now = useNow();
   const today = indiaTime(now).iso;
   return <PageShell className="holidays-page">
-    <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" }, mb: 0.5 }}>Market Holidays</Typography>
+    <StickyHead sx={{ mb: 0.5 }}>
+      <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Market Holidays</Typography>
+    </StickyHead>
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
       Which Indian exchanges are open right now, and the NSE, BSE and MCX trading and settlement holidays for the year.
     </Typography>
@@ -185,7 +190,8 @@ export default function MarketHolidays() {
     </Box>
     <HolidayTable today={today} />
     <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5, lineHeight: 1.6 }}>
-      Normal hours: NSE and BSE cash 09:15–15:30 with pre-open from 09:00; NSE and BSE F&O 09:15–15:30; MCX 09:00–23:30 while the US is on summer time
+      Normal hours: NSE and BSE cash 09:15–15:30 with pre-open from 09:00, then the closing auction for F&O stocks 15:30–15:40 and the post-close
+      session 15:50–16:00; NSE and BSE F&O 09:15–15:45 (contracts expiring that day stop at 15:30); MCX 09:00–23:30 while the US is on summer time
       (mid-March to early November) and 09:00–23:55 the rest of the year. On a settlement holiday the markets trade as usual and trades settle a day later.
       On most NSE holidays MCX skips the morning and opens for the evening session at 17:00.
     </Typography>

@@ -4,27 +4,31 @@ import hashlib
 import math
 import re
 import time
-import uuid
+import weakref
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 from django.http import JsonResponse
-from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from kiteconnect import KiteConnect
 
+from .market_hours import fno_close
+from .live_cache import safe_add, safe_delete, safe_get, safe_get_many, safe_set, safe_set_many
 from .market_contracts import CONTRACT_MONTH_INDEX, CONTRACT_NAMES, get_master_contract, market_today, resolve_contract_rows
-from .models import KiteSettings, LiveMarketFeed
+from .models import KiteSettings
 from .views import protected
 
 IST = ZoneInfo("Asia/Kolkata")
 MAX_CONTRACTS = 50
-# Row 1 belongs exclusively to the index WebSocket worker. These two rows are
-# bounded, shared REST caches; their leases enforce broker rate limits across workers.
+# The two shared broker caches: REST quotes and REST candle history. Each paces its own calls across all workers.
 QUOTE_CACHE_ID = 2
 HISTORY_CACHE_ID = 3
-MAX_CACHED_QUOTES = 1500  # room for the NIFTY 500 heatmap alongside the other screens
+BROKER_PACE = {QUOTE_CACHE_ID: 1.05, HISTORY_CACHE_ID: 0.34}  # Zerodha: ~1 quote call/s, ~3 history calls/s
+BROKER_LOCK_SECONDS = 15     # longest one fetch may hold its cache's lock
+BROKER_WAIT_STEPS = 12       # 12 × 0.1 s a request waits for another worker's fetch
+BROKER_RETENTION = 600       # entries older than this are gone, as before
+BROKER_ERROR_COOLDOWN = 5    # after a broker error, wait before trying again
 INDEX_OPTION_EXCHANGES = {"NIFTY": "NFO", "BANKNIFTY": "NFO", "FINNIFTY": "NFO", "MIDCPNIFTY": "NFO", "SENSEX": "BFO"}
 
 
@@ -40,8 +44,25 @@ def stock_derivative_mask(frame):
     )
 
 
+_catalogues = {}
+
+
 def catalogue(index_options=False):
+    """Stock derivatives, or index options, from the master contract list. Filtered once per process for each
+    master-file version and day (the list has ~42,000 rows); callers only read the result."""
     frame = get_master_contract()
+    key = (id(frame), index_options, market_today())
+    hit = _catalogues.get(key)
+    if hit and hit[0]() is frame:  # the same table, not a new one that reused a freed object's id
+        return hit[1]
+    if len(_catalogues) > 8:
+        _catalogues.clear()
+    result = _filter_catalogue(frame, index_options)
+    _catalogues[key] = (weakref.ref(frame), result)
+    return result
+
+
+def _filter_catalogue(frame, index_options):
     if index_options:
         return frame[
             frame["name"].isin(INDEX_OPTION_EXCHANGES)
@@ -216,44 +237,70 @@ def broker():
     return client, session
 
 
+def broker_entry_key(cache_id, session, key):
+    """One shared-cache entry per broker result; the session is part of the name, so a new login starts fresh."""
+    return f"broker:{cache_id}:{session[:16]}:" + hashlib.blake2b(key.encode(), digest_size=12).hexdigest()
+
+
+def _fresh(entry, ttl, now):
+    return entry is not None and now - entry["at"] < ttl
+
+
 def cached_broker_result(cache_id, session, keys, ttl, fetch):
-    """One fetch at a time, with a cross-worker cooldown and bounded retention. ttl may be a function of the key."""
+    """Broker results shared by every worker through the cache, one entry per key.
+
+    Only stale or missing keys are fetched. Fetches for one cache id run one at a time and at least
+    BROKER_PACE[cache_id] seconds apart across all workers (Zerodha's REST limits). A request whose keys are being
+    fetched by another worker waits up to BROKER_WAIT_STEPS × 0.1 s for them instead of returning empty-handed.
+    ttl may be a function of the key.
+    """
     ttl_for = ttl if callable(ttl) else (lambda key: ttl)
-    now = time.time()
-    state, _ = LiveMarketFeed.objects.get_or_create(pk=cache_id)
-    entries = state.payload.get("entries", {}) if state.payload.get("session") == session else {}
-    entries = {key: value for key, value in entries.items() if now - value["at"] < 600}
-    missing = [key for key in keys if key not in entries or now - entries[key]["at"] >= ttl_for(key)]
-    if missing:
-        owner = uuid.uuid4().hex
-        acquired = LiveMarketFeed.objects.filter(pk=cache_id, lease_until__lt=now).update(owner=owner, lease_until=now + 15)
-        if acquired:
+    names = {key: broker_entry_key(cache_id, session, key) for key in keys}
+    lock, pace, cooldown = f"broker:{cache_id}:lock", f"broker:{cache_id}:next", f"broker:{cache_id}:cooldown"
+
+    def load(wanted):
+        found = safe_get_many([names[key] for key in wanted])
+        return {key: found[names[key]] for key in wanted if found.get(names[key]) is not None}
+
+    entries = load(keys)
+    for step in range(BROKER_WAIT_STEPS + 1):
+        now = time.time()
+        missing = [key for key in keys if not _fresh(entries.get(key), ttl_for(key), now)]
+        if not missing or safe_get(cooldown):
+            break
+        if now >= (safe_get(pace) or 0) and safe_add(lock, 1, BROKER_LOCK_SECONDS):
             try:
-                # Another worker may have populated entries since our initial read.
-                state.refresh_from_db()
-                entries = state.payload.get("entries", {}) if state.payload.get("session") == session else {}
-                entries = {key: value for key, value in entries.items() if now - value["at"] < 600}
-                missing = [key for key in keys if key not in entries or now - entries[key]["at"] >= ttl_for(key)]
-                values = fetch(missing) if missing else {}
-                fetched_at = time.time()
-                for key in missing:
-                    # An omitted broker quote is deliberately not replaced with an old value.
-                    entries[key] = {"at": fetched_at, "data": values.get(key)}
-                entries = dict(sorted(entries.items(), key=lambda item: item[1]["at"], reverse=True)[:MAX_CACHED_QUOTES])
-                LiveMarketFeed.objects.filter(pk=cache_id, owner=owner).update(
-                    payload={"session": session, "entries": entries}, lease_until=time.time() + 1.1, updated_at=timezone.now())
+                entries.update(load(missing))  # another worker may have just fetched them
+                missing = [key for key in keys if not _fresh(entries.get(key), ttl_for(key), time.time())]
+                if missing:
+                    safe_set(pace, time.time() + BROKER_PACE[cache_id], 60)
+                    values = fetch(missing)
+                    fetched_at = time.time()
+                    safe_set(pace, fetched_at + BROKER_PACE[cache_id], 60)  # a fetch of several batches ends later
+                    # An omitted broker result is stored as None ("unavailable"), never replaced with an old value.
+                    fresh = {key: {"at": fetched_at, "data": values.get(key)} for key in missing}
+                    safe_set_many({names[key]: value for key, value in fresh.items()}, BROKER_RETENTION)
+                    entries.update(fresh)
             except Exception:
-                LiveMarketFeed.objects.filter(pk=cache_id, owner=owner).update(lease_until=time.time() + 5)
+                safe_set(cooldown, 1, BROKER_ERROR_COOLDOWN)
                 raise
-    return {key: value for key, value in entries.items() if key in keys}
+            finally:
+                safe_delete(lock)
+            break
+        if step == BROKER_WAIT_STEPS:
+            break
+        time.sleep(0.1)
+        entries.update(load(missing))
+    return {key: value for key, value in entries.items() if key in names}
 
 
 def cache_retry_ms(cache_id, entries, keys, ttl):
-    if all(key in entries and time.time() - entries[key]["at"] < ttl for key in keys):
+    """None when every key is fresh; else how soon the browser should ask again (until the next allowed fetch)."""
+    now = time.time()
+    if all(_fresh(entries.get(key), ttl, now) for key in keys):
         return None
-    lease = LiveMarketFeed.objects.values_list("lease_until", flat=True).get(pk=cache_id)
-    # Poll an in-flight lease promptly; do not make the browser wait its full timeout.
-    return max(250, min(1500, math.ceil((lease - time.time()) * 1000)))
+    next_at = safe_get(f"broker:{cache_id}:next") or now
+    return max(250, min(1500, math.ceil((next_at - now) * 1000)))
 
 
 @never_cache
@@ -294,7 +341,8 @@ def candle_response(row):
         return JsonResponse({"type": "success", "candles": [], "message": "Connect Zerodha to load the chart."})
     now = dt.datetime.now(IST)
     start = now.replace(hour=9, minute=15, second=0, microsecond=0)
-    end = min(now, now.replace(hour=15, minute=30, second=0, microsecond=0))
+    close = fno_close(now.date())
+    end = min(now, now.replace(hour=close.hour, minute=close.minute, second=0, microsecond=0))
     if end < start or now.weekday() >= 5:
         return JsonResponse({"type": "success", "candles": [], "message": "No candles for today's session yet."})
     key = row["exchange"] + ":" + row["tradingsymbol"] + ":ohlc:" + now.date().isoformat()

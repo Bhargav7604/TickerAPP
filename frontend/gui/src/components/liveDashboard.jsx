@@ -6,7 +6,7 @@ import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordi
 import { CSS } from "@dnd-kit/utilities";
 import LiveChart from "./liveChart";
 import { CANDLE_SIZES, DASHBOARD_CHARTS, DEFAULT_ORDER, readOrder, readSizes, saveOrder, saveSizes } from "../dashboardData";
-import { mono, PageShell, Segmented } from "../ui/Glass";
+import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { withArrow } from "../trend";
 
@@ -152,7 +152,8 @@ export default function LiveDashboard({ api }) {
   };
 
   return <PageShell className="live-dashboard" maxWidth={1680}>
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between" alignItems={{ sm: "center" }} sx={{ mb: 1.5 }}>
+    <StickyHead sx={{ mb: 1.5 }}>
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1} justifyContent="space-between" alignItems={{ sm: "center" }}>
       <Box>
         <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Live Charts</Typography>
         <Typography variant="body2" color="text.secondary">Live charts on one screen. Drag a chart by its handle to put them in your order.</Typography>
@@ -160,6 +161,7 @@ export default function LiveDashboard({ api }) {
       <Button size="small" variant="outlined" startIcon={<RotateCcw size={15} />} onClick={() => changeOrder(DEFAULT_ORDER)}
         disabled={order.join() === DEFAULT_ORDER.join()}>Reset order</Button>
     </Stack>
+    </StickyHead>
     {message && <Alert severity="warning" sx={{ mb: 1.5 }}>{message}</Alert>}
     <DndContext sensors={sensors} collisionDetection={closestCenter} accessibility={{ announcements }}
       onDragEnd={({ active, over }) => changeOrder(moveChart(order, active.id, over?.id))}>

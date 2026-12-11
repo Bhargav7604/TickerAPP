@@ -48,8 +48,15 @@ test("shows the read line, sectors, seven conditions with delivery off, tunnels 
   const change = screen.getByRole("region", { name: "% Change" });
   expect(change).toHaveTextContent(`BULLS ${A.conds[0].bulls.length}`);
   expect(within(change).getByRole("button", { name: A.conds[0].bTop[0].st.sym })).toBeInTheDocument();
-  expect(screen.getByRole("group", { name: "Bullish names" })).toHaveTextContent(String(A.inBull));
-  expect(screen.getByRole("group", { name: "Bearish names" })).toHaveTextContent(String(A.inBear));
+  expect(screen.getByRole("group", { name: "Bullish names" })).toHaveTextContent(`${A.leaning.bull}`);
+  expect(screen.getByRole("group", { name: "Bearish names" })).toHaveTextContent(`${A.leaning.bear}`);
+  expect(screen.getByRole("group", { name: "Neutral names" })).toHaveTextContent(`${A.leaning.neutral}`);
+  expect(screen.getByRole("group", { name: "Bullish names" })).toHaveTextContent("of 145");
+  expect(A.leaning.bull + A.leaning.bear + A.leaning.neutral).toBe(145);
+  // Each sector row shows its ▲ / ▼ / neutral split, so a net of 0 is explained.
+  const first = A.sectors[0];
+  expect(sectors[0]).toHaveAccessibleName(`${first.sector}: ${first.bull} leaning bull, ${first.bear} leaning bear, ${first.neutral} neutral of ${first.n}; net ${first.net}`);
+  expect(sectors[0]).toHaveTextContent(`${first.bull}▲ ${first.bear}▼ ${first.neutral}·`);
   const bulls = within(screen.getByRole("list", { name: "Strong bull names" })).getAllByRole("listitem");
   expect(bulls).toHaveLength(Math.min(14, A.strongB.length));
   expect(bulls[0]).toHaveAccessibleName(A.strongB[0].sym);
@@ -65,7 +72,13 @@ test("the segment filter narrows the board and is remembered", async () => {
   await act(async () => { fireEvent.change(select.parentElement.querySelector("input"), { target: { value: "sx" } }); });
   const sensex = analyse(decoded().stocks.filter(st => inView(st, "sx")));
   expect(screen.getByText("30 of 145 names")).toBeInTheDocument();
-  expect(screen.getByRole("group", { name: "Bullish names" })).toHaveTextContent(String(sensex.inBull));
+  expect(screen.getByRole("group", { name: "Bullish names" })).toHaveTextContent(`${sensex.leaning.bull}`);
+  expect(screen.getByRole("group", { name: "Neutral names" })).toHaveTextContent(`${sensex.leaning.neutral}`);
+  expect(sensex.leaning.bull + sensex.leaning.bear + sensex.leaning.neutral).toBe(30);
+  // Breadth follows the filter too.
+  const breadth = within(screen.getByRole("region", { name: "Market breadth" }));
+  expect(breadth.getAllByTitle(/^\d+ up, \d+ flat, \d+ down$/)[0]).toHaveAttribute("title", "11 up, 2 flat, 17 down");
+  expect(breadth.queryByText("Mid cap")).not.toBeInTheDocument();
   expect(screen.getByRole("region", { name: "What the board sees" })).toHaveTextContent("Viewing Sensex 30:");
   expect(screen.getByRole("region", { name: "Signal log" })).toHaveTextContent("view switched to Sensex 30");
   expect(JSON.parse(localStorage.getItem("utraders-board-filter"))).toEqual({ segment: "sx", cap: "all" });

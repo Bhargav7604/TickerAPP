@@ -239,7 +239,7 @@ function IndexStocks({ api }) {
   const openDetails = symbol => { chooseView("details"); setOpenRequest(symbol); };
 
   return <main className="ix-page">
-    <header className="ix-head">
+    <header className="ix-head page-sticky-head">
       <div>
         <h1>Index Stocks</h1>
         <span>Which stocks are moving NIFTY 50, BANK NIFTY, SENSEX and NIFTY 500, and by how much.</span>

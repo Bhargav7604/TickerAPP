@@ -3,7 +3,7 @@ import { Autocomplete, Box, Chip, TextField, Typography } from "@mui/material";
 import { MOVERS, breadthGroups, capRead, contributions, fp, fpc, moodScore, sectorFlow, FLOW_TAGS, useBoard } from "../boardData";
 import { BoardMessage, NameButton, Panel, Pct, StatusChip, UP, DOWN } from "./boardUi";
 import StockDrawer from "./stockDrawer";
-import { mono, PageShell } from "../ui/Glass";
+import { mono, PageShell, StickyHead } from "../ui/Glass";
 import { withArrow } from "../trend";
 import { AdvanceDonut, BreadthColumns, DriverBars, IndexSpark } from "./marketGraphs";
 import { GlobalCues } from "./globalCues";
@@ -232,7 +232,7 @@ export default function MarketPage({ api }) {
   };
   const asOf = snapshot?.asOf ? new Date(snapshot.asOf * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : null;
   return <PageShell className="market-page" maxWidth={1680}>
-    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
+    <StickyHead sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center", justifyContent: "space-between", mb: 1.5 }}>
       <Box>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Market</Typography>
@@ -247,7 +247,7 @@ export default function MarketPage({ api }) {
         renderOption={(props, st) => <li {...props} key={st.sym}><b>{st.sym}</b>&nbsp;<Box component="span" sx={{ color: "text.secondary", fontSize: 12 }}>{st.sector}</Box></li>}
         renderInput={params => <TextField {...params} label="Search stock" />} value={null} blurOnSelect clearOnBlur
         onChange={(_, st) => st && setPick(st.sym)} />
-    </Box>
+    </StickyHead>
     <BoardMessage snapshot={snapshot} error={error} />
     {snapshot && <>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" }, gap: 1, mb: 1.5 }}>

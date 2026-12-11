@@ -6,7 +6,7 @@ import { indiaTime } from "../holidayData";
 import { GROUPS, GROUP_INFO, isToday, matchesSearch, mostMentioned, timeAgo } from "../newsData";
 import { Panel, Tag, toneColor } from "./boardUi";
 import StockDrawer from "./stockDrawer";
-import { PageShell, Segmented, mono } from "../ui/Glass";
+import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 
 const REFRESH_MS = 120000;
 const PAGE = 30;
@@ -161,18 +161,14 @@ export default function News({ api, boardApi }) {
   const columnShown = key => ({ xs: view === key ? "block" : "none", lg: "block" });
 
   return <PageShell className="news-page">
+    <StickyHead sx={{ mb: 1 }}>
     <Box sx={{ display: "flex", alignItems: "baseline", gap: 1.5, flexWrap: "wrap", mb: 0.5 }}>
       <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>News</Typography>
       {data && <Typography variant="caption" color="text.secondary" sx={mono}>
         Today: {todayNews.length} stories · {todayFilings.length} filings · updated {indiaTime(Date.parse(data.updated)).clock.slice(0, 5)} IST
       </Typography>}
     </Box>
-    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-      Market headlines from Economic Times, Mint, Business Standard and The Hindu BusinessLine, and company filings from NSE,
-      tagged with the NIFTY 500 and F&O stocks they mention. Stories open on the publisher's site.
-    </Typography>
-
-    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mb: 1.5 }}>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
       <TextField size="small" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search stories, companies or symbols"
         inputProps={{ "aria-label": "Search news" }} sx={{ flex: "1 1 260px", maxWidth: 460 }}
         InputProps={{ startAdornment: <InputAdornment position="start"><Search size={16} /></InputAdornment>,
@@ -183,6 +179,12 @@ export default function News({ api, boardApi }) {
         <Button size="small" onClick={() => setFocus(null)} startIcon={<X size={14} />}>Show all</Button>
       </Box>}
     </Box>
+    </StickyHead>
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+      Market headlines from Economic Times, Mint, Business Standard and The Hindu BusinessLine, and company filings from NSE,
+      tagged with the NIFTY 500 and F&O stocks they mention. Stories open on the publisher's site.
+    </Typography>
+
 
     {trending.length > 0 && <Box component="section" aria-label="In the news today" sx={{ mb: 1.5 }}>
       <Typography variant="overline" color="text.secondary" component="h2">In the news today</Typography>

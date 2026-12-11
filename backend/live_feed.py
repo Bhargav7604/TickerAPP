@@ -9,11 +9,13 @@ from django.utils import timezone
 from kiteconnect import KiteTicker
 
 from .instruments import resolve_spot_tokens
+from .live_cache import publish_feed
 from .market_contracts import contract_to_payload, get_master_contract, resolve_contract_rows
 from .models import KiteSettings, LiveMarketFeed
 
 
 LEASE_SECONDS = 30
+FEED_DB_EVERY = 5  # seconds between Postgres copies of the tick feed; the shared cache gets every second
 TICK_FIELDS = (
     "last_price", "change", "average_traded_price", "volume_traded",
     "total_buy_quantity", "total_sell_quantity", "oi", "oi_day_high", "oi_day_low",
@@ -51,6 +53,8 @@ class SharedMarketFeed:
         self.ticks = {}
         self.connected = False
         self.last_message = 0
+        self.last_db_publish = 0.0
+        self.last_db_status = None
         self.exhausted = False
 
     def renew_lease(self):
@@ -167,6 +171,11 @@ class SharedMarketFeed:
                 "contracts": self.contracts,
                 "spotTokens": self.spot_tokens,
             }
+        # Every second to the shared cache, which pages read; to Postgres every few seconds as the fallback copy.
+        publish_feed(1, payload)
+        if payload["status"] == self.last_db_status and time.time() - self.last_db_publish < FEED_DB_EVERY:
+            return 1
+        self.last_db_publish, self.last_db_status = time.time(), payload["status"]
         return LiveMarketFeed.objects.filter(pk=1, owner=self.owner).update(
             payload=payload, updated_at=timezone.now()
         )

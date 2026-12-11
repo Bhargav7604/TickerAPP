@@ -334,7 +334,7 @@ function TraderDesk({ api }) {
     return <MoneyTab api={api} overview={overview} onSaved={load} lang={lang} setLang={setLang} />;
   }, [api, overview, tab, load, lang]);
   return <main className="desk-page">
-    <header className="desk-head">
+    <header className="desk-head page-sticky-head">
       <div><h1>My trading</h1><span>Protect your money first.</span></div>
       {overview && <div className="desk-badges">
         <span className={`desk-mode ${overview.profile.practiceMode ? "is-practice" : "is-real"}`}>{overview.profile.practiceMode ? `Practice money · ${rupees(overview.profile.practiceBalance)}` : "Real money"}</span>
