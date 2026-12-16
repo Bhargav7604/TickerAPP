@@ -9,7 +9,7 @@ const overview = (overrides = {}) => ({
   dangerTimes: { times: [], now: null }, emotionCost: { text: "This month no losses were tagged." }, lessons: { lessons: [], totalSaved: 0 },
   monthPnl: 0, openTrades: [], recentTrades: [], optionCost: null, expiryLevels: {}, cards: [],
   calendar: { nifty: [{ date: "2026-11-03", label: "Tue 03 Nov" }], banknifty: [], sensex: [] },
-  disclaimer: "Utraders describes the market. It does not tell you to buy or sell.", ...overrides,
+  disclaimer: "Samatryx Terminal describes the market. It does not give buy or sell advice.", ...overrides,
 });
 
 const plan = {

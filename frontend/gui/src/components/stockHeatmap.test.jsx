@@ -36,10 +36,10 @@ test("squarify fills the box exactly with areas in proportion", () => {
 });
 
 test("colour deepens with the size of the move", () => {
-  expect(heatColor(0).background).toBe("rgb(38,46,62)");
-  expect(heatColor(3)).toEqual({ background: "rgb(95,227,166)", color: "#06281b" });
-  expect(heatColor(-5).background).toBe("rgb(226,71,94)");
-  expect(heatColor(-0.5).color).toBe("#f1f5f9");
+  expect(heatColor(0).background).toBe("rgb(34,52,90)");
+  expect(heatColor(3)).toEqual({ background: "rgb(43,217,155)", color: "#0F1B33" });
+  expect(heatColor(-5).background).toBe("rgb(217,58,91)");
+  expect(heatColor(-0.5).color).toBe("#F2F5FA");
 });
 
 test("draws a box per stock inside its sector and explains a tapped stock", async () => {

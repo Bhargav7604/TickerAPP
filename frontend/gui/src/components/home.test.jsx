@@ -28,7 +28,7 @@ function payload(overrides = {}) {
                { level: "warning", text: "In F&O ban today (no new positions allowed): SAIL." }],
     calendar: { nifty: [{ date: "2026-10-27", label: "Today", thisWeek: true }], banknifty: [{ date: "2026-11-23", label: "Mon 23 Nov", thisWeek: false }], sensex: [{ date: "2026-10-29", label: "Thu 29 Oct", thisWeek: true }] },
     expiryToday: ["nifty"], marketOpen: true, lastHour: true, closesAt: NOW + 2400, now: NOW,
-    disclaimer: "Utraders describes the market. It does not tell you to buy or sell.", ...overrides,
+    disclaimer: "Samatryx Terminal describes the market. It does not give buy or sell advice.", ...overrides,
   };
 }
 
@@ -78,7 +78,7 @@ test("must-know box, expiry calendar and disclaimer", async () => {
   expect(within(box).getAllByRole("listitem")).toHaveLength(2);
   expect(within(box).getByText(/SAIL/)).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Expiry calendar" })).getByText("Today")).toHaveClass("is-today");
-  expect(screen.getByText(/does not tell you to buy or sell/)).toBeInTheDocument();
+  expect(screen.getByText(/does not give buy or sell advice/)).toBeInTheDocument();
 });
 
 test("card details open on request and the market desk is always on the page", async () => {

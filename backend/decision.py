@@ -1,7 +1,7 @@
 """Plain-language home cards: market direction, big players, trap warning, Trade/Wait light and expected range.
 
 Every rule is deliberately simple and spelled out here so it can be reviewed and back-tested.
-Utraders describes the market; nothing here tells anyone to buy or sell.
+Samatryx describes the market; nothing here tells anyone to buy or sell.
 """
 import datetime as dt
 import math
@@ -34,8 +34,9 @@ OI_STRENGTH_MIN = 20
 BAN_LIST_URL = "https://nsearchives.nseindia.com/content/fo/fo_secban.csv"
 BAN_LIST_RETRY = 15 * 60
 DECISION_TTL = 15  # seconds one built set of cards is shared by every request
-DISCLAIMER = ("Utraders describes the market. It does not tell you to buy or sell. F&O trading is high risk and most "
-              "traders lose money. Please talk to a SEBI-registered adviser before you invest.")
+# The brand's full disclaimer, plus the adviser line. The app translates this exact text (frontend i18n.js).
+DISCLAIMER = ("Samatryx Terminal describes the market. It does not give buy or sell advice. F&O trading is high risk, and "
+              "most individual traders lose money. Please talk to a SEBI-registered adviser before you invest.")
 _ban_cache = {}
 
 

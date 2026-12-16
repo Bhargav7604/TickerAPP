@@ -1,10 +1,8 @@
 import React from "react";
 import { AppBar, Box, IconButton, Toolbar, Tooltip } from "@mui/material";
 import { Activity, CalendarDays, ChartNoAxesColumn, ChartScatter, ChartSpline, Gauge, House, Layers, LayoutDashboard, Moon, Newspaper, RefreshCw, Settings, Sun, WalletCards, Waves, Wrench, Zap } from "lucide-react";
-import logo from "../assets/brand/utraders-logo-dark.png";
-import logoOnDark from "../assets/brand/utraders-logo-light.png";
-import brandMark from "../assets/brand/utraders-mark.png";
-import { useTheme } from "../theme";
+import logo from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
+import { NavyArea, useTheme } from "../theme";
 
 // Home is the Market page in the Indian market and the commodity Home in the Commodity market.
 export const NAV_ITEMS = [
@@ -63,15 +61,14 @@ export default function Navbar({ changePage = () => {}, currentPage, handleDashb
   const { theme, toggleTheme } = useTheme();
   const dark = theme === "dark";
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode";
-  return <AppBar position="sticky" sx={{ top: 0, zIndex: theme => theme.zIndex.appBar, display: { xs: "flex", md: "none" } }}>
+  return <NavyArea><AppBar position="sticky" sx={{ top: 0, zIndex: theme => theme.zIndex.appBar, display: { xs: "flex", md: "none" } }}>
     <Toolbar sx={{ gap: 1, minHeight: { xs: 60 }, px: { xs: 1, sm: 2 } }}>
       <Tooltip title="Menu">
         <IconButton aria-label="Open menu" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={onMenu} sx={{ width: 40, height: 40, borderRadius: 3 }}><BurgerIcon /></IconButton>
       </Tooltip>
-      <Box component="button" type="button" onClick={() => changePage("dashboard")} aria-label="Utraders dashboard"
+      <Box component="button" type="button" onClick={() => changePage("dashboard")} aria-label="Samatryx Terminal home"
         sx={{ display: "flex", alignItems: "center", border: 0, background: "none", p: 0.5, cursor: "pointer", borderRadius: 2, flex: "none" }}>
-        <Box component="img" src={dark ? logoOnDark : logo} alt="" sx={{ height: 38, display: { xs: "none", sm: "block" } }} />
-        <Box component="img" src={brandMark} alt="" sx={{ height: 34, display: { xs: "block", sm: "none" } }} />
+        <Box component="img" src={logo} alt="" sx={{ height: 42, display: "block" }} />
       </Box>
       <Box sx={{ flex: 1 }} />
       {!OWN_REFRESH.includes(currentPage) && handleDashboardRefresh && <Tooltip title="Refresh market data">
@@ -81,5 +78,5 @@ export default function Navbar({ changePage = () => {}, currentPage, handleDashb
         <IconButton aria-label={themeLabel} onClick={toggleTheme}>{dark ? <Sun size={20} /> : <Moon size={20} />}</IconButton>
       </Tooltip>
     </Toolbar>
-  </AppBar>;
+  </AppBar></NavyArea>;
 }

@@ -66,7 +66,7 @@ function ChartCard({ chart, quote, interval, onInterval, api }) {
   const places = chart.precision || 2;
   return <Paper ref={setNodeRef} component="section" aria-label={chart.label} style={{ transform: CSS.Transform.toString(transform), transition }}
     sx={{ position: "relative", zIndex: isDragging ? 3 : "auto", display: "flex", flexDirection: "column", overflow: "hidden", height: CARD_HEIGHT, minWidth: 0,
-      boxShadow: isDragging ? "0 18px 48px rgba(16, 24, 40, 0.28)" : undefined }}>
+      boxShadow: isDragging ? "0 18px 48px rgba(15, 27, 51, 0.28)" : undefined }}>
     <Stack direction="row" alignItems="center" spacing={0.75} sx={{ px: 1, pt: 1, pb: 0.5, flex: "none" }}>
       <Tooltip title="Drag to move">
         <IconButton ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Move ${chart.label}`} size="small"

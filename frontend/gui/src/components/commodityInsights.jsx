@@ -41,7 +41,7 @@ function RangeStrip({ range, places }) {
   const at = value => `${Math.min(100, Math.max(0, (value - range.low) / span * 100))}%`;
   const inside = value => Number.isFinite(value) && value >= range.low && value <= range.high;
   return <Box aria-hidden="true" sx={{ mt: 0.75 }}>
-    <Box sx={{ position: "relative", height: 8, borderRadius: 999, background: "linear-gradient(90deg, #2bb3ad, #4a8fe7 55%, #5b6ee1)", opacity: 0.85 }}>
+    <Box sx={{ position: "relative", height: 8, borderRadius: 999, bgcolor: "var(--ui-selected)" }}>
       {inside(range.support) && <Box component="span" sx={{ position: "absolute", top: -3, left: at(range.support), width: 3, height: 14, ml: "-1.5px", borderRadius: 1, bgcolor: "success.main" }} />}
       {inside(range.resistance) && <Box component="span" sx={{ position: "absolute", top: -3, left: at(range.resistance), width: 3, height: 14, ml: "-1.5px", borderRadius: 1, bgcolor: "error.main" }} />}
       {Number.isFinite(range.spot) && <Box component="span" sx={{ position: "absolute", top: "50%", left: at(range.spot), width: 13, height: 13, ml: "-6.5px", transform: "translateY(-50%)",

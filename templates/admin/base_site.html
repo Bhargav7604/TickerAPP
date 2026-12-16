@@ -1,26 +1,26 @@
 {% extends "admin/base.html" %}
 {% load static %}
 
-{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"Utraders Ticker Admin" }}{% endblock %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:"Samatryx Terminal Admin" }}{% endblock %}
 
 {% block extrahead %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'backend/admin.css' %}">
+<link rel="icon" href="{% static 'backend/brand/favicon.ico' %}" sizes="48x48">
+<link rel="icon" href="{% static 'backend/brand/favicon.svg' %}" type="image/svg+xml">
+<meta name="theme-color" content="#0F1B33">
 {% endblock %}
 
 {% block branding %}
 <div class="ql-admin-brand">
-  <a class="ql-admin-mark" href="{% url 'admin:index' %}" aria-label="{{ site_header|default:'Utraders Ticker Admin' }}"><img src="{% static 'backend/brand/utraders-mark.png' %}" alt=""></a>
-  <div class="ql-admin-brand-copy">
-    <strong>Utraders Ticker</strong>
-    <span>Admin Console</span>
-  </div>
+  <a class="ql-admin-logo" href="{% url 'admin:index' %}" aria-label="{{ site_header|default:'Samatryx Terminal Admin' }}"><img src="{% static 'backend/brand/samatryx_horizontal_colour-on-dark.svg' %}" alt=""></a>
+  <span class="ql-admin-brand-label">Admin console</span>
 </div>
 {% endblock %}
 
 {% block nav-global %}
 <div class="ql-admin-nav">
   <span class="ql-admin-env">Production</span>
-  <a class="ql-admin-nav-link" href="/">Ticker App</a>
+  <a class="ql-admin-nav-link" href="/">Open Samatryx</a>
 </div>
 {% endblock %}

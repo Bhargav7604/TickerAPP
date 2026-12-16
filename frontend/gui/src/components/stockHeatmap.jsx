@@ -50,9 +50,9 @@ export function squarify(items, rect) {
   return placed;
 }
 
-const NEUTRAL = [38, 46, 62];
-const UP = [[31, 122, 85], [95, 227, 166]];
-const DOWN = [[138, 47, 69], [226, 71, 94]];
+const NEUTRAL = [34, 52, 90];
+const UP = [[11, 110, 80], [43, 217, 155]];
+const DOWN = [[126, 38, 66], [217, 58, 91]];
 const mix = (from, to, amount) => from.map((value, index) => Math.round(value + (to[index] - value) * amount));
 
 /** Dark neutral near 0%, deeper green or red as the move grows; full colour at ±3%. */
@@ -60,8 +60,8 @@ export function heatColor(pct) {
   const size = Math.min(Math.abs(pct || 0), 3);
   const [mid, end] = pct >= 0 ? UP : DOWN;
   const rgb = size <= 1 ? mix(NEUTRAL, mid, size) : mix(mid, end, (size - 1) / 2);
-  const light = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.6;
-  return { background: `rgb(${rgb.join(",")})`, color: light ? "#06281b" : "#f1f5f9" };
+  const light = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255 > 0.5;
+  return { background: `rgb(${rgb.join(",")})`, color: light ? "#0F1B33" : "#F2F5FA" };
 }
 
 function layout(data, width, height, sizeBy) {

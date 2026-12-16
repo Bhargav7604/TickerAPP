@@ -16,7 +16,7 @@ const FLOW_SECTOR_KEY = "utraders-flow-sector";
 export const heat = pc => {
   if (!Number.isFinite(pc)) return "action.hover";
   const strength = Math.min(1, Math.abs(pc) / 3);
-  return pc >= 0 ? `rgba(31, 184, 138, ${0.12 + strength * 0.55})` : `rgba(229, 72, 77, ${0.12 + strength * 0.55})`;
+  return pc >= 0 ? `rgba(11, 138, 98, ${0.12 + strength * 0.5})` : `rgba(217, 58, 91, ${0.12 + strength * 0.5})`;
 };
 
 /** Squarified treemap layout (Bruls et al.), as in the Money Flow file. items: [{v, ...}] largest first. */
@@ -87,7 +87,7 @@ function Gauge({ score }) {
     return <path d={`M${cx + r * Math.cos(a1)} ${cy - r * Math.sin(a1)} A${r} ${r} 0 0 1 ${cx + r * Math.cos(a2)} ${cy - r * Math.sin(a2)}`} stroke={color} strokeWidth="14" fill="none" />;
   };
   return <Box component="svg" viewBox="0 0 220 118" role="img" aria-label={`Mood score ${Math.round(score)}`} sx={{ width: 180, flex: "none", color: "text.primary" }}>
-    {arc(0, 0.2, "#e5484d")}{arc(0.2, 0.4, "rgba(229,72,77,0.45)")}{arc(0.4, 0.6, "rgba(128,128,128,0.3)")}{arc(0.6, 0.8, "rgba(31,184,138,0.45)")}{arc(0.8, 1, "#1fb88a")}
+    {arc(0, 0.2, "var(--ui-down)")}{arc(0.2, 0.4, "rgba(217,58,91,0.4)")}{arc(0.4, 0.6, "rgba(122,136,163,0.3)")}{arc(0.6, 0.8, "rgba(11,138,98,0.4)")}{arc(0.8, 1, "var(--ui-up)")}
     <line x1={cx} y1={cy} x2={cx + r * Math.cos(angle) * 0.86} y2={cy - r * Math.sin(angle) * 0.86} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     <circle cx={cx} cy={cy} r="6" fill="currentColor" />
   </Box>;
@@ -255,7 +255,7 @@ export default function MarketPage({ api }) {
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1.3fr)" }, gap: 1.5, mb: 1.5 }}>
         <Panel title="Market mood" note="breadth · VIX · PCR · sector money">{mood && <Mood mood={mood} flat={Math.max(0, stocks.length - mood.adv - mood.dec)} />}</Panel>
-        <Panel title="🌐 Global cues" note="US closed overnight · Asia live · Europe from 13:30 IST"><GlobalCues height={{ xs: 520, md: 430 }} /></Panel>
+        <Panel title="Global cues" note="US closed overnight · Asia live · Europe from 13:30 IST"><GlobalCues height={{ xs: 520, md: 430 }} /></Panel>
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1fr)" }, gap: 1.5, mb: 1.5 }}>
         <Panel title="Sector heatmap" note="average move · click to trace its money"><SectorHeat stocks={stocks} flows={flows} onTrace={trace} /></Panel>

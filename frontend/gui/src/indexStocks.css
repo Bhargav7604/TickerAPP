@@ -1,10 +1,10 @@
-.ix-page { --ix-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; min-height: calc(100vh - 56px); padding: 0 16px 28px; background: var(--ui-page); color: var(--ui-ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.ix-page { --ix-mono: var(--ui-mono); min-height: calc(100vh - 56px); padding: 0 16px 28px; background: var(--ui-page); color: var(--ui-ink); font: 14px/1.45 var(--ui-font); }
 .ix-page * { box-sizing: border-box; }
 .ix-page h1, .ix-page h2, .ix-page h3, .ix-page p, .ix-page ul, .ix-page ol, .ix-page dl { margin: 0; }
 .ix-page ul, .ix-page ol { padding: 0; list-style: none; }
 .ix-page strong, .ix-page b, .ix-page th { color: inherit; }
 .ix-page button { font: inherit; cursor: pointer; }
-.ix-page :focus-visible { outline: 2px solid var(--ui-blue); outline-offset: 2px; }
+.ix-page :focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
 .ix-page .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .ix-page .is-up { color: var(--ui-green) !important; }
 .ix-page .is-down { color: var(--ui-red) !important; }
@@ -13,14 +13,14 @@
 .ix-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; padding: 18px 0 12px; }
 .ix-head h1 { font-size: 24px; font-weight: 800; }
 .ix-head span { display: block; margin-top: 2px; font-size: 13px; color: var(--ui-muted); }
-.ix-tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-subtle); max-width: 100%; overflow-x: auto; }
-.ix-tabs button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--ui-muted); font-size: 13px; font-weight: 700; }
-.ix-tabs button.active { background: var(--brand-gradient); color: #08101f; }
+.ix-tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--ui-line); border-radius: 10px; background: var(--ui-subtle); max-width: 100%; overflow-x: auto; }
+.ix-tabs button { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 7px; background: none; color: var(--ui-muted); font-size: 13px; font-weight: 700; }
+.ix-tabs button.active { background: var(--ui-fill); color: var(--ui-on-fill); }
 
 .ix-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; font-family: var(--ix-mono); font-size: 13px; }
-.ix-status b { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 14px; }
+.ix-status b { font-family: var(--ui-font); font-size: 14px; }
 .ix-spot { font-size: 16px; font-weight: 700; }
-.ix-live { padding: 1px 10px; border-radius: 999px; background: var(--ui-subtle); color: var(--ui-muted); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 700; }
+.ix-live { padding: 1px 10px; border-radius: 6px; background: var(--ui-subtle); color: var(--ui-muted); font-family: var(--ui-font); font-size: 12px; font-weight: 700; }
 .ix-live.is-live { background: var(--ui-green-soft); color: var(--ui-green); }
 .ix-error, .ix-note { margin-bottom: 12px !important; padding: 10px 14px; border-radius: 10px; background: var(--ui-red-soft); color: var(--ui-red); }
 .ix-note { background: var(--ui-subtle); color: var(--ui-muted); }
@@ -33,7 +33,7 @@
 .ix-breadth-bar .is-down { background: var(--ui-red-soft); }
 .ix-breadth-bar .is-flat { background: var(--ui-subtle); color: var(--ui-muted); }
 .ix-breadth-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font: 600 13px var(--ix-mono); }
-.ix-mood { padding: 2px 10px; border-radius: 6px; border: 1px solid var(--ui-border); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 12px; font-weight: 700; }
+.ix-mood { padding: 2px 10px; border-radius: 6px; border: 1px solid var(--ui-border); font-family: var(--ui-font); font-size: 12px; font-weight: 700; }
 .ix-mood.is-up { border-color: var(--ui-green); color: var(--ui-green); }
 .ix-mood.is-down { border-color: var(--ui-red); color: var(--ui-red); }
 
@@ -49,12 +49,12 @@
 .ix-scroll { overflow-x: auto; container-type: inline-size; }
 .ix-table { width: 100%; border-collapse: collapse; font: 12.5px var(--ix-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ix-table th, .ix-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--ui-line); color: var(--ui-ink); }
-.ix-table thead th { font: 700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-muted); background: var(--ui-subtle); }
+.ix-table thead th { font: 700 10.5px var(--ui-font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-muted); background: var(--ui-subtle); }
 .ix-table th[scope="row"], .ix-table thead th:nth-child(2) { text-align: left; }
 .ix-table tbody tr { cursor: pointer; }
 .ix-table tbody tr:hover, .ix-table tr.is-open { background: var(--ui-hover); }
 .ix-table th[scope="row"] button { display: block; padding: 0; border: 0; background: none; color: var(--ui-ink); font: 700 13px var(--ix-mono); }
-.ix-table th[scope="row"] small { display: block; font: 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ui-muted); }
+.ix-table th[scope="row"] small { display: block; font: 11px var(--ui-font); color: var(--ui-muted); }
 .ix-rank { color: var(--ui-muted) !important; }
 .ix-oi { display: inline-block; min-width: 28px; padding: 1px 6px; border-radius: 5px; text-align: center; font-weight: 700; font-size: 11px; }
 .ix-oi.is-lb, .ix-oi.is-sc { background: var(--ui-green-soft); color: var(--ui-green); }
@@ -71,7 +71,7 @@
 .ix-detail-row td { padding: 0; text-align: left; white-space: normal; cursor: default; background: var(--ui-subtle); }
 .ix-detail { position: sticky; left: 0; width: 100cqw; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px 18px; padding: 12px 14px; font: 12px var(--ix-mono); }
 .ix-detail h3 { overflow-wrap: anywhere; }
-.ix-detail h3 { margin-bottom: 6px; font: 700 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-muted); }
+.ix-detail h3 { margin-bottom: 6px; font: 700 10.5px var(--ui-font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-muted); }
 .ix-detail dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
 .ix-detail dt { color: var(--ui-muted); }
 .ix-detail dd { margin: 0; text-align: right; }
@@ -80,7 +80,7 @@
 .ix-levels li span { color: var(--ui-muted); }
 .ix-levels li.is-support b { color: var(--ui-green); }
 .ix-levels li.is-resistance b { color: var(--ui-red); }
-.ix-checks { display: grid; gap: 4px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.ix-checks { display: grid; gap: 4px; font-family: var(--ui-font); }
 .ix-checks li { display: flex; gap: 6px; }
 .ix-checks li.is-bull span { color: var(--ui-green); }
 .ix-checks li.is-bear span { color: var(--ui-red); }
@@ -100,13 +100,13 @@
 .hm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; }
 .hm-info { flex: 1 1 360px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-height: 34px; padding: 6px 12px; border: 1px solid var(--ui-line); border-radius: 10px; background: var(--ui-surface); font: 13px var(--ix-mono); }
 .hm-info b { font-size: 14px; }
-.hm-open { margin-left: auto; height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--brand-gradient); color: #08101f; font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-.hm-map { position: relative; width: 100%; overflow: hidden; border-radius: 10px; background: #0b111d; user-select: none; }
-.hm-sector { position: absolute; box-sizing: border-box; border: 1px solid #0b111d; background: #141c2b; }
-.hm-sector-name { position: absolute; top: 0; left: 0; right: 0; height: 18px; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 11px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #c9d3e3; }
+.hm-open { margin-left: auto; height: 26px; padding: 0 12px; border: 0; border-radius: 7px; background: var(--ui-fill); color: var(--ui-on-fill); font: 700 12px var(--ui-font); }
+.hm-map { position: relative; width: 100%; overflow: hidden; border-radius: 10px; background: #0A1222; user-select: none; }
+.hm-sector { position: absolute; box-sizing: border-box; border: 1px solid #0A1222; background: #16243F; }
+.hm-sector-name { position: absolute; top: 0; left: 0; right: 0; height: 18px; padding: 0 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 11px/18px var(--ui-font); color: #c9d3e3; }
 .hm-sector-name i { font-style: normal; font-family: var(--ix-mono); }
-.hm-sector-name i.is-up { color: #5fe3a6 !important; }
-.hm-sector-name i.is-down { color: #ff7b86 !important; }
+.hm-sector-name i.is-up { color: #2BD99B !important; }
+.hm-sector-name i.is-down { color: #FF8092 !important; }
 .hm-tile { position: absolute; box-sizing: border-box; overflow: hidden; cursor: pointer; transition: filter 0.12s; }
 .hm-tile:hover { filter: brightness(1.18); }
 .hm-tile.is-pinned { outline: 2px solid #ffffff; outline-offset: -2px; z-index: 1; }
@@ -133,7 +133,7 @@
 .ix-gauge-pct { fill: var(--ui-ink); font: 800 36px var(--ix-mono); }
 .ix-gauge-pct.is-up { fill: var(--ui-green); }
 .ix-gauge-pct.is-down { fill: var(--ui-red); }
-.ix-gauge-small { fill: var(--ui-muted); font: 600 9px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.ix-gauge-small { fill: var(--ui-muted); font: 600 9px var(--ui-font); }
 .ix-gauge-end { fill: var(--ui-muted); font: 600 7px var(--ix-mono); }
 .ix-gauge-legend { display: grid; gap: 8px; }
 .ix-gauge-legend li { display: grid; grid-template-columns: minmax(0, 1fr) auto 52px; align-items: baseline; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--ui-subtle); }
@@ -153,7 +153,7 @@ button.ix-bar:hover { background: var(--ui-hover); }
 .ix-bar-track i.is-down { background: var(--ui-red); }
 .ix-bar-value { text-align: right; font-weight: 700; }
 .ix-bar-note { color: var(--ui-muted); font-size: 11.5px; white-space: nowrap; }
-.ix-more { margin-top: 10px; height: 32px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-surface); color: var(--ui-ink); font-size: 12px; font-weight: 700; }
+.ix-more { margin-top: 10px; height: 32px; padding: 0 14px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink); font-size: 12px; font-weight: 700; }
 @media (max-width: 760px) {
   .ix-gauge { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .ix-bar { grid-template-columns: 84px minmax(0, 1fr) 58px; }
@@ -161,8 +161,8 @@ button.ix-bar:hover { background: var(--ui-hover); }
   .ix-chart-switch { margin-left: 0; }
 }
 /* A price that just moved flashes green (up) or red (down), then fades back. */
-@keyframes ix-tick-up { from { background-color: rgba(31, 184, 138, 0.38); color: var(--ui-green); } }
-@keyframes ix-tick-down { from { background-color: rgba(229, 72, 77, 0.34); color: var(--ui-red); } }
+@keyframes ix-tick-up { from { background-color: var(--ui-selected); color: var(--ui-green); } }
+@keyframes ix-tick-down { from { background-color: var(--ui-selected); color: var(--ui-red); } }
 .ix-tick-up { animation: ix-tick-up 1.2s ease-out; }
 .ix-tick-down { animation: ix-tick-down 1.2s ease-out; }
 .ix-spot.ix-tick-up, .ix-spot.ix-tick-down { border-radius: 6px; padding: 0 4px; margin: 0 -4px; }

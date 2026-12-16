@@ -378,7 +378,7 @@ function IndexDetails({ api, index, openRequest }) {
           the previous day's high, low and close.</p>
         {stocks.length > 0 && data.levelsReady < stocks.length &&
           <p className="ix-muted">Previous-day levels and OI build-up are ready for {data.levelsReady} of {stocks.length} stocks; the rest load during the morning.</p>}
-        <p className="ix-muted">Utraders describes the market. It does not tell you to buy or sell.</p>
+        <p className="ix-muted">Samatryx Terminal describes the market. It does not give buy or sell advice. F&amp;O trading is high risk, and most individual traders lose money.</p>
       </footer>
     </>}
   </>;

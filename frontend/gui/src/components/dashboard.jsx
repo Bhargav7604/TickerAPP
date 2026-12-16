@@ -641,7 +641,7 @@ class Dashboard extends Component {
                 {rows.map((row, index) => (
                   <TableRow hover className={`${row.signal === "DD" ? "acdd-row-dd" : "acdd-row-ac"}${index === 0 ? " is-latest" : ""}`}
                     key={`${row.tfLabel}-${row.indexKey}-${row.side}-${row.signal}-${row.time}-${row.symbol}`}
-                    sx={index === 0 ? { bgcolor: "rgba(74,111,224,0.10)" } : undefined}>
+                    sx={index === 0 ? { bgcolor: "var(--ui-accent-soft)" } : undefined}>
                     <TableCell>{row.tfLabel}</TableCell>
                     <TableCell>{row.indexName}</TableCell>
                     <TableCell>{row.side}</TableCell>
@@ -750,9 +750,9 @@ class Dashboard extends Component {
             const up = row.swing > 0;
             return <Box className={`side-row${index === 0 ? " is-latest" : ""}`} key={row.key} sx={{
               display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: "4px 10px", px: 1.5, py: 1.1,
-              borderRadius: 2.5, bgcolor: up ? "rgba(14,159,110,0.05)" : "rgba(224,68,90,0.05)",
-              ...(index === 0 && { bgcolor: "rgba(74,111,224,0.10)", animation: "latestFlash 1.2s ease-out 3",
-                "@keyframes latestFlash": { "0%": { backgroundColor: "rgba(245,184,61,0.35)" }, "100%": { backgroundColor: "rgba(74,111,224,0.10)" } } }),
+              borderRadius: 2.5, bgcolor: "background.subtle",
+              ...(index === 0 && { bgcolor: "var(--ui-accent-soft)", animation: "latestFlash 1.6s ease-out",
+                "@keyframes latestFlash": { "0%": { backgroundColor: "var(--ui-warning-bg)" }, "100%": { backgroundColor: "var(--ui-accent-soft)" } } }),
             }}>
               <Box className="side-copy" sx={{ minWidth: 0, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.75 }}>
                 {index === 0 && <Chip size="small" color="primary" label="Latest" className="swing-tag is-latest" sx={{ height: 20 }} />}
@@ -760,7 +760,7 @@ class Dashboard extends Component {
                 <Typography component="span" sx={{ fontSize: 13.5, fontWeight: 800 }}>{row.label}</Typography>
               </Box>
               <Chip className={`side-value ${this.valueClass(row.swing)}`} label={`${this.formatSignedValue(row.swing)} lots`} size="small"
-                sx={{ ...mono, fontWeight: 800, bgcolor: up ? "rgba(14,159,110,0.12)" : "rgba(224,68,90,0.12)", color: up ? "success.main" : "error.main" }} />
+                sx={{ ...mono, fontWeight: 800, bgcolor: up ? "var(--ui-green-soft)" : "var(--ui-red-soft)", color: up ? "success.main" : "error.main" }} />
               <Typography className="swing-detail" sx={{ gridColumn: "1 / -1", ...mono, fontSize: 11.5, color: "text.secondary" }}>
                 <Box component="span" className="side-time" sx={{ fontWeight: 800, color: "text.primary" }}>{this.formatTime(row.time)}</Box>
                 {" · "}<span className="side-symbol">{row.symbol}</span>{" · "}

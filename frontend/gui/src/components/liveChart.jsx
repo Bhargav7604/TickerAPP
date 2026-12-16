@@ -2,13 +2,8 @@ import React, { useEffect, useRef } from "react";
 import { Box } from "@mui/material";
 import { CandlestickSeries, ColorType, createChart } from "lightweight-charts";
 import { useTheme } from "../theme";
+import { CHART, MONO } from "../ui/brand";
 
-const COLORS = {
-  light: { background: "#ffffff", text: "#5b6579", grid: "#eef1f6", border: "#e1e7f0" },
-  dark: { background: "#121a2a", text: "#97a3b8", grid: "#1a2232", border: "#212b40" },
-};
-const UP = "#1fb88a";
-const DOWN = "#e5484d";
 export const STEP_SECONDS = { minute: 60, "5minute": 300, "15minute": 900, "60minute": 3600, day: 86400 };
 const VISIBLE_BARS = 120;
 
@@ -38,7 +33,7 @@ export default function LiveChart({ candles, live, interval, precision = 2, labe
   useEffect(() => {
     chart.current = createChart(box.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: COLORS.light.background }, textColor: COLORS.light.text, fontFamily: "inherit", attributionLogo: true },
+      layout: { background: { type: ColorType.Solid, color: CHART.light.background }, textColor: CHART.light.text, fontFamily: MONO, attributionLogo: true },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 3 },
       rightPriceScale: { scaleMargins: { top: 0.1, bottom: 0.08 } },
       // The page scrolls with the mouse wheel; drag and pinch move and zoom the chart.
@@ -46,18 +41,19 @@ export default function LiveChart({ candles, live, interval, precision = 2, labe
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     });
     series.current = chart.current.addSeries(CandlestickSeries, {
-      upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceLineVisible: true,
+      upColor: CHART.light.up, downColor: CHART.light.down, wickUpColor: CHART.light.up, wickDownColor: CHART.light.down, borderVisible: false, priceLineVisible: true,
     });
     return () => { chart.current.remove(); chart.current = null; series.current = null; };
   }, []);
 
   useEffect(() => {
-    const colors = COLORS[theme] || COLORS.light;
+    const colors = CHART[theme] || CHART.light;
     chart.current.applyOptions({
       layout: { background: { type: ColorType.Solid, color: colors.background }, textColor: colors.text },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       rightPriceScale: { borderColor: colors.border }, timeScale: { borderColor: colors.border },
     });
+    series.current.applyOptions({ upColor: colors.up, downColor: colors.down, wickUpColor: colors.up, wickDownColor: colors.down });
   }, [theme]);
 
   useEffect(() => {

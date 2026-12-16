@@ -1,3 +1,5 @@
+import { LINE_COLORS } from "./ui/brand";
+
 // Straddle Chart data: every option index's ATM straddle and strangles (backend/straddle.py, straddle_recorder.py).
 const INDIA_OFFSET_SECONDS = 19800;
 const SESSION_OPEN_MINUTE = 9 * 60 + 15;
@@ -22,17 +24,17 @@ export const INTERVALS = [1, 2, 3, 5, 10, 15, 30];
 
 // Lines in legend order. ATM is the straddle; OTM n is the strangle n strikes out; ITM 1 is the pair one strike in.
 export const LINES = [
-  ["ATM", "ATM", "#e5484d"], ["OTM1", "OTM 1", "#f08c00"], ["OTM2", "OTM 2", "#2f9e44"], ["OTM3", "OTM 3", "#1c7ed6"],
-  ["OTM4", "OTM 4", "#ae3ec9"], ["OTM5", "OTM 5", "#868e96"], ["OTM6", "OTM 6", "#74b816"], ["OTM7", "OTM 7", "#15aabf"],
-  ["ITM1", "ITM 1", "#a61e4d"],
+  ["ATM", "ATM", LINE_COLORS.orange], ["OTM1", "OTM 1", LINE_COLORS.blue], ["OTM2", "OTM 2", LINE_COLORS.green], ["OTM3", "OTM 3", LINE_COLORS.violet],
+  ["OTM4", "OTM 4", LINE_COLORS.olive], ["OTM5", "OTM 5", LINE_COLORS.teal], ["OTM6", "OTM 6", LINE_COLORS.magenta], ["OTM7", "OTM 7", LINE_COLORS.leaf],
+  ["ITM1", "ITM 1", LINE_COLORS.slate],
 ];
 export const STRANGLES = LINES.filter(([key]) => key !== "ATM");
 export const TABLE_ORDER = ["ITM1", "ATM", "OTM1", "OTM2", "OTM3", "OTM4", "OTM5", "OTM6", "OTM7"];
 
 // The chart's series toggles. Spot and synthetic use the left price scale, India VIX its own.
 export const SERIES = [
-  ["straddle", "ATM Straddle", "#e5484d"], ["shift", "ATM Shift", "#f59f00"], ["avg", "Avg Straddle", "#7048e8"],
-  ["vwap", "VWAP", "#1c7ed6"], ["spot", "Spot", "#2f9e44"], ["synthetic", "Synthetic", "#0ca678"], ["vix", "India VIX", "#868e96"],
+  ["straddle", "ATM Straddle", LINE_COLORS.orange], ["shift", "ATM Shift", LINE_COLORS.violet], ["avg", "Avg Straddle", LINE_COLORS.magenta],
+  ["vwap", "VWAP", LINE_COLORS.blue], ["spot", "Spot", LINE_COLORS.green], ["synthetic", "Synthetic", LINE_COLORS.slate], ["vix", "India VIX", LINE_COLORS.olive],
 ];
 export const DEFAULT_SERIES = ["straddle", "shift", "avg", "vwap"];
 

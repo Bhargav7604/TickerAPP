@@ -89,7 +89,7 @@ def send_telegram(alert):
     settings = TelegramSettings.objects.filter(enabled=True).exclude(bot_token="").first()
     if not settings:
         return 0
-    text = f"Utraders · {alert.strength.title()} · {alert.status.title()}\n{alert.message}\nPrice {alert.price:,.2f} at {naive_ist(alert.created_at):%H:%M} IST\nUtraders describes the market; it does not tell you to buy or sell."
+    text = f"Samatryx Terminal · {alert.strength.title()} · {alert.status.title()}\n{alert.message}\nPrice {alert.price:,.2f} at {naive_ist(alert.created_at):%H:%M} IST\nDescribes the market. Not buy or sell advice. F&O trading is high risk."
     sent = 0
     for chat_id in TraderProfile.objects.exclude(telegram_chat_id="").values_list("telegram_chat_id", flat=True):
         try:

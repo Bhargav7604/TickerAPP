@@ -10,22 +10,17 @@ import { COMMODITY_KEYS, MONTHS, placesFor, price, signed, signedPct, signedPctB
 import { levelsOf } from "../boardData";
 import { mono, Segmented } from "../ui/Glass";
 import { useTheme } from "../theme";
+import { CHART, LINE_COLORS, MONO } from "../ui/brand";
 
 const OVERVIEW_MS = 3000;
 const HISTORY_MS = 60000;
 const BOARD_MS = 3000;
 const CANDLE_SIZES = [["minute", "1m"], ["5minute", "5m"], ["15minute", "15m"], ["60minute", "1h"], ["day", "1D"]];
 const BUILD_COLORS = { LB: "success", SC: "success", SB: "error", LU: "error" };
-const COLORS = {
-  light: { background: "#ffffff", text: "#5b6579", grid: "#eef1f6", border: "#e1e7f0" },
-  dark: { background: "#121a2a", text: "#97a3b8", grid: "#1a2232", border: "#212b40" },
-};
-const PRICE = "#4a6fe0";
-const LOTS = "#d68b12";
-const UP = "#1fb88a";
-const DOWN = "#e5484d";
-const flashUp = keyframes`from { background-color: rgba(31, 184, 138, 0.35); } to { background-color: transparent; }`;
-const flashDown = keyframes`from { background-color: rgba(229, 72, 77, 0.35); } to { background-color: transparent; }`;
+const LOTS = LINE_COLORS.orange;
+// A changed price gets one soft tint that fades; the number's colour shows the direction.
+const flashUp = keyframes`from { background-color: var(--ui-selected); color: var(--ui-green); } to { background-color: transparent; }`;
+const flashDown = keyframes`from { background-color: var(--ui-selected); color: var(--ui-red); } to { background-color: transparent; }`;
 const istTime = seconds => new Date(seconds * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
 const dayLabel = iso => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
 // International prices from TradingView's quote widget (the same embed the Market page uses).
@@ -115,7 +110,7 @@ function PriceLotsChart({ points, candles, type, label }) {
   const { theme } = useTheme();
   useEffect(() => {
     chart.current = createChart(box.current, {
-      autoSize: true, layout: { background: { type: ColorType.Solid, color: COLORS.light.background }, textColor: COLORS.light.text, fontFamily: "inherit" },
+      autoSize: true, layout: { background: { type: ColorType.Solid, color: CHART.light.background }, textColor: CHART.light.text, fontFamily: MONO },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 2 }, leftPriceScale: { visible: true },
       localization: { timeFormatter: istTime }, handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
@@ -124,11 +119,13 @@ function PriceLotsChart({ points, candles, type, label }) {
     return () => { chart.current.remove(); chart.current = null; series.current = []; };
   }, []);
   useEffect(() => {
-    const colors = COLORS[theme] || COLORS.light;
+    const colors = CHART[theme] || CHART.light;
     chart.current.applyOptions?.({ layout: { background: { type: ColorType.Solid, color: colors.background }, textColor: colors.text },
-      grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } } });
+      grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
+      leftPriceScale: { borderColor: colors.border }, rightPriceScale: { borderColor: colors.border }, timeScale: { borderColor: colors.border } });
   }, [theme]);
   useEffect(() => {
+    const colors = CHART[theme] || CHART.light;
     series.current.forEach(item => chart.current.removeSeries?.(item));
     series.current = [];
     const add = (kind, options, data) => {
@@ -138,22 +135,22 @@ function PriceLotsChart({ points, candles, type, label }) {
     };
     const priced = points.filter(point => Number.isFinite(point.price));
     if (type === "candles" && candles.length) {
-      add(CandlestickSeries, { upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, priceScaleId: "right" },
+      add(CandlestickSeries, { upColor: colors.up, downColor: colors.down, wickUpColor: colors.up, wickDownColor: colors.down, borderVisible: false, priceScaleId: "right" },
         candles.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
     } else if (type === "area") {
-      add(AreaSeries, { lineColor: PRICE, topColor: "rgba(74,111,224,0.28)", bottomColor: "rgba(74,111,224,0.02)", priceScaleId: "right" },
+      add(AreaSeries, { lineColor: colors.price, topColor: `rgba(${colors.area}, 0.28)`, bottomColor: `rgba(${colors.area}, 0.02)`, priceScaleId: "right" },
         priced.map(point => ({ time: point.time, value: point.price })));
     } else {
-      add(LineSeries, { color: PRICE, lineWidth: 2, priceScaleId: "right" }, priced.map(point => ({ time: point.time, value: point.price })));
+      add(LineSeries, { color: colors.price, lineWidth: 2, priceScaleId: "right" }, priced.map(point => ({ time: point.time, value: point.price })));
     }
     const lots = points.filter(point => Number.isFinite(point.netLots));
     if (type === "columns") {
-      add(HistogramSeries, { priceScaleId: "left" }, lots.map(point => ({ time: point.time, value: point.netLots, color: point.netLots >= 0 ? UP : DOWN })));
+      add(HistogramSeries, { priceScaleId: "left" }, lots.map(point => ({ time: point.time, value: point.netLots, color: point.netLots >= 0 ? colors.up : colors.down })));
     } else {
       add(LineSeries, { color: LOTS, lineWidth: 2, priceScaleId: "left" }, lots.map(point => ({ time: point.time, value: point.netLots })));
     }
     chart.current.timeScale().fitContent?.();
-  }, [points, candles, type]);
+  }, [points, candles, type, theme]);
   return <Box ref={box} role="img" aria-label={`${label} net lots against price`} sx={{ position: "absolute", inset: 0 }} />;
 }
 

@@ -8,8 +8,9 @@ import { withArrow } from "../trend";
 
 const REFRESH_MS = 30000;
 const LIGHTS = ["red", "yellow", "green"];
-const LIGHT_COLORS = { red: "#e0445a", yellow: "#e2a72e", green: "#0e9f6e", grey: "#9aa3b5" };
-const LIGHT_SOFT = { red: "rgba(224,68,90,0.12)", yellow: "rgba(226,167,46,0.16)", green: "rgba(14,159,110,0.12)", grey: "rgba(154,163,181,0.16)" };
+const LAMP_COLORS = { red: "#E5526B", yellow: "#F2B01E", green: "#2BD99B", grey: "#7A88A3" };
+const LIGHT_TEXT = { red: "error.main", yellow: "warning.main", green: "success.main" };
+const LIGHT_SOFT = { red: "var(--ui-red-soft)", yellow: "var(--ui-warning-bg)", green: "var(--ui-green-soft)", grey: "var(--ui-accent-soft)" };
 const DIRECTION_ICONS = { up: ArrowUpRight, down: ArrowDownRight, flat: ArrowRight };
 const LEVEL_ICONS = { danger: ShieldAlert, warning: AlertTriangle, info: Info };
 const LEVEL_COLORS = { danger: "error.main", warning: "warning.main", info: "info.main" };
@@ -36,7 +37,7 @@ function LatestSwing({ alert, lang, onSeeAll }) {
   const up = alert.swingLots > 0;
   return <Paper component="section" aria-label={t("Latest swing alert", lang)} aria-live="polite" key={`${alert.indexKey}-${alert.time}`}
     sx={{ mb: 2, px: 2, py: 1, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 14px", bgcolor: "background.tint", boxShadow: "none",
-      animation: "swingIn 1.2s ease-out 2", "@keyframes swingIn": { "0%": { backgroundColor: "rgba(245,184,61,0.35)" } } }}>
+      animation: "swingIn 1.2s ease-out", "@keyframes swingIn": { "0%": { backgroundColor: "var(--ui-warning-bg)" } } }}>
     <Box sx={{ color: "primary.main", display: "flex" }}><BellRing size={18} aria-hidden="true" /></Box>
     <Typography variant="overline" color="text.secondary">{t("Latest swing alert", lang)}</Typography>
     <Typography sx={{ ...mono, color: "text.secondary", fontSize: 13 }}>{clock(alert.time / 1000)}</Typography>
@@ -53,10 +54,9 @@ export function countdown(totalSeconds) {
 }
 
 function TrafficLight({ color }) {
-  return <Box aria-hidden="true" sx={{ display: "inline-flex", flexDirection: "column", gap: "3px", p: "5px", borderRadius: 2, bgcolor: "#16203a", flex: "none" }}>
+  return <Box aria-hidden="true" sx={{ display: "inline-flex", flexDirection: "column", gap: "3px", p: "5px", borderRadius: 2, bgcolor: "#0F1B33", flex: "none" }}>
     {LIGHTS.map(lamp => <Box key={lamp} component="span" sx={{
-      width: 11, height: 11, borderRadius: "50%", bgcolor: LIGHT_COLORS[lamp], opacity: lamp === color ? 1 : 0.22,
-      boxShadow: lamp === color ? `0 0 10px ${LIGHT_COLORS[lamp]}` : "none",
+      width: 11, height: 11, borderRadius: "50%", bgcolor: LAMP_COLORS[lamp], opacity: lamp === color ? 1 : 0.22,
     }} />)}
   </Box>;
 }
@@ -67,10 +67,10 @@ function RangeBar({ range }) {
   const inside = value => Number.isFinite(value) && value >= range.low && value <= range.high;
   const mark = (value, color) => <Box component="span" sx={{ position: "absolute", top: -4, left: at(value), width: 3, height: 18, ml: "-1.5px", borderRadius: 1, bgcolor: color }} />;
   return <Box aria-hidden="true">
-    <Box sx={{ position: "relative", height: 10, borderRadius: 999, background: "linear-gradient(90deg, #2bb3ad, #4a8fe7 55%, #5b6ee1)", opacity: 0.9 }}>
+    <Box sx={{ position: "relative", height: 10, borderRadius: 999, bgcolor: "var(--ui-selected)" }}>
       {inside(range.support) && mark(range.support, "success.main")}
       {inside(range.resistance) && mark(range.resistance, "error.main")}
-      <Box component="span" sx={{ position: "absolute", top: "50%", left: at(range.spot), width: 16, height: 16, ml: "-8px", transform: "translateY(-50%)", borderRadius: "50%", bgcolor: "background.paper", border: "3px solid", borderColor: "text.primary", boxShadow: "0 2px 6px rgba(20,33,61,0.25)" }} />
+      <Box component="span" sx={{ position: "absolute", top: "50%", left: at(range.spot), width: 16, height: 16, ml: "-8px", transform: "translateY(-50%)", borderRadius: "50%", bgcolor: "background.paper", border: "3px solid", borderColor: "text.primary", boxShadow: "0 2px 6px rgba(15,27,51,0.25)" }} />
     </Box>
     <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.75, ...mono, fontSize: 12, color: "text.secondary" }}>
       <span>{whole(range.low)}</span><span>{whole(range.high)}</span>
@@ -118,7 +118,7 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
     </Typography>
 
     <Stack direction="row" alignItems="center" spacing={1.25} role="status"
-      sx={{ px: 1.25, py: 0.9, borderRadius: 2.5, bgcolor: LIGHT_SOFT[lightColor] || LIGHT_SOFT.grey, color: lightColor === "yellow" ? theme => (theme.palette.mode === "dark" ? "#f2c787" : "#8a5a0d") : LIGHT_COLORS[lightColor] || "text.secondary" }}>
+      sx={{ px: 1.25, py: 0.9, borderRadius: 2.5, bgcolor: LIGHT_SOFT[lightColor] || LIGHT_SOFT.grey, color: LIGHT_TEXT[lightColor] || "text.secondary" }}>
       <TrafficLight color={lightColor} />
       <Typography component="strong" sx={{ fontWeight: 800, fontSize: "0.95rem", lineHeight: 1.3 }}>{translate(card.light.label, lang)}</Typography>
     </Stack>
@@ -251,7 +251,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
     setVoiceNote("Listening…");
     recognition.start();
   };
-  const share = `https://wa.me/?text=${encodeURIComponent(`Utraders market summary\n${summary}\n\n${translate(data?.disclaimer || "", lang)}`)}`;
+  const share = `https://wa.me/?text=${encodeURIComponent(`Samatryx Terminal market summary\n${summary}\n\n${translate(data?.disclaimer || "", lang)}`)}`;
   const languageOptions = LANGUAGES.map(([key, label]) => [key, label]);
 
   const actions = [
@@ -263,7 +263,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
 
   return <PageShell className={`home-page${expiring ? " is-expiry-day" : ""}`} maxWidth={1680}>
     {expiring && <Box role="status" sx={{ mb: 1.5, px: 2, py: 0.75, borderRadius: 3, display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "4px 16px",
-      bgcolor: "error.main", color: "#fff", fontSize: 14 }}>
+      bgcolor: "error.main", color: "error.contrastText", fontSize: 14 }}>
       <Typography component="strong" sx={{ fontWeight: 800, letterSpacing: "0.1em", fontSize: 13 }}>EXPIRY DAY</Typography>
       <span>{data.expiryToday.map(key => labels[key] || key.toUpperCase()).join(" · ")}</span>
       <Box component="span" sx={{ ...mono, fontWeight: 700 }}>{data.marketOpen ? `Market closes in ${countdown(data.closesAt - now)}` : "Market closed"}</Box>
@@ -283,7 +283,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
         {data && <Stack direction="row" spacing={0.5}>
           {actions.map(([Icon, label, onClick, extra]) => <Tooltip key={label} title={t(label, lang)}>
             <IconButton aria-label={t(label, lang)} onClick={onClick || undefined} {...extra}
-              sx={{ bgcolor: label === "Words" && showWords ? "rgba(74,111,224,0.16)" : "rgba(74,111,224,0.08)", color: "accent.main", "&:hover": { bgcolor: "rgba(74,111,224,0.16)" } }}>
+              sx={{ bgcolor: label === "Words" && showWords ? "var(--ui-selected)" : "var(--ui-accent-soft)", color: "accent.main", "&:hover": { bgcolor: "var(--ui-selected)" } }}>
               <Icon size={18} />
             </IconButton>
           </Tooltip>)}
@@ -295,7 +295,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
     {latestSwing && sameDay(latestSwing.time, Date.now()) && <LatestSwing alert={latestSwing} lang={lang} onSeeAll={seeAllSwings} />}
     {voiceNote && <Alert severity="info" role="status" sx={{ mb: 2 }}>{voiceNote}</Alert>}
     <Collapse in={showWords} unmountOnExit>
-      <Paper component="section" aria-label="Words used in Utraders" sx={{ mb: 2, p: 2 }}>
+      <Paper component="section" aria-label="Words used in Samatryx" sx={{ mb: 2, p: 2 }}>
         <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap">
           {GLOSSARY.map(entry => <Button key={entry[0]} size="small" variant={word === entry[0] ? "contained" : "outlined"} aria-pressed={word === entry[0]}
             onClick={() => setWord(word === entry[0] ? null : entry[0])}>{entry[0]}</Button>)}
@@ -327,7 +327,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
           {data.mustKnow.map(item => {
             const Icon = LEVEL_ICONS[item.level] || Info;
             return <Stack component="li" key={item.text} direction="row" spacing={1.25} alignItems="flex-start"
-              sx={{ px: 1.25, py: 1, borderRadius: 2.5, bgcolor: item.level === "danger" ? "rgba(224,68,90,0.07)" : item.level === "warning" ? "rgba(214,139,18,0.08)" : "background.subtle" }}>
+              sx={{ px: 1.25, py: 1, borderRadius: 2.5, bgcolor: item.level === "danger" ? "var(--ui-red-soft)" : item.level === "warning" ? "var(--ui-warning-bg)" : "background.subtle" }}>
               <Box sx={{ color: LEVEL_COLORS[item.level] || "info.main", display: "flex", mt: "2px" }}><Icon size={17} aria-hidden="true" /></Box>
               <Typography variant="body2" sx={{ fontSize: 13, fontWeight: item.level === "danger" ? 700 : 500 }}>{translate(item.text, lang)}</Typography>
             </Stack>;
@@ -353,8 +353,8 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
                 const state = entry.label === "Today" ? "is-today" : entry.thisWeek ? "is-week" : "";
                 return <Box component="li" key={entry.date} className={state} sx={{
                   px: 1.25, py: 0.4, borderRadius: 999, fontSize: 12, fontWeight: 700,
-                  bgcolor: state === "is-today" ? "error.main" : state === "is-week" ? "rgba(74,111,224,0.12)" : "background.subtle",
-                  color: state === "is-today" ? "#fff" : state === "is-week" ? "primary.main" : "text.secondary",
+                  bgcolor: state === "is-today" ? "primary.main" : state === "is-week" ? "var(--ui-selected)" : "background.subtle",
+                  color: state === "is-today" ? "primary.contrastText" : state === "is-week" ? "text.primary" : "text.secondary",
                 }}>{entry.label}</Box>;
               })}
             </Stack>

@@ -11,21 +11,28 @@ from backend.models import KiteSettings
 
 
 _OAUTH_RESULT_TEMPLATE = """<!doctype html>
-<html><head><meta charset="utf-8"><title>Zerodha session</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zerodha session | Samatryx Terminal</title>
+<link rel="icon" href="/static/backend/brand/favicon.svg" type="image/svg+xml">
 <style>
-  body{{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f6fb;margin:0;padding:48px 24px;color:#101828;}}
-  .card{{max-width:520px;margin:0 auto;background:#fff;border:1px solid #d9e2ec;border-radius:8px;padding:24px;box-shadow:0 8px 22px rgba(16,24,40,0.07);}}
-  .card.ok{{border-color:#16b364;}} .card.err{{border-color:#d92d20;}}
+  @font-face{{font-family:"Plus Jakarta Sans";src:url("/static/backend/fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");font-weight:200 800;font-display:swap;}}
+  body{{font-family:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;background:#F4F6FA;margin:0;padding:48px 24px;color:#0F1B33;}}
+  .card{{max-width:520px;margin:0 auto;background:#fff;border:1px solid #DDE3EE;border-radius:12px;overflow:hidden;}}
+  .brand{{background:#0F1B33;padding:12px 16px;}} .brand img{{display:block;height:48px;}}
+  .text{{padding:24px;}}
   h1{{margin:0 0 8px;font-size:20px;}}
-  .ok h1{{color:#067647;}} .err h1{{color:#b42318;}}
+  .ok h1{{color:#097A57;}} .err h1{{color:#C4284B;}}
   p{{line-height:1.5;margin:8px 0;}}
-  code{{background:#f2f4f7;padding:2px 6px;border-radius:4px;font-size:13px;}}
-  a{{color:#1570ef;text-decoration:none;}} a:hover{{text-decoration:underline;}}
+  code{{background:#E9EDF5;padding:2px 6px;border-radius:4px;font-size:13px;}}
+  a{{color:#2B4878;font-weight:700;}}
 </style></head>
 <body><div class="card {cls}">
-  <h1>{title}</h1>
-  <p>{body}</p>
-  <p><a href="/admin/backend/kitesettings/">Open Kite Settings</a> &middot; <a href="/">Open dashboard</a></p>
+  <div class="brand"><img src="/static/backend/brand/samatryx_horizontal_colour-on-dark.svg" alt="Samatryx Terminal"></div>
+  <div class="text">
+    <h1>{title}</h1>
+    <p>{body}</p>
+    <p><a href="/admin/backend/kitesettings/">Open Kite Settings</a> &middot; <a href="/">Open Samatryx</a></p>
+  </div>
 </div></body></html>"""
 
 

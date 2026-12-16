@@ -1,76 +1,80 @@
-/* Utraders light and dark tokens (kept in step with the Material UI theme in ui/theme.js). */
+/* Samatryx Terminal light and dark tokens, the CSS side of ui/brand.js (brand.test.js keeps the two in step). */
 :root {
   color-scheme: light;
-  --brand-teal: #2bb3ad;
-  --brand-cyan: #3aa6c9;
-  --brand-sky: #4a8fe7;
-  --brand-blue: #4a6fe0;
-  --brand-indigo: #5b6ee1;
-  --brand-gradient: linear-gradient(135deg, #2bb3ad 0%, #4a8fe7 55%, #5b6ee1 100%);
-  --brand-gradient-strong: linear-gradient(135deg, #1f9e98 0%, #3d7fd8 55%, #4c5fd4 100%);
-  --ui-page: #f3f5fa;
-  --ui-surface: #ffffff;
-  --ui-subtle: #f7f8fc;
-  --ui-hover: #eef1f7;
-  --ui-line: rgba(20, 33, 61, 0.06);
-  --ui-border: rgba(20, 33, 61, 0.10);
-  --ui-ink: #14213d;
-  --ui-muted: #5b6478;
-  --ui-blue: #3f63d8;
-  --ui-blue-solid: #4a6fe0;
-  --ui-blue-soft: rgba(74, 111, 224, 0.12);
-  --ui-selected: rgba(74, 111, 224, 0.14);
-  --ui-green: #0a8a5f;
-  --ui-red: #d63a51;
-  --ui-warning-bg: rgba(214, 139, 18, 0.12);
-  --ui-warning-ink: #8a5a0d;
-  --ui-warning-line: rgba(214, 139, 18, 0.32);
-  --ui-overlay: rgba(20, 33, 61, 0.32);
-  --ui-shadow: rgba(16, 24, 40, 0.08);
-  --ui-grid: rgba(20, 33, 61, 0.07);
-  --ui-green-soft: rgba(14, 159, 110, 0.12);
-  --ui-red-soft: rgba(224, 68, 90, 0.12);
-  --ui-success-bg: rgba(14, 159, 110, 0.10);
-  --ui-success-ink: #0a6b49;
-  --ui-success-line: rgba(14, 159, 110, 0.30);
-  --ui-glass-blur: blur(14px) saturate(160%);
-  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px rgba(16, 24, 40, 0.06);
+  --ui-font: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ui-mono: "JetBrains Mono Variable", "SF Mono", Menlo, Consolas, monospace;
+  --brand-navy: #0F1B33;
+  --ui-page: #F4F6FA;
+  --ui-surface: #FFFFFF;
+  --ui-subtle: #F4F6FA;
+  --ui-hover: #E9EDF5;
+  --ui-line: rgba(15, 27, 51, 0.08);
+  --ui-border: rgba(15, 27, 51, 0.14);
+  --ui-ink: #0F1B33;
+  --ui-muted: #4B5773;
+  --ui-accent: #2B4878;
+  --ui-accent-soft: rgba(43, 72, 120, 0.09);
+  --ui-selected: rgba(43, 72, 120, 0.13);
+  --ui-fill: #0F1B33;
+  --ui-on-fill: #FFFFFF;
+  --ui-mark: #F26B0F;
+  --ui-green: #097A57;
+  --ui-red: #C4284B;
+  --ui-up: #0B8A62;
+  --ui-down: #D93A5B;
+  --ui-warning-bg: rgba(242, 107, 15, 0.10);
+  --ui-warning-ink: #9A3409;
+  --ui-warning-line: rgba(242, 107, 15, 0.32);
+  --ui-overlay: rgba(15, 27, 51, 0.40);
+  --ui-shadow: rgba(15, 27, 51, 0.10);
+  --ui-grid: rgba(15, 27, 51, 0.07);
+  --ui-green-soft: rgba(11, 138, 98, 0.12);
+  --ui-red-soft: rgba(196, 40, 75, 0.10);
+  --ui-success-bg: rgba(11, 138, 98, 0.10);
+  --ui-success-ink: #07664A;
+  --ui-success-line: rgba(11, 138, 98, 0.30);
+  --card-shadow: 0 0 0 1px rgba(15, 27, 51, 0.10);
+  --pop-shadow: 0 0 0 1px rgba(15, 27, 51, 0.10), 0 12px 32px rgba(15, 27, 51, 0.18);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ui-page: #0a0f1a;
-  --ui-surface: #121a2a;
-  --ui-subtle: #172033;
-  --ui-hover: #1c2640;
-  --ui-line: rgba(232, 237, 246, 0.07);
-  --ui-border: rgba(232, 237, 246, 0.14);
-  --ui-ink: #e8edf6;
-  --ui-muted: #97a3b8;
-  --ui-blue: #9db4ff;
-  --ui-blue-solid: #5b7be6;
-  --ui-blue-soft: rgba(124, 155, 242, 0.14);
-  --ui-selected: rgba(124, 155, 242, 0.20);
-  --ui-green: #34c795;
-  --ui-red: #ff6b7d;
-  --ui-warning-bg: rgba(240, 176, 74, 0.12);
-  --ui-warning-ink: #f2c787;
-  --ui-warning-line: rgba(240, 176, 74, 0.30);
-  --ui-overlay: rgba(0, 0, 0, 0.6);
+  --ui-page: #0A1222;
+  --ui-surface: #0F1B33;
+  --ui-subtle: #16243F;
+  --ui-hover: #1B2C4D;
+  --ui-line: rgba(242, 245, 250, 0.09);
+  --ui-border: rgba(242, 245, 250, 0.16);
+  --ui-ink: #F2F5FA;
+  --ui-muted: #A3B0C9;
+  --ui-accent: #B9C8E6;
+  --ui-accent-soft: rgba(185, 200, 230, 0.11);
+  --ui-selected: rgba(185, 200, 230, 0.17);
+  --ui-fill: #FFFFFF;
+  --ui-on-fill: #0F1B33;
+  --ui-mark: #E8590C;
+  --ui-green: #2BD99B;
+  --ui-red: #FF8092;
+  --ui-up: #2BD99B;
+  --ui-down: #E5526B;
+  --ui-warning-bg: rgba(232, 89, 12, 0.16);
+  --ui-warning-ink: #FFB78C;
+  --ui-warning-line: rgba(232, 89, 12, 0.42);
+  --ui-overlay: rgba(4, 8, 16, 0.66);
   --ui-shadow: rgba(0, 0, 0, 0.4);
-  --ui-grid: rgba(232, 237, 246, 0.06);
-  --ui-green-soft: rgba(52, 199, 149, 0.14);
-  --ui-red-soft: rgba(255, 107, 125, 0.14);
-  --ui-success-bg: rgba(52, 199, 149, 0.12);
-  --ui-success-ink: #7fe0bb;
-  --ui-success-line: rgba(52, 199, 149, 0.30);
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --ui-grid: rgba(242, 245, 250, 0.07);
+  --ui-green-soft: rgba(43, 217, 155, 0.14);
+  --ui-red-soft: rgba(255, 128, 146, 0.14);
+  --ui-success-bg: rgba(43, 217, 155, 0.12);
+  --ui-success-ink: #86EBC6;
+  --ui-success-line: rgba(43, 217, 155, 0.30);
+  --card-shadow: 0 0 0 1px rgba(242, 245, 250, 0.10);
+  --pop-shadow: 0 0 0 1px rgba(242, 245, 250, 0.12), 0 14px 40px rgba(0, 0, 0, 0.55);
 }
-html, body { background-color: var(--ui-page); color: var(--ui-ink); }
+html, body { background-color: var(--ui-page); color: var(--ui-ink); font-family: var(--ui-font); }
 ::selection { background: var(--ui-selected); color: var(--ui-ink); }
 
-/* Notifications: white, borderless, soft shadow. */
-.Toastify__toast { border-radius: 14px; background: var(--ui-surface); color: var(--ui-ink); border: 0;
-  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16);
-  font-family: "Plus Jakarta Sans Variable", "Segoe UI", system-ui, sans-serif; font-weight: 600; font-size: 14px; }
-.Toastify__progress-bar { background: var(--brand-gradient); }
+/* Notifications: a flat cell with a hairline edge. */
+.Toastify__toast { border-radius: 12px; background: var(--ui-surface); color: var(--ui-ink); border: 0;
+  box-shadow: var(--pop-shadow); font-family: var(--ui-font); font-weight: 600; font-size: 14px; }
+.Toastify__progress-bar { background: var(--ui-mark); }
 .Toastify__close-button { color: var(--ui-muted); }

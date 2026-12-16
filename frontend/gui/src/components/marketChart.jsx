@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Paper, Stack, TextField, Typography } from "@mui/material";
 import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
+import { CHART, LINE_COLORS } from "../ui/brand";
 import { Segmented, mono } from "../ui/Glass";
 
 const TIME_RANGES = [["full", "Full day"], ["morning", "09:00-11:00"], ["midday", "11:00-13:00"], ["afternoon", "13:00-15:45"], ["last60", "Last 60 min"]];
@@ -8,7 +9,7 @@ const INDEX_NAMES = { nifty: "Nifty", banknifty: "Banknifty", sensex: "Sensex" }
 export const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"], ["columns", "Columns"]];
 const TYPE_KEY = "utraders-chart-type";
 const chartColors = palette => ({
-  index: palette.mode === "dark" ? "#7c9bf2" : "#3f63d8", metric: palette.mode === "dark" ? "#ffa53a" : "#ef8a00",
+  index: CHART[palette.mode].price, metric: LINE_COLORS.orange,
   up: palette.success.main, down: palette.error.main, grid: palette.divider, axis: palette.text.secondary,
   guide: alpha(palette.text.primary, 0.3), paper: palette.background.paper,
 });
@@ -214,7 +215,7 @@ export default function MarketChart({ dashboard, sx }) {
       <Box sx={{ position: "relative", flex: 1 }}>
         <Box ref={scrollRef} tabIndex={0} role="group" aria-label={symbol + " five-minute chart"} onKeyDown={selectWithKeys}
           onScroll={event => setScrollOffset(event.currentTarget.scrollLeft)}
-          sx={{ overflowX: "auto", overflowY: "hidden", outline: "none", "&:focus-visible": { boxShadow: "inset 0 0 0 2px rgba(74,111,224,0.5)" } }}>
+          sx={{ overflowX: "auto", overflowY: "hidden", outline: "none", "&:focus-visible": { boxShadow: "inset 0 0 0 2px var(--ui-accent)" } }}>
           <svg style={{ width, height, display: "block", touchAction: "pan-x" }} viewBox={`0 0 ${width} ${height}`}
             role="img" aria-label={symbol + " index and " + metricLabel.toLowerCase()}
             onPointerDown={selectAtPointer} onPointerMove={selectAtPointer}>
@@ -270,7 +271,7 @@ export default function MarketChart({ dashboard, sx }) {
         {axis(lotsRange, "right", type === "columns" ? "text.secondary" : COLORS.metric, field === "ratio" ? 2 : 0)}
         {selected && <Paper role="tooltip" sx={{
           position: "absolute", top: 12, left: Math.max(70, Math.min(xScale(selected) - scrollOffset + 12, containerWidth - 220)), px: 1.5, py: 1, minWidth: 170,
-          pointerEvents: "none", boxShadow: "0 8px 24px rgba(16,24,40,0.16)", "& div": { display: "flex", justifyContent: "space-between", gap: 2, fontSize: 12 }, "& b": mono,
+          pointerEvents: "none", boxShadow: "0 8px 24px rgba(15,27,51,0.18)", "& div": { display: "flex", justifyContent: "space-between", gap: 2, fontSize: 12 }, "& b": mono,
         }}>
           <Typography sx={{ ...mono, fontWeight: 800, fontSize: 13, mb: 0.5 }}>{dashboard.formatTime(selected.time)}</Typography>
           <div><span>Index</span><b>{dashboard.formatValue(selected.indexLevel)}</b></div>

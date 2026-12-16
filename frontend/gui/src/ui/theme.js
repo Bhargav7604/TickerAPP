@@ -1,60 +1,36 @@
 import { alpha, createTheme } from "@mui/material/styles";
+import { NAVY, SANS, TOKENS } from "./brand";
 
-// Utraders clean look: solid, borderless surfaces with soft shadows on a calm page, in light or dark.
-// Lines are avoided; grouping comes from spacing, tonal fills and shadow.
-export const BRAND_GRADIENT = "linear-gradient(135deg, #2bb3ad 0%, #4a8fe7 55%, #5b6ee1 100%)";
-export const MONO = '"JetBrains Mono Variable", "SF Mono", Menlo, Consolas, monospace';
-const SANS = '"Plus Jakarta Sans Variable", "Segoe UI", system-ui, -apple-system, sans-serif';
+export { MONO } from "./brand";
 
-const TOKENS = {
-  light: {
-    page: "#f3f5fa", pageGlow: "#eaf0fb", surface: "#ffffff", subtle: "#f6f7fb", tint: "#eef2fd",
-    track: "#e9edf5", trackSelected: "#ffffff", chip: "#eef1f7", input: "#f2f4f9", inputFocus: "#ffffff",
-    ink: "#14213d", muted: "#5b6478", line: "rgba(20, 33, 61, 0.06)", hover: "rgba(20, 33, 61, 0.05)",
-    primary: "#4a6fe0", accent: "#3557c4", success: "#0e9f6e", error: "#e0445a", warning: "#d68b12", info: "#4a8fe7",
-    shadow: "0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px rgba(16, 24, 40, 0.06)",
-    shadowHover: "0 2px 4px rgba(16, 24, 40, 0.05), 0 12px 32px rgba(16, 24, 40, 0.10)",
-    pop: "0 12px 32px rgba(16, 24, 40, 0.16)", bar: "rgba(255, 255, 255, 0.82)", barEdge: "rgba(16, 24, 40, 0.05)",
-  },
-  dark: {
-    page: "#0a0f1a", pageGlow: "#111a2e", surface: "#121a2a", subtle: "#172033", tint: "#1a2540",
-    track: "#1b2438", trackSelected: "#2a3654", chip: "#1e2840", input: "#18213a", inputFocus: "#1d2742",
-    ink: "#e8edf6", muted: "#97a3b8", line: "rgba(232, 237, 246, 0.07)", hover: "rgba(232, 237, 246, 0.06)",
-    primary: "#7c9bf2", accent: "#9db4ff", success: "#34c795", error: "#ff6b7d", warning: "#f0b04a", info: "#78aef2",
-    shadow: "0 1px 2px rgba(0, 0, 0, 0.30), 0 8px 24px rgba(0, 0, 0, 0.28)",
-    shadowHover: "0 2px 4px rgba(0, 0, 0, 0.35), 0 14px 36px rgba(0, 0, 0, 0.40)",
-    pop: "0 14px 40px rgba(0, 0, 0, 0.55)", bar: "rgba(14, 20, 33, 0.86)", barEdge: "rgba(255, 255, 255, 0.05)",
-  },
-};
-
-// Kept for components that read raw values (hover lift on clickable cards).
-export const glass = {
-  shadow: TOKENS.light.shadow,
-  shadowHover: TOKENS.light.shadowHover,
-  blur: "blur(14px) saturate(160%)",
-};
+// Samatryx look: flat navy and white cells with rounded-square corners and hairline edges, in light or dark.
+// No gradients, glows or blinking colour: the market is loud, the screen is not.
+const BAR = { backgroundColor: NAVY, backgroundImage: "none", border: 0 };
 
 export function makeTheme(mode = "light") {
   const t = TOKENS[mode] || TOKENS.light;
-  const surface = { backgroundColor: t.surface, backgroundImage: "none", border: 0, boxShadow: t.shadow };
-  const frosted = { backgroundColor: t.bar, backgroundImage: "none", backdropFilter: glass.blur, WebkitBackdropFilter: glass.blur, border: 0 };
+  const edge = `0 0 0 1px ${t.edge}`;  // a hairline drawn as a shadow, so it never shifts the layout
+  const surface = { backgroundColor: t.surface, backgroundImage: "none", border: 0, boxShadow: edge };
+  const popped = { backgroundColor: t.surface, boxShadow: `${edge}, ${t.pop}` };
   return createTheme({
     palette: {
       mode,
-      primary: { main: t.primary, contrastText: "#ffffff" },
-      secondary: { main: "#1f9e98", contrastText: "#ffffff" },
+      primary: { main: t.fill, dark: t.fillHover, contrastText: t.onFill },
+      secondary: { main: t.mark, contrastText: "#ffffff" },
       success: { main: t.success },
       error: { main: t.error },
       warning: { main: t.warning },
-      info: { main: t.info },
-      // Darker blue for text on tonal fills; lighter in dark mode so it stays readable.
+      info: { main: t.accent },
+      // Links and selected text: a lighter navy on white, a pale navy in dark mode.
       accent: { main: t.accent },
+      // The small "you are here" line under tabs and beside the menu row.
+      mark: { main: t.mark },
       text: { primary: t.ink, secondary: t.muted },
       background: { default: t.page, paper: t.surface, subtle: t.subtle, tint: t.tint },
       divider: t.line,
       action: { hover: t.hover },
     },
-    shape: { borderRadius: 14 },
+    shape: { borderRadius: 4 }, // one step of an sx borderRadius: 2 is a small cell, 3 a panel
     typography: {
       fontFamily: SANS,
       h1: { fontSize: "1.65rem", fontWeight: 800, letterSpacing: "-0.01em" },
@@ -72,38 +48,36 @@ export function makeTheme(mode = "light") {
             color: t.ink,
             minHeight: "100vh",
             backgroundColor: t.page,
-            backgroundImage: `linear-gradient(180deg, ${t.pageGlow} 0px, ${alpha(t.page, 0)} 420px)`,
-            backgroundRepeat: "no-repeat",
             fontVariantNumeric: "tabular-nums",
             transition: "background-color 200ms ease, color 200ms ease",
           },
-          "::selection": { background: alpha(t.primary, 0.22) },
+          "::selection": { background: alpha(t.accent, 0.24) },
           "@media (prefers-reduced-motion: reduce)": {
             "*, *::before, *::after": { animationDuration: "0.01ms !important", transitionDuration: "0.01ms !important" },
           },
         },
       },
-      MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: { root: surface, rounded: { borderRadius: 16 } } },
-      MuiCard: { styleOverrides: { root: { borderRadius: 16, transition: "transform 200ms ease, box-shadow 200ms ease" } } },
+      MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: { root: surface, rounded: { borderRadius: 12 } } },
+      MuiCard: { styleOverrides: { root: { borderRadius: 12, transition: "box-shadow 200ms ease" } } },
       MuiAppBar: {
         defaultProps: { elevation: 0, color: "transparent" },
-        styleOverrides: { root: { ...frosted, borderRadius: 0, boxShadow: `0 1px 0 ${t.barEdge}` } },
+        styleOverrides: { root: { ...BAR, color: "#ffffff", borderRadius: 0, boxShadow: "none" } },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { borderRadius: 999, paddingInline: 16 },
-          containedPrimary: { background: BRAND_GRADIENT, color: "#fff", "&:hover": { background: BRAND_GRADIENT, filter: "brightness(1.05)" } },
+          root: { borderRadius: 10, paddingInline: 16 },
+          containedPrimary: { backgroundColor: t.fill, color: t.onFill, "&:hover": { backgroundColor: t.fillHover } },
           // "Outlined" buttons are drawn as soft tonal fills: no border lines anywhere.
-          outlined: { border: 0, backgroundColor: alpha(t.primary, 0.1), color: t.accent, "&:hover": { border: 0, backgroundColor: alpha(t.primary, 0.18) }, "&.Mui-disabled": { border: 0 } },
-          text: { "&:hover": { backgroundColor: alpha(t.primary, 0.1) } },
+          outlined: { border: 0, backgroundColor: t.tint, color: t.accent, "&:hover": { border: 0, backgroundColor: alpha(t.accent, 0.2) }, "&.Mui-disabled": { border: 0 } },
+          text: { color: t.accent, "&:hover": { backgroundColor: t.hover } },
         },
       },
       MuiIconButton: { styleOverrides: { root: { color: t.ink } } },
       MuiToggleButtonGroup: {
         styleOverrides: {
-          root: { backgroundColor: t.track, border: 0, borderRadius: 999, padding: 3, gap: 2 },
-          grouped: { border: 0, borderRadius: "999px !important", margin: 0 },
+          root: { backgroundColor: t.track, border: 0, borderRadius: 10, padding: 3, gap: 2 },
+          grouped: { border: 0, borderRadius: "7px !important", margin: 0 },
         },
       },
       MuiToggleButton: {
@@ -111,21 +85,21 @@ export function makeTheme(mode = "light") {
           root: {
             textTransform: "none", fontWeight: 700, fontSize: "0.82rem", color: t.muted, paddingBlock: 5, paddingInline: 14, border: 0,
             "&:hover": { backgroundColor: alpha(t.trackSelected, 0.6) },
-            "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: t.trackSelected, color: t.ink, boxShadow: "0 1px 3px rgba(16, 24, 40, 0.18)" },
+            "&.Mui-selected, &.Mui-selected:hover": { backgroundColor: t.trackSelected, color: t.ink, boxShadow: "0 1px 2px rgba(15, 27, 51, 0.16)" },
           },
         },
       },
-      MuiTabs: { styleOverrides: { root: { minHeight: 42 }, indicator: { height: 3, borderRadius: 3, background: BRAND_GRADIENT } } },
+      MuiTabs: { styleOverrides: { root: { minHeight: 42 }, indicator: { height: 3, borderRadius: 2, backgroundColor: t.mark } } },
       MuiTab: { styleOverrides: { root: { textTransform: "none", fontWeight: 700, minHeight: 42, color: t.muted, "&.Mui-selected": { color: t.ink } } } },
       MuiChip: {
         styleOverrides: {
-          root: { fontWeight: 700, borderRadius: 999 },
-          sizeSmall: { height: 22, fontSize: "0.72rem" },
+          root: { fontWeight: 700, borderRadius: 8 },
+          sizeSmall: { height: 22, fontSize: "0.72rem", borderRadius: 6 },
           // Outlined chips become tonal so no outlines appear.
           outlined: { border: 0, backgroundColor: t.chip },
           outlinedSuccess: { backgroundColor: alpha(t.success, 0.12) },
           outlinedError: { backgroundColor: alpha(t.error, 0.12) },
-          outlinedPrimary: { backgroundColor: alpha(t.primary, 0.12) },
+          outlinedPrimary: { backgroundColor: t.tint },
         },
       },
       MuiTableCell: {
@@ -135,29 +109,29 @@ export function makeTheme(mode = "light") {
         },
       },
       MuiTableRow: { styleOverrides: { root: { transition: "background-color 160ms ease", "&:last-child td": { borderBottom: 0 } } } },
-      MuiDialog: { styleOverrides: { paper: { borderRadius: 20, boxShadow: t.pop } } },
-      MuiPopover: { styleOverrides: { paper: { boxShadow: t.pop } } },
+      MuiDialog: { styleOverrides: { paper: { borderRadius: 16, ...popped } } },
+      MuiPopover: { styleOverrides: { paper: popped } },
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            backgroundColor: t.input, borderRadius: 12, "& fieldset": { borderColor: "transparent" },
-            "&:hover fieldset": { borderColor: alpha(t.ink, 0.14) }, "&.Mui-focused": { backgroundColor: t.inputFocus },
+            backgroundColor: t.input, borderRadius: 10, "& fieldset": { borderColor: t.edge },
+            "&:hover fieldset": { borderColor: alpha(t.ink, 0.24) }, "&.Mui-focused": { backgroundColor: t.inputFocus },
           },
         },
       },
       MuiNativeSelect: { styleOverrides: { select: { "& option": { backgroundColor: t.surface, color: t.ink } } } },
-      MuiTooltip: { styleOverrides: { tooltip: { backgroundColor: mode === "dark" ? "#2a3654" : alpha(t.ink, 0.92), fontSize: "0.75rem", borderRadius: 8 } } },
-      MuiBottomNavigation: { styleOverrides: { root: { ...frosted, borderRadius: 0, height: 64, boxShadow: `0 -1px 0 ${t.barEdge}` } } },
+      MuiTooltip: { styleOverrides: { tooltip: { backgroundColor: mode === "dark" ? t.trackSelected : NAVY, fontSize: "0.75rem", borderRadius: 8 } } },
+      MuiBottomNavigation: { styleOverrides: { root: { backgroundColor: t.surface, borderRadius: 0, height: 64, boxShadow: `0 -1px 0 ${t.edge}` } } },
       MuiBottomNavigationAction: {
         styleOverrides: {
-          root: { color: t.muted, minWidth: 0, "&.Mui-selected": { color: t.primary } },
+          root: { color: t.muted, minWidth: 0, "&.Mui-selected": { color: t.ink, boxShadow: `inset 0 3px 0 ${t.mark}` } },
           label: { fontWeight: 700, fontSize: "0.7rem", "&.Mui-selected": { fontSize: "0.7rem" } },
         },
       },
-      MuiAlert: { styleOverrides: { root: { borderRadius: 12, boxShadow: "none" } } },
+      MuiAlert: { styleOverrides: { root: { borderRadius: 10, boxShadow: "none" } } },
       MuiDivider: { styleOverrides: { root: { borderColor: t.line } } },
-      MuiLinearProgress: { styleOverrides: { root: { borderRadius: 999 }, bar: { background: BRAND_GRADIENT } } },
-      MuiSwitch: { styleOverrides: { switchBase: { "&.Mui-checked + .MuiSwitch-track": { background: BRAND_GRADIENT, opacity: 1 } } } },
+      MuiLinearProgress: { styleOverrides: { root: { borderRadius: 3 }, bar: { backgroundColor: t.fill } } },
+      MuiSwitch: { styleOverrides: { switchBase: { "&.Mui-checked": { color: mode === "dark" ? "#ffffff" : t.fill }, "&.Mui-checked + .MuiSwitch-track": { backgroundColor: t.success, opacity: 1 } } } },
     },
   });
 }

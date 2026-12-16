@@ -156,7 +156,7 @@ export default function Intraday({ api }) {
   const stocks = useMemo(() => snapshot?.stocks || [], [snapshot]);
   const { setups, view } = useMemo(() => {
     const options = { side: settings.side, minPct: settings.minPct, volume: settings.volume, liquidOnly: settings.liquidOnly };
-    // Picks come from every stock in the chosen cap, so the "Intraday picks" list never depends on itself.
+    // Picks come from every stock in the chosen cap, so the "Intraday setups" list never depends on itself.
     const all = scanSetups(stocks.filter(st => inView(st, "all", filter.cap)), scan, options);
     const picks = new Set(all.map(o => o.st.sym));
     const inside = stocks.filter(st => inView(st, filter.segment, filter.cap, picks));
@@ -187,7 +187,7 @@ export default function Intraday({ api }) {
     <Box sx={{ display: "grid", gap: 1.5, mb: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>
       {levels.map(ix => <LevelCard key={ix.key} ix={ix} />)}
     </Box>
-    <Panel title="⚡ Intraday scanner" titleColor="info.main"
+    <Panel title="Intraday scanner" titleColor="info.main"
       note={`${longs} long · ${setups.length - longs} short setups · ${settings.bars}-min bars · ${segmentLabel(filter.segment, filter.cap)}`}>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.25, alignItems: "center", mb: 1 }}>
         <Choice id="scan-side" label="Side" value={settings.side} onChange={side => change({ side })}

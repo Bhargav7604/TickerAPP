@@ -141,7 +141,7 @@ function CoachTab({ overview }) {
     <section className="desk-card"><h2>Your danger times</h2>
       {dangerTimes.now && <Note tone="danger">{dangerTimes.now}</Note>}
       {dangerTimes.times.length ? <ul>{dangerTimes.times.map(item => <li key={item.label}>{item.label}: lost {item.lossRate}% of {item.trades} trades ({rupees(item.lost)})</li>)}</ul>
-        : <p className="desk-muted">Utraders learns these from your trade list (needs at least 3 trades at the same time).</p>}</section>
+        : <p className="desk-muted">Samatryx learns these from your trade list (needs at least 3 trades at the same time).</p>}</section>
     <section className="desk-card"><h2>What feelings cost you</h2><p>{emotionCost.text}</p></section>
     <section className="desk-card"><h2>If you had followed the plan</h2>
       <p className="desk-big">{rupees(lessons.totalSaved)}</p><p className="desk-muted">could have been saved on recent losing trades.</p>
@@ -174,13 +174,13 @@ function AlertsTab({ api, lang }) {
         <p className="desk-muted">{data.record.count} alerts saved the moment they were sent, each sealed with the one before it. All wins and all losses are shown.</p></div>
     </section>
     <section className="desk-card"><h2>Alerts</h2>
-      {!data.alerts.length && <p className="desk-muted">No alerts yet. Utraders sends only a few important alerts each day.</p>}
+      {!data.alerts.length && <p className="desk-muted">No alerts yet. Samatryx sends only a few important alerts each day.</p>}
       <ul className="desk-alerts">{data.alerts.map(alert => <li key={alert.id}>
         <span className="desk-time">{dateOf(alert.time)} {clockOf(alert.time)}</span>
         <span className={`desk-chip is-${alert.strength}`}>{alert.strength}</span><span className={`desk-chip is-${alert.status}`}>{alert.status}</span>
         <span className="desk-alert-text">{translate(alert.message, lang)} <small>at {price(alert.price)}</small></span>
         <span className={`desk-chip is-${alert.outcome || "pending"}`}>{alert.outcome || "checking"}</span>
-        <a href={`https://wa.me/?text=${encodeURIComponent(`Utraders alert (${alert.strength}, ${alert.status}): ${alert.message}`)}`} target="_blank" rel="noopener noreferrer">Share</a>
+        <a href={`https://wa.me/?text=${encodeURIComponent(`Samatryx Terminal alert (${alert.strength}, ${alert.status}): ${alert.message}\n\nDescribes the market. Not buy or sell advice. F&O trading is high risk.`)}`} target="_blank" rel="noopener noreferrer">Share</a>
       </li>)}</ul></section>
   </div>;
 }
@@ -297,7 +297,7 @@ function MoneyTab({ api, overview, onSaved, lang, setLang }) {
         <button key={key} type="button" aria-pressed={lang === key} className={lang === key ? "active" : ""} onClick={() => { setLang(key); saveLanguage(key); save({ language: key }); }}>{label}</button>)}</div>
     </section>
     <section className="desk-card"><h2>Alerts on Telegram</h2>
-      <p className="desk-muted">{profile.telegramLinked ? "Telegram is linked." : "Open the Utraders bot in Telegram, send /start, then paste your chat ID here."}</p>
+      <p className="desk-muted">{profile.telegramLinked ? "Telegram is linked." : "Open our alert bot in Telegram, send /start, then paste your chat ID here."}</p>
       <label>Telegram chat ID<input value={form.telegramChatId} onChange={event => setForm(old => ({ ...old, telegramChatId: event.target.value }))} placeholder="e.g. 123456789" /></label>
       <button type="button" className="desk-secondary" onClick={() => save({ telegramChatId: form.telegramChatId })}>Link Telegram</button>
     </section>

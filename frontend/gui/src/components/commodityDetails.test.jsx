@@ -1,5 +1,6 @@
 import React from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { CHART } from "../ui/brand";
 import CommodityDetails, { INTERNATIONAL } from "./commodityDetails";
 import { placesFor, readMarket, saveMarket, signedWhole } from "../commodityData";
 
@@ -85,7 +86,7 @@ test("net lots vs price switches commodity, month and chart type", async () => {
   added.length = 0;
   await act(async () => { fireEvent.click(within(panel).getByRole("button", { name: "Columns" })); });
   expect(added.slice(-2).map(series => series.kind)).toEqual(["line", "histogram"]);
-  expect(added[added.length - 1].setData.mock.calls[0][0][1].color).toBe("#e5484d");
+  expect(added[added.length - 1].setData.mock.calls[0][0][1].color).toBe(CHART.light.down);
   await act(async () => { fireEvent.click(within(panel).getByRole("button", { name: "Candles" })); });
   expect(api.candles).toHaveBeenCalledWith("GOLDSYM", "5minute", expect.anything());
   expect(added.map(series => series.kind)).toContain("candles");

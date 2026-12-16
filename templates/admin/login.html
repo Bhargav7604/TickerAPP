@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load i18n static %}
 
-{% block title %}Admin Login | Utraders Ticker{% endblock %}
+{% block title %}Admin sign in | Samatryx Terminal{% endblock %}
 {% block bodyclass %}{{ block.super }} login ql-admin-login{% endblock %}
 {% block nav-breadcrumbs %}{% endblock %}
 {% block nav-sidebar %}{% endblock %}
@@ -12,7 +12,7 @@
   <section class="ql-login-frame">
     <aside class="ql-login-showcase">
       <div class="ql-login-brand">
-        <img class="ql-login-logo" src="{% static 'backend/brand/utraders-logo-light.png' %}" alt="Utraders">
+        <img class="ql-login-logo" src="{% static 'backend/brand/samatryx_horizontal_colour-on-dark.svg' %}" alt="Samatryx Terminal">
       </div>
       <div class="ql-showcase-copy">
         <span class="ql-eyebrow">Production Workspace</span>
@@ -23,11 +23,12 @@
         <span></span>
         <span></span>
       </div>
+      <p class="ql-login-disclaimer">Samatryx Terminal describes the market. It does not give buy or sell advice. F&amp;O trading is high risk, and most individual traders lose money.</p>
     </aside>
 
     <div class="ql-login-card">
       <div class="ql-login-card-head">
-        <span class="ql-login-mark"><img src="{% static 'backend/brand/utraders-mark.png' %}" alt=""></span>
+        <span class="ql-login-mark"><img src="{% static 'backend/brand/favicon.svg' %}" alt=""></span>
         <div>
           <strong>Admin Sign In</strong>
           <span>Secure access required</span>

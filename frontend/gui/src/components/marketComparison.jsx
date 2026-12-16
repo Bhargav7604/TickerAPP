@@ -10,7 +10,7 @@ const INDICES = ["nifty", "banknifty", "sensex"];
 const HEADER_COLUMNS = ["futures", "change"];
 const SIGNED = ["difference", "netLots", "vwap", "demandSupply", "change"];
 const TONE = { "value-up": "success.main", "value-down": "error.main" };
-const SELECTED_TINT = "rgba(74,111,224,0.08)";
+const SELECTED_TINT = "var(--ui-accent-soft)";
 // Sticky cells need a solid base so numbers scrolling underneath do not show through.
 const stickyCell = selected => ({
   position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper",
@@ -71,7 +71,7 @@ function IndexPrice({ reading, align = "end" }) {
 function ChartButton({ dashboard, reading, selected, sx, children }) {
   return <ButtonBase className="market-card-head" aria-pressed={selected} aria-label={"Chart " + reading.key} title={reading.title}
     onClick={() => dashboard.handleChartIndexChange({ target: { value: reading.key } })}
-    sx={{ textAlign: "left", "&:hover": { bgcolor: "rgba(74,111,224,0.06)" }, "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main" }, ...sx }}>
+    sx={{ textAlign: "left", "&:hover": { bgcolor: "var(--ui-accent-soft)" }, "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main" }, ...sx }}>
     {children}
   </ButtonBase>;
 }
@@ -88,7 +88,7 @@ function CardsView({ dashboard, readings, columns, selected }) {
         const isSelected = selected === reading.key;
         return <Paper component="article" key={reading.key} className={"market-card" + (isSelected ? " is-selected" : "")} aria-label={reading.key.toUpperCase() + " overview"}
           sx={{ minWidth: 0, overflow: "hidden", scrollSnapAlign: "start", transition: "box-shadow 200ms ease",
-            boxShadow: isSelected ? "0 0 0 2px rgba(74,111,224,0.55), 0 8px 24px rgba(74,111,224,0.14)" : undefined }}>
+            boxShadow: isSelected ? "0 0 0 2px var(--ui-accent)" : undefined }}>
           <ChartButton dashboard={dashboard} reading={reading} selected={isSelected}
             sx={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1, px: 2, pt: 1.5, pb: 1.25, bgcolor: isSelected ? SELECTED_TINT : "transparent" }}>
             <IndexName reading={reading} selected={isSelected} />

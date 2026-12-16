@@ -3,16 +3,13 @@ import { createChart, CandlestickSeries, LineSeries, HistogramSeries, ColorType 
 import { X } from "lucide-react";
 import { CHART_INTERVALS, formatPrice, formatLots } from "../equityData";
 import { useTheme } from "../theme";
+import { CHART, MONO } from "../ui/brand";
 
 const IST = { timeZone: "Asia/Kolkata" };
 const timeLabel = time => new Date(Number(time) * 1000).toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit" });
 const dayLabel = time => new Date(Number(time) * 1000).toLocaleDateString("en-GB", { ...IST, day: "2-digit", month: "short" });
 const sessionLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
 const todayIso = () => new Intl.DateTimeFormat("en-CA", IST).format(new Date());
-const chartColors = {
-  light: { background: "#ffffff", text: "#5b6579", grid: "#e9edf4", border: "#e1e7f0", price: "#3653d4", volume: "#bfe9ec" },
-  dark: { background: "#0e1320", text: "#95a1b7", grid: "#1a2232", border: "#212b40", price: "#86abf4", volume: "#1f4f5e" },
-};
 
 /** One contract's candles. The chart is built once per contract, interval and series type; refreshed candles update
  * it in place, so a zoom or scroll the user made survives the minute refresh. */
@@ -36,18 +33,18 @@ export default function EquityChart({ contract, candles, message, loading, termi
     const label = daily ? dayLabel : timeLabel;
     const chart = createChart(container.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "#ffffff" }, textColor: "#607087", fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', attributionLogo: true },
-      grid: { vertLines: { color: "#edf1f6" }, horzLines: { color: "#edf1f6" } },
-      rightPriceScale: { borderColor: "#e3e9f1", scaleMargins: { top: .12, bottom: .28 } },
-      timeScale: { timeVisible: !daily, secondsVisible: false, borderColor: "#e3e9f1", tickMarkFormatter: label },
+      layout: { background: { type: ColorType.Solid, color: CHART.light.background }, textColor: CHART.light.text, fontFamily: MONO, attributionLogo: true },
+      grid: { vertLines: { color: CHART.light.grid }, horzLines: { color: CHART.light.grid } },
+      rightPriceScale: { borderColor: CHART.light.border, scaleMargins: { top: .12, bottom: .28 } },
+      timeScale: { timeVisible: !daily, secondsVisible: false, borderColor: CHART.light.border, tickMarkFormatter: label },
       localization: { timeFormatter: label, priceFormatter: formatPrice },
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     });
     const price = chart.addSeries(hasOhlc ? CandlestickSeries : LineSeries, hasOhlc ? {
-      upColor: "#1fb88a", downColor: "#e5484d", wickUpColor: "#1fb88a", wickDownColor: "#e5484d", borderVisible: false, priceLineVisible: false,
-    } : { color: "#1763f5", lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
-    const volume = chart.addSeries(HistogramSeries, { color: "#c9dafe", priceFormat: { type: "volume" }, priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false });
+      upColor: CHART.light.up, downColor: CHART.light.down, wickUpColor: CHART.light.up, wickDownColor: CHART.light.down, borderVisible: false, priceLineVisible: false,
+    } : { color: CHART.light.price, lineWidth: 2, priceLineVisible: false, lastValueVisible: true });
+    const volume = chart.addSeries(HistogramSeries, { color: CHART.light.volume, priceFormat: { type: "volume" }, priceScaleId: "volume", lastValueVisible: false, priceLineVisible: false });
     volume.priceScale().applyOptions({ scaleMargins: { top: .82, bottom: 0 } });
     chart.subscribeCrosshairMove(event => setHover(event.time ? pointsRef.current.find(point => point.time === event.time) || null : null));
     instance.current = { chart, price, volume, hasOhlc };
@@ -66,7 +63,7 @@ export default function EquityChart({ contract, candles, message, loading, termi
 
   useEffect(() => {
     if (!instance.current) return;
-    const colors = chartColors[theme] || chartColors.light;
+    const colors = CHART[theme] || CHART.light;
     const { chart, price, volume, hasOhlc: candlesticks } = instance.current;
     chart.applyOptions({
       layout: { background: { type: ColorType.Solid, color: colors.background }, textColor: colors.text },

@@ -42,7 +42,7 @@ MAX_NEWS = 150
 MAX_ANNOUNCEMENTS = 400
 SUMMARY_CHARS = 320
 MAX_TAGS = 5
-HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; UtradersNews/1.0)", "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.5"}
+HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SamatryxNews/1.0)", "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.5"}
 MEDIA = "{http://search.yahoo.com/mrss/}"
 # Uppercase words in headlines that name an exchange or index far more often than the listed company with that symbol.
 SYMBOL_STOPWORDS = {"BSE", "MCX", "NSE", "CDSL", "LIC"}

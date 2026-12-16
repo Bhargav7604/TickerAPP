@@ -2,15 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { createChart, ColorType, HistogramSeries, LineSeries } from "lightweight-charts";
 import { compactOi, formatPrice, timeLabel } from "../oiData";
 import { useTheme } from "../theme";
+import { CHART, MONO } from "../ui/brand";
 
-const COLORS = {
-  light: { background: "#ffffff", text: "#5b6579", grid: "#e9edf4", border: "#e1e7f0", spot: "#3653d4", up: "rgba(10, 124, 85, 0.35)", down: "rgba(200, 48, 59, 0.35)" },
-  dark: { background: "#0e1320", text: "#95a1b7", grid: "#1a2232", border: "#212b40", spot: "#86abf4", up: "rgba(79, 209, 165, 0.35)", down: "rgba(255, 123, 134, 0.35)" },
-};
-const CALL = "#e5484d";
-const PUT = "#1fb88a";
-
-// Call vs put OI change through the session, the put-minus-call difference as bars, and the index on its own scale.
+// Calls wear the falling colour (a ceiling) and puts the rising one (a floor). Call vs put OI change through the session, the put-minus-call difference as bars, and the index on its own scale.
 export default function OiTrendChart({ series }) {
   const container = useRef(null);
   const chartRef = useRef(null);
@@ -19,10 +13,10 @@ export default function OiTrendChart({ series }) {
 
   useEffect(() => {
     if (!container.current || !series.length) return undefined;
-    const colors = COLORS[theme] || COLORS.light;
+    const colors = CHART[theme] || CHART.light;
     const chart = createChart(container.current, {
       height: 320, autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: colors.background }, textColor: colors.text, fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', attributionLogo: true },
+      layout: { background: { type: ColorType.Solid, color: colors.background }, textColor: colors.text, fontFamily: MONO, attributionLogo: true },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       leftPriceScale: { visible: true, borderColor: colors.border },
       rightPriceScale: { visible: true, borderColor: colors.border },
@@ -32,11 +26,11 @@ export default function OiTrendChart({ series }) {
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     });
     const diff = chart.addSeries(HistogramSeries, { priceScaleId: "left", priceLineVisible: false, lastValueVisible: false });
-    const call = chart.addSeries(LineSeries, { color: CALL, lineWidth: 2, priceScaleId: "left", priceLineVisible: false });
-    const put = chart.addSeries(LineSeries, { color: PUT, lineWidth: 2, priceScaleId: "left", priceLineVisible: false });
-    const spot = chart.addSeries(LineSeries, { color: colors.spot, lineWidth: 1, lineStyle: 2, priceScaleId: "right", priceLineVisible: false,
+    const call = chart.addSeries(LineSeries, { color: colors.down, lineWidth: 2, priceScaleId: "left", priceLineVisible: false });
+    const put = chart.addSeries(LineSeries, { color: colors.up, lineWidth: 2, priceScaleId: "left", priceLineVisible: false });
+    const spot = chart.addSeries(LineSeries, { color: colors.price, lineWidth: 1, lineStyle: 2, priceScaleId: "right", priceLineVisible: false,
       priceFormat: { type: "custom", formatter: formatPrice } });
-    diff.setData(series.map(row => ({ time: row.time, value: row.diff, color: row.diff >= 0 ? colors.up : colors.down })));
+    diff.setData(series.map(row => ({ time: row.time, value: row.diff, color: row.diff >= 0 ? colors.upSoft : colors.downSoft })));
     call.setData(series.map(row => ({ time: row.time, value: row.callOiChange })));
     put.setData(series.map(row => ({ time: row.time, value: row.putOiChange })));
     spot.setData(series.filter(row => Number.isFinite(row.underlying)).map(row => ({ time: row.time, value: row.underlying })));

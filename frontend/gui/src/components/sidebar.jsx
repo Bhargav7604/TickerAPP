@@ -1,25 +1,24 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, ButtonBase, ClickAwayListener, Divider, Drawer, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from "@mui/material";
 import { ChevronRight, LogOut, Moon, RefreshCw, Search, Settings, Sun, X } from "lucide-react";
-import logo from "../assets/brand/utraders-logo-dark.png";
-import logoOnDark from "../assets/brand/utraders-logo-light.png";
-import brandMark from "../assets/brand/utraders-mark.png";
-import { useTheme } from "../theme";
+import logo from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
+import symbol from "../assets/brand/samatryx_symbol_colour-on-dark.svg";
+import { NavyArea, useTheme } from "../theme";
 import { BurgerIcon, NAV_ITEMS, OWN_REFRESH, groupNavItems } from "./navbar";
 
 export const RAIL_WIDTH = 72;
 const OPEN_WIDTH = 252;
-const ACTIVE_TINT = "rgba(74, 111, 224, 0.13)";
+const ACTIVE_TINT = "background.tint";
 
 function Row({ icon: Icon, label, expanded, active = false, onClick }) {
   const row = <ButtonBase aria-label={label} aria-current={active ? "page" : undefined} onClick={onClick} sx={{
     position: "relative", flex: "none", width: "100%", height: expanded ? 40 : 42, display: "flex", alignItems: "center", justifyContent: expanded ? "flex-start" : "center",
-    gap: 2, px: expanded ? 3 : 0, color: active ? "accent.main" : "text.secondary", bgcolor: active ? ACTIVE_TINT : "transparent",
+    gap: 2, px: expanded ? 3 : 0, color: active ? "text.primary" : "text.secondary", bgcolor: active ? ACTIVE_TINT : "transparent",
     transition: "background-color 160ms ease, color 160ms ease",
-    "&:hover": { bgcolor: active ? ACTIVE_TINT : "action.hover", color: active ? "accent.main" : "text.primary" },
+    "&:hover": { bgcolor: active ? ACTIVE_TINT : "action.hover", color: "text.primary" },
     "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: -2 },
   }}>
-    {active && <Box aria-hidden="true" sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, bgcolor: "primary.main" }} />}
+    {active && <Box aria-hidden="true" sx={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, bgcolor: "mark.main" }} />}
     <Icon size={20} aria-hidden="true" />
     {expanded && <Typography component="span" sx={{ fontSize: 14, fontWeight: active ? 700 : 600, whiteSpace: "nowrap" }}>{label}</Typography>}
   </ButtonBase>;
@@ -47,8 +46,9 @@ function SidebarContent({ expanded, onToggle, toggleLabel, toggleIcon, onExpand,
 
   return <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
     <Box sx={{ flex: "none", display: "flex", flexDirection: expanded ? "row" : "column", alignItems: "center", justifyContent: expanded ? "space-between" : "center", gap: 1, pt: 1.5, pb: 1, px: expanded ? 2.25 : 0 }}>
-      <ButtonBase aria-label="Utraders dashboard" onClick={() => onOpen("dashboard")} sx={{ borderRadius: 2, flex: "none" }}>
-        <Box component="img" src={expanded ? (dark ? logoOnDark : logo) : brandMark} alt="" sx={{ height: expanded ? 38 : 34, display: "block" }} />
+      <ButtonBase aria-label="Samatryx Terminal home" onClick={() => onOpen("dashboard")} sx={{ borderRadius: 2, flex: "none" }}>
+        {/* The files carry the logo's clear space, so these heights keep it above its smallest allowed size. */}
+        <Box component="img" src={expanded ? logo : symbol} alt="" sx={{ height: expanded ? 42 : 52, ml: expanded ? -1 : 0, display: "block" }} />
       </ButtonBase>
       <Tooltip title={toggleLabel} placement="right">
         <IconButton aria-label={toggleLabel} aria-expanded={expanded} onClick={onToggle} sx={{ width: 40, height: 40, borderRadius: 3, color: "text.secondary" }}>{toggleIcon}</IconButton>
@@ -84,8 +84,8 @@ function SidebarContent({ expanded, onToggle, toggleLabel, toggleIcon, onExpand,
         width: "100%", height: 64, display: "flex", alignItems: "center", justifyContent: expanded ? "flex-start" : "center", gap: 1.5, px: expanded ? 2.25 : 0,
         "&:hover": { bgcolor: "action.hover" }, "&.Mui-focusVisible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: -2 },
       }}>
-        <Box aria-hidden="true" sx={{ flex: "none", width: 38, height: 38, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "text.primary", color: "background.paper", fontWeight: 800, fontSize: 15 }}>
-          {(username || "U")[0].toUpperCase()}
+        <Box aria-hidden="true" sx={{ flex: "none", width: 38, height: 38, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "text.primary", color: "background.paper", fontWeight: 800, fontSize: 15 }}>
+          {(username || "S")[0].toUpperCase()}
         </Box>
         {expanded && <>
           <Typography component="span" sx={{ flex: 1, minWidth: 0, textAlign: "left", fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{username}</Typography>
@@ -107,29 +107,29 @@ function SidebarContent({ expanded, onToggle, toggleLabel, toggleIcon, onExpand,
   </Box>;
 }
 
-/** Desktop: a slim icon rail that always shows. Opening it slides over the page, so the page never reflows. */
+/** Desktop: a slim navy icon rail that always shows, in light mode too. Opening it slides over the page, so the page never reflows. */
 export default function Sidebar({ changePage, ...props }) {
   const [expanded, setExpanded] = useState(false);
   const close = () => setExpanded(false);
-  return <Box sx={{ display: "none", "@media (min-width: 900px)": { display: "block" }, flex: "none", position: "sticky", top: 0, width: RAIL_WIDTH, height: "100vh", zIndex: 1150 }}>
+  return <NavyArea><Box sx={{ display: "none", "@media (min-width: 900px)": { display: "block" }, flex: "none", position: "sticky", top: 0, width: RAIL_WIDTH, height: "100vh", zIndex: 1150 }}>
     <ClickAwayListener onClickAway={() => { if (expanded) close(); }}>
       <Box component="aside" onKeyDown={event => { if (event.key === "Escape") close(); }} sx={{
         position: "absolute", top: 0, bottom: 0, left: 0, width: expanded ? OPEN_WIDTH : RAIL_WIDTH, overflow: "hidden", bgcolor: "background.paper",
-        boxShadow: expanded ? "8px 0 32px rgba(16, 24, 40, 0.16)" : "1px 0 10px rgba(16, 24, 40, 0.06)", transition: "width 200ms ease, box-shadow 200ms ease",
+        boxShadow: expanded ? "8px 0 32px rgba(15, 27, 51, 0.28)" : "inset -1px 0 0 rgba(242, 245, 250, 0.08)", transition: "width 200ms ease, box-shadow 200ms ease",
       }}>
         <SidebarContent {...props} expanded={expanded} onExpand={() => setExpanded(true)} onToggle={() => setExpanded(value => !value)}
           toggleLabel={expanded ? "Close menu" : "Open menu"} toggleIcon={expanded ? <X size={18} /> : <BurgerIcon />}
           onOpen={page => { close(); changePage(page); }} />
       </Box>
     </ClickAwayListener>
-  </Box>;
+  </Box></NavyArea>;
 }
 
 /** Phones and small tablets: the same menu, opened from the burger in the top bar. */
 export function MobileMenu({ open, onClose, changePage, ...props }) {
-  return <Drawer anchor="left" open={open} onClose={onClose}
+  return <NavyArea><Drawer anchor="left" open={open} onClose={onClose}
     PaperProps={{ role: "dialog", "aria-modal": true, "aria-label": "Menu", sx: { width: "min(84vw, 280px)", borderRadius: 0 } }}>
     <SidebarContent {...props} expanded onExpand={() => {}} onToggle={onClose} toggleLabel="Close menu" toggleIcon={<X size={18} />}
       onOpen={page => { onClose(); changePage(page); }} />
-  </Drawer>;
+  </Drawer></NavyArea>;
 }

@@ -1,16 +1,28 @@
 import React, { useState } from "react";
 import { Box, Button, Fade, InputAdornment, Paper, Stack, TextField, Typography } from "@mui/material";
-import { ArrowRight, BellRing, ChartCandlestick, LayoutDashboard, LockKeyhole, UserRound } from "lucide-react";
-import brandMark from "../assets/brand/utraders-mark.png";
-import logo from "../assets/brand/utraders-logo-dark.png";
-import logoOnDark from "../assets/brand/utraders-logo-light.png";
-import { useTheme } from "../theme";
+import { ArrowRight, LockKeyhole, ShieldCheck, TrendingUp, TriangleAlert, UserRound } from "lucide-react";
+import logo from "../assets/brand/samatryx_horizontal_colour-on-light.svg";
+import logoOnDark from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
+import { NavyArea, useTheme } from "../theme";
 
-const FEATURES = [
-  [LayoutDashboard, "Live index futures", "NIFTY, BANKNIFTY and SENSEX across all three expiries."],
-  [ChartCandlestick, "Stock F&O watchlists", "Futures and options with depth and five-minute charts."],
-  [BellRing, "Lot-swing alerts", "A sound and a highlighted alert when net lots move."],
+const PILLARS = [
+  [TrendingUp, "Know the trend", "Market direction, big players and the likely range, in plain words."],
+  [TriangleAlert, "Spot the trap", "Support and resistance, money flow and open interest on one screen."],
+  [ShieldCheck, "Protect your money", "A check-in before each trade, loss limits and practice money."],
 ];
+
+// The kit's background pattern: a steady grid where one orange cell holds the centre and one green cell breaks out.
+const CELL = 46, GAP = 8, COLUMNS = 10, ROWS = 12;
+function CellGrid() {
+  const step = CELL + GAP;
+  const cell = (column, row, fill, dx = 0, dy = 0) => <rect key={`${column}-${row}-${fill}`} x={column * step + dx} y={row * step + dy} width={CELL} height={CELL} rx={12.5} fill={fill} />;
+  return <Box component="svg" aria-hidden="true" viewBox={`0 0 ${COLUMNS * step - GAP} ${ROWS * step - GAP}`} preserveAspectRatio="xMaxYMin slice"
+    sx={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+    {Array.from({ length: COLUMNS * ROWS }, (_, index) => cell(index % COLUMNS, Math.floor(index / COLUMNS), "rgba(255, 255, 255, 0.035)"))}
+    {cell(8, 1, "#2BD99B", 10, -12)}
+    {cell(6, 2, "#E8590C")}
+  </Box>;
+}
 
 export default function LoginForm({ handleLogin }) {
   const [form, setForm] = useState({ username: "", password: "" });
@@ -20,10 +32,10 @@ export default function LoginForm({ handleLogin }) {
 
   return <Box component="main" sx={{ minHeight: "100vh", display: "grid", placeItems: "center", px: 2, py: 4 }}>
     <Fade in appear timeout={320}>
-      <Paper component="section" aria-label="Ticker login" sx={{ width: "100%", maxWidth: 960, display: "grid", gridTemplateColumns: { xs: "1fr", md: "1.05fr 0.95fr" }, overflow: "hidden", borderRadius: 6 }}>
-        <Box sx={{ p: { xs: 3, sm: 5 } }}>
-          <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Utraders" sx={{ height: 56, mb: 4 }} />
-          <Typography variant="h1" component="h1" sx={{ mb: 1 }}>Sign in to Utraders Ticker</Typography>
+      <Paper component="section" aria-label="Samatryx Terminal sign-in" sx={{ width: "100%", maxWidth: 1000, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, overflow: "hidden", borderRadius: "16px" }}>
+        <Box sx={{ p: { xs: 3, sm: 5 }, display: "flex", flexDirection: "column" }}>
+          <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ alignSelf: "flex-start", height: 64, ml: "-11px", mb: 3.5 }} />
+          <Typography variant="h1" component="h1" sx={{ mb: 1 }}>Sign in to Samatryx Terminal</Typography>
           <Typography color="text.secondary" sx={{ mb: 4 }}>Use the username and password from your administrator.</Typography>
           <Stack component="form" id="login-form" spacing={2.25} onSubmit={submit}>
             <TextField required autoFocus label="Username" name="username" id="username-input" placeholder="Enter username"
@@ -36,26 +48,31 @@ export default function LoginForm({ handleLogin }) {
               Sign in
             </Button>
           </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: "auto", pt: 4, fontSize: 13 }}>
+            Samatryx Terminal describes the market. It does not give buy or sell advice. F&amp;O trading is high risk, and most individual traders lose money.
+          </Typography>
         </Box>
 
-        <Box aria-hidden="true" sx={{
-          display: { xs: "none", md: "flex" }, flexDirection: "column", justifyContent: "center", gap: 3, p: 5, position: "relative",
-          background: "linear-gradient(160deg, rgba(43,179,173,0.16), rgba(91,110,225,0.20))",
-        }}>
-          <Box component="img" src={brandMark} alt="" sx={{ width: 84, filter: "drop-shadow(0 12px 24px rgba(74,111,224,0.35))" }} />
-          <Typography variant="h2" sx={{ fontSize: "1.5rem" }}>Every tick. Every trade. Everywhere.</Typography>
-          <Stack spacing={2}>
-            {FEATURES.map(([Icon, title, text]) => <Stack key={title} direction="row" spacing={1.5} alignItems="flex-start">
-              <Box sx={{ flex: "none", width: 36, height: 36, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "background.paper", color: "primary.main" }}>
-                <Icon size={18} />
-              </Box>
-              <Box>
-                <Typography variant="subtitle1" component="p">{title}</Typography>
-                <Typography variant="body2" color="text.secondary">{text}</Typography>
-              </Box>
-            </Stack>)}
-          </Stack>
-        </Box>
+        <NavyArea>
+          <Box sx={{
+            display: { xs: "none", md: "flex" }, flexDirection: "column", justifyContent: "flex-end", gap: 4, p: 5, pt: 26, position: "relative", overflow: "hidden",
+            bgcolor: "background.paper", color: "text.primary",
+          }}>
+            <CellGrid />
+            <Typography variant="h2" component="p" sx={{ position: "relative", fontSize: "1.9rem", lineHeight: 1.2, letterSpacing: "-0.015em" }}>Know the trend. Spot the trap. Protect your money.</Typography>
+            <Stack spacing={2.25} sx={{ position: "relative" }}>
+              {PILLARS.map(([Icon, title, text]) => <Stack key={title} direction="row" spacing={1.75} alignItems="flex-start">
+                <Box aria-hidden="true" sx={{ flex: "none", width: 38, height: 38, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint" }}>
+                  <Icon size={18} />
+                </Box>
+                <Box>
+                  <Typography variant="subtitle1" component="p">{title}</Typography>
+                  <Typography variant="body2" color="text.secondary">{text}</Typography>
+                </Box>
+              </Stack>)}
+            </Stack>
+          </Box>
+        </NavyArea>
       </Paper>
     </Fade>
   </Box>;

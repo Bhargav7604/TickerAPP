@@ -1106,7 +1106,7 @@ class App extends Component {
     return (
       <Dialog open onClose={this.dismissAlertSetupPrompt} aria-labelledby="alert-setup-title" maxWidth="xs" fullWidth>
         <DialogTitle id="alert-setup-title" sx={{ display: "flex", alignItems: "center", gap: 1.5, pr: 6 }}>
-          <Box sx={{ width: 40, height: 40, flex: "none", borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "rgba(74,111,224,0.12)", color: "primary.main" }}>
+          <Box sx={{ width: 40, height: 40, flex: "none", borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint", color: "primary.main" }}>
             <BellRing size={20} aria-hidden="true" />
           </Box>
           Enable sound alerts?

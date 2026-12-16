@@ -87,7 +87,7 @@ export const SEGMENTS = [
   ["sx", "Sensex 30", st => st.sx],
   ["cash", "Cash only (no F&O)", st => !st.fno],
   ["beyond", "F&O outside Nifty 500", st => !st.n500],
-  ["intra", "⚡ Intraday picks", (st, picks) => picks.has(st.sym)],
+  ["intra", "Intraday setups", (st, picks) => picks.has(st.sym)],
 ];
 export const CAPS = [["all", "All caps"], ["Large", "Large cap"], ["Mid", "Mid cap"], ["Small", "Small cap"]];
 export const inView = (st, segment = "all", cap = "all", picks = new Set()) =>

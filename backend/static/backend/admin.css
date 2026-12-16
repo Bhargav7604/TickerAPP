@@ -1,45 +1,52 @@
+/* Samatryx Terminal admin: navy, white and rounded-square cells, with green and orange used sparingly. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
-  --brand-gradient: linear-gradient(135deg, #67d5da 0%, #5fa8de 50%, #647de2 100%);
-  --primary: #0f1629;
-  --secondary: #4360df;
-  --accent: #16858b;
+  --primary: #0F1B33;
+  --secondary: #0F1B33;
+  --accent: #0B8A62;
   --header-bg: #ffffff;
-  --header-color: #0f1629;
-  --link-fg: #3653d4;
-  --link-hover-color: #2c45b8;
-  --body-bg: #f5f7fb;
-  --body-fg: #0f1629;
-  --body-quiet-color: #64748b;
-  --border-color: #dde4ee;
-  --hairline-color: #edf1f7;
-  --button-bg: #0f1629;
-  --button-hover-bg: #1f2a44;
-  --default-button-bg: #4360df;
-  --default-button-hover-bg: #3653d4;
-  --delete-button-bg: #c2410c;
-  --delete-button-hover-bg: #9a3412;
-  --selected-row: #edf1ff;
+  --header-color: #0F1B33;
+  --link-fg: #2B4878;
+  --link-hover-color: #0F1B33;
+  --body-bg: #F4F6FA;
+  --body-fg: #0F1B33;
+  --body-quiet-color: #4B5773;
+  --border-color: #DDE3EE;
+  --hairline-color: #EDF0F6;
+  --button-bg: #0F1B33;
+  --button-hover-bg: #22345A;
+  --default-button-bg: #0F1B33;
+  --default-button-hover-bg: #2B4878;
+  --delete-button-bg: #C2410C;
+  --delete-button-hover-bg: #9A3409;
+  --selected-row: #E9EDF5;
 }
 
 html {
-  background: #f5f7fb;
+  background: #F4F6FA;
 }
 
 body {
-  background: #f5f7fb;
-  color: #0f1629;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #F4F6FA;
+  color: #0F1B33;
+  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-size: 14px;
   letter-spacing: 0;
 }
 
 a:link,
 a:visited {
-  color: #3653d4;
+  color: #2B4878;
 }
 
 a:hover {
-  color: #2c45b8;
+  color: #0F1B33;
 }
 
 #container {
@@ -48,10 +55,9 @@ a:hover {
 
 #header {
   align-items: center;
-  background: linear-gradient(90deg, #67d5da, #5fa8de, #647de2) top / 100% 3px no-repeat, #ffffff;
-  border-bottom: 1px solid #dde4ee;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  color: #0f1629;
+  background: #0F1B33;
+  border-bottom: 0;
+  color: #ffffff;
   min-height: 58px;
   padding: 0 24px;
 }
@@ -63,7 +69,7 @@ a:hover {
 #branding h1,
 #branding h1 a:link,
 #branding h1 a:visited {
-  color: #0f1629;
+  color: #0F1B33;
 }
 
 .ql-admin-brand {
@@ -98,7 +104,7 @@ a:hover {
 
 .ql-admin-brand-copy strong,
 .ql-login-brand strong {
-  color: #0f1629;
+  color: #0F1B33;
   font-size: 14px;
   font-weight: 900;
   line-height: 1.1;
@@ -107,7 +113,7 @@ a:hover {
 
 .ql-admin-brand-copy span,
 .ql-login-brand span {
-  color: #64748b;
+  color: #4B5773;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0;
@@ -116,7 +122,7 @@ a:hover {
 }
 
 #user-tools {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0;
@@ -124,14 +130,14 @@ a:hover {
 
 #user-tools a {
   border-radius: 6px;
-  color: #334155;
+  color: #22345A;
   padding: 6px 8px;
   text-decoration: none;
 }
 
 #user-tools a:hover {
-  background: #f1f5f9;
-  color: #0f1629;
+  background: #E9EDF5;
+  color: #0F1B33;
 }
 
 .ql-admin-nav {
@@ -142,10 +148,10 @@ a:hover {
 
 .ql-admin-nav-link {
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid #dde4ee;
+  background: #F4F6FA;
+  border: 1px solid #DDE3EE;
   border-radius: 6px;
-  color: #0f1629 !important;
+  color: #0F1B33 !important;
   display: inline-flex;
   font-size: 12px;
   font-weight: 800;
@@ -155,20 +161,20 @@ a:hover {
 }
 
 .ql-admin-nav-link:hover {
-  background: #eef2f7;
+  background: #E9EDF5;
 }
 
 .breadcrumbs {
   background: #ffffff;
-  border-bottom: 1px solid #dde4ee;
-  color: #64748b;
+  border-bottom: 1px solid #DDE3EE;
+  color: #4B5773;
   font-size: 12px;
   font-weight: 700;
   padding: 10px 28px;
 }
 
 .breadcrumbs a {
-  color: #3653d4;
+  color: #2B4878;
 }
 
 #content {
@@ -180,7 +186,7 @@ a:hover {
 }
 
 #content h1 {
-  color: #0f1629;
+  color: #0F1B33;
   font-size: 23px;
   font-weight: 900;
   letter-spacing: 0;
@@ -189,7 +195,7 @@ a:hover {
 
 #nav-sidebar {
   background: #ffffff;
-  border-right: 1px solid #dde4ee;
+  border-right: 1px solid #DDE3EE;
 }
 
 #nav-sidebar .module {
@@ -201,8 +207,8 @@ a:hover {
 
 #nav-sidebar .module caption,
 #nav-sidebar .module th {
-  background: #f8fafc;
-  color: #475569;
+  background: #F4F6FA;
+  color: #4B5773;
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 0;
@@ -210,16 +216,16 @@ a:hover {
 }
 
 #nav-sidebar a {
-  color: #334155;
+  color: #22345A;
   font-weight: 700;
 }
 
 #nav-sidebar a:hover {
-  color: #3653d4;
+  color: #2B4878;
 }
 
 #toggle-nav-sidebar {
-  border-right: 1px solid #dde4ee;
+  border-right: 1px solid #DDE3EE;
 }
 
 .ql-console {
@@ -229,7 +235,7 @@ a:hover {
 
 .ql-console-head {
   align-items: end;
-  border-bottom: 1px solid #dde4ee;
+  border-bottom: 1px solid #DDE3EE;
   display: grid;
   gap: 18px;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -237,7 +243,7 @@ a:hover {
 }
 
 .ql-eyebrow {
-  color: #64748b;
+  color: #4B5773;
   display: block;
   font-size: 11px;
   font-weight: 900;
@@ -247,7 +253,7 @@ a:hover {
 }
 
 .ql-console-head h1 {
-  color: #0f1629 !important;
+  color: #0F1B33 !important;
   font-size: 28px !important;
   line-height: 1.15;
   margin: 0 0 6px !important;
@@ -256,7 +262,7 @@ a:hover {
 .ql-console-head p,
 .ql-panel-head p,
 .ql-login-copy p {
-  color: #64748b;
+  color: #4B5773;
   font-size: 13px;
   line-height: 1.45;
   margin: 0;
@@ -274,9 +280,9 @@ a:hover {
 .ql-button:visited {
   align-items: center;
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #CBD5E6;
   border-radius: 6px;
-  color: #0f1629;
+  color: #0F1B33;
   display: inline-flex;
   font-size: 12px;
   font-weight: 900;
@@ -288,19 +294,19 @@ a:hover {
 }
 
 .ql-button:hover {
-  background: #f8fafc;
+  background: #F4F6FA;
 }
 
 .ql-button-primary,
 .ql-button-primary:link,
 .ql-button-primary:visited {
-  background: #4360df;
-  border-color: #4360df;
+  background: #0F1B33;
+  border-color: #0F1B33;
   color: #ffffff;
 }
 
 .ql-button-primary:hover {
-  background: #3653d4;
+  background: #2B4878;
   color: #ffffff;
 }
 
@@ -313,10 +319,10 @@ a:hover {
 .ql-control-card {
   align-items: center;
   background: #ffffff;
-  border: 1px solid #dde4ee;
+  border: 1px solid #DDE3EE;
   border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  color: #0f1629 !important;
+  box-shadow: 0 1px 2px rgba(15, 27, 51, 0.04);
+  color: #0F1B33 !important;
   display: flex;
   gap: 12px;
   min-width: 0;
@@ -325,17 +331,17 @@ a:hover {
 }
 
 .ql-control-card:hover {
-  border-color: #b8c4d5;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  border-color: #B4C0D6;
+  box-shadow: 0 10px 24px rgba(15, 27, 51, 0.08);
   transform: translateY(-1px);
 }
 
 .ql-card-token {
   align-items: center;
-  background: #edf1ff;
-  border: 1px solid #bfdbfe;
+  background: #E9EDF5;
+  border: 1px solid #CBD5E6;
   border-radius: 7px;
-  color: #3653d4;
+  color: #2B4878;
   display: inline-flex;
   flex: 0 0 auto;
   font-size: 13px;
@@ -346,21 +352,21 @@ a:hover {
 }
 
 .ql-card-token-teal {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #047857;
+  background: #E7F3EF;
+  border-color: #A6D6C6;
+  color: #097A57;
 }
 
 .ql-card-token-amber {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #b45309;
+  background: #FEF0E7;
+  border-color: #FACBA8;
+  color: #C2410C;
 }
 
 .ql-card-token-slate {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #475569;
+  background: #F4F6FA;
+  border-color: #CBD5E6;
+  color: #4B5773;
 }
 
 .ql-control-card span:last-child {
@@ -370,13 +376,13 @@ a:hover {
 }
 
 .ql-control-card strong {
-  color: #0f1629;
+  color: #0F1B33;
   font-size: 14px;
   line-height: 1.2;
 }
 
 .ql-control-card small {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
   line-height: 1.2;
 }
@@ -396,9 +402,9 @@ a:hover {
 .inline-group,
 .submit-row {
   background: #ffffff;
-  border: 1px solid #dde4ee;
+  border: 1px solid #DDE3EE;
   border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(15, 27, 51, 0.04);
 }
 
 .ql-panel {
@@ -407,7 +413,7 @@ a:hover {
 
 .ql-panel-head {
   align-items: center;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #EDF0F6;
   display: flex;
   justify-content: space-between;
   padding: 14px 16px;
@@ -416,7 +422,7 @@ a:hover {
 .ql-panel h2,
 .module h2,
 .inline-group h2 {
-  color: #0f1629;
+  color: #0F1B33;
   font-size: 15px;
   font-weight: 900;
   letter-spacing: 0;
@@ -431,13 +437,13 @@ a:hover {
 }
 
 .ql-panel-main .module + .module {
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid #EDF0F6;
 }
 
 .ql-panel-main .module caption {
   background: #ffffff;
-  border-bottom: 1px solid #edf1f7;
-  color: #334155;
+  border-bottom: 1px solid #EDF0F6;
+  color: #22345A;
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0;
@@ -456,17 +462,17 @@ a:hover {
 }
 
 .ql-context-list div + div {
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid #EDF0F6;
 }
 
 .ql-context-list dt {
-  color: #0f1629;
+  color: #0F1B33;
   font-size: 13px;
   font-weight: 900;
 }
 
 .ql-context-list dd {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
   margin: 0;
 }
@@ -478,9 +484,9 @@ a:hover {
 
 .module caption,
 .inline-group h2 {
-  background: #f8fafc;
-  border-bottom: 1px solid #edf1f7;
-  color: #334155;
+  background: #F4F6FA;
+  border-bottom: 1px solid #EDF0F6;
+  color: #22345A;
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0;
@@ -494,7 +500,7 @@ a:hover {
 
 .module th,
 .module td {
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #EDF0F6;
   padding: 11px 14px;
   vertical-align: middle;
 }
@@ -515,20 +521,20 @@ a:hover {
 
 #changelist .actions {
   background: #ffffff;
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #EDF0F6;
   padding: 12px;
 }
 
 #changelist table thead th {
-  background: #f8fafc;
-  color: #475569;
+  background: #F4F6FA;
+  color: #4B5773;
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0;
 }
 
 #changelist table tbody tr:hover {
-  background: #f8fbff;
+  background: #F4F6FA;
 }
 
 #changelist-filter {
@@ -536,9 +542,9 @@ a:hover {
 }
 
 #changelist-filter h2 {
-  background: #f8fafc;
-  border-bottom: 1px solid #edf1f7;
-  color: #0f1629;
+  background: #F4F6FA;
+  border-bottom: 1px solid #EDF0F6;
+  color: #0F1B33;
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 0;
@@ -546,7 +552,7 @@ a:hover {
 }
 
 #changelist-filter h3 {
-  color: #475569;
+  color: #4B5773;
   font-size: 12px;
   font-weight: 900;
 }
@@ -561,7 +567,7 @@ fieldset.module {
 
 .aligned .form-row,
 form .form-row {
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #EDF0F6;
   padding: 14px 16px;
 }
 
@@ -574,7 +580,7 @@ input,
 textarea,
 select,
 .vTextField {
-  border-color: #cbd5e1 !important;
+  border-color: #CBD5E6 !important;
   border-radius: 6px !important;
   min-height: 36px;
 }
@@ -583,20 +589,20 @@ input:focus,
 textarea:focus,
 select:focus,
 .vTextField:focus {
-  border-color: #4360df !important;
-  box-shadow: 0 0 0 3px rgba(67, 96, 223, 0.14);
+  border-color: #0F1B33 !important;
+  box-shadow: 0 0 0 3px rgba(43, 72, 120, 0.18);
   outline: 0;
 }
 
 .aligned label {
-  color: #334155;
+  color: #22345A;
   font-weight: 800;
 }
 
 .help,
 p.help,
 form .aligned p.help {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
 }
 
@@ -615,13 +621,13 @@ a.button {
 
 .object-tools a:link,
 .object-tools a:visited {
-  background: #4360df;
+  background: #0F1B33;
   border-radius: 6px;
   font-weight: 900;
 }
 
 .object-tools a:hover {
-  background: #3653d4;
+  background: #2B4878;
 }
 
 .ql-admin-login #header,
@@ -642,9 +648,7 @@ a.button {
 
 .ql-login-shell {
   align-items: center;
-  background:
-    linear-gradient(180deg, rgba(67, 96, 223, 0.05), rgba(15, 118, 110, 0.04)),
-    #f5f7fb;
+  background: #F4F6FA;
   display: flex;
   justify-content: center;
   min-height: 100vh;
@@ -653,9 +657,9 @@ a.button {
 
 .ql-login-card {
   background: #ffffff;
-  border: 1px solid #dde4ee;
+  border: 1px solid #DDE3EE;
   border-radius: 10px;
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.14);
+  box-shadow: none;
   max-width: 430px;
   padding: 28px;
   width: 100%;
@@ -673,7 +677,7 @@ a.button {
 }
 
 .ql-login-copy h1 {
-  color: #0f1629 !important;
+  color: #0F1B33 !important;
   font-size: 26px !important;
   line-height: 1.15;
   margin: 0 0 8px !important;
@@ -690,7 +694,7 @@ a.button {
 }
 
 .ql-field label {
-  color: #334155;
+  color: #22345A;
   font-size: 12px;
   font-weight: 900;
 }
@@ -708,7 +712,7 @@ a.button {
 }
 
 .ql-login-submit input {
-  background: #4360df !important;
+  background: #0F1B33 !important;
   border: 0 !important;
   border-radius: 7px !important;
   box-sizing: border-box;
@@ -721,15 +725,15 @@ a.button {
 }
 
 .ql-login-submit input:hover {
-  background: #3653d4 !important;
+  background: #2B4878 !important;
 }
 
 .ql-form-alert,
 .errornote {
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
+  background: #FEF0E7;
+  border: 1px solid #FACBA8;
   border-radius: 7px;
-  color: #9a3412;
+  color: #9A3409;
   font-size: 13px;
   font-weight: 700;
   margin: 0 0 14px;
@@ -737,11 +741,7 @@ a.button {
 }
 
 body:not(.ql-admin-login) {
-  background:
-    linear-gradient(#e8edf5 1px, transparent 1px),
-    linear-gradient(90deg, #e8edf5 1px, transparent 1px),
-    #f6f8fb;
-  background-size: 36px 36px;
+  background: #F4F6FA;
 }
 
 body:not(.ql-admin-login) #content {
@@ -751,10 +751,10 @@ body:not(.ql-admin-login) #content {
 
 .ql-admin-env {
   align-items: center;
-  background: #ecfdf5;
-  border: 1px solid #bbf7d0;
+  background: #E7F3EF;
+  border: 1px solid #A6D6C6;
   border-radius: 999px;
-  color: #047857;
+  color: #097A57;
   display: inline-flex;
   font-size: 11px;
   font-weight: 900;
@@ -764,7 +764,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-admin-env::before {
-  background: #10b981;
+  background: #0B8A62;
   border-radius: 999px;
   content: "";
   height: 7px;
@@ -778,13 +778,10 @@ body:not(.ql-admin-login) #content {
 
 .ql-console-head {
   align-items: center;
-  background:
-    linear-gradient(115deg, rgba(67, 96, 223, 0.24), transparent 42%),
-    linear-gradient(20deg, rgba(103, 213, 218, 0.18), transparent 48%),
-    #111827;
+  background: #0F1B33;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.18);
+  box-shadow: none;
   color: #ffffff;
   overflow: hidden;
   padding: 22px;
@@ -792,13 +789,9 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-console-head::before {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 30px 30px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54'%3E%3Crect width='46' height='46' rx='12.5' fill='white' fill-opacity='.045'/%3E%3C/svg%3E");
   content: "";
   inset: 0;
-  opacity: 0.22;
   position: absolute;
 }
 
@@ -807,7 +800,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-console-head .ql-eyebrow {
-  color: #a7f3d0;
+  color: #A6D6C6;
 }
 
 .ql-console-head h1 {
@@ -816,7 +809,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-console-head p {
-  color: #cbd5e1;
+  color: #CBD5E6;
   max-width: 660px;
 }
 
@@ -833,7 +826,7 @@ body:not(.ql-admin-login) #content {
 .ql-console-head .ql-button-primary {
   background: #ffffff;
   border-color: #ffffff;
-  color: #111827;
+  color: #0F1B33;
 }
 
 .ql-command-grid {
@@ -843,12 +836,11 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-command-card {
-  background:
-    linear-gradient(180deg, #ffffff, #fbfdff);
-  border: 1px solid #dbe3ee;
+  background: #ffffff;
+  border: 1px solid #DDE3EE;
   border-radius: 8px;
-  box-shadow: 0 14px 38px rgba(15, 23, 42, 0.08);
-  color: #0f1629 !important;
+  box-shadow: none;
+  color: #0F1B33 !important;
   display: grid;
   gap: 18px;
   min-height: 142px;
@@ -859,7 +851,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-command-card::before {
-  background: #4360df;
+  background: #0F1B33;
   content: "";
   height: 3px;
   left: 0;
@@ -869,33 +861,31 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-command-card:nth-child(2)::before {
-  background: #16858b;
+  background: #0B8A62;
 }
 
 .ql-command-card:nth-child(3)::before {
-  background: #b45309;
+  background: #C2410C;
 }
 
 .ql-command-card:nth-child(4)::before {
-  background: #475569;
+  background: #4B5773;
 }
 
 .ql-command-card:hover {
-  border-color: #aebbd0;
-  box-shadow: 0 22px 55px rgba(15, 23, 42, 0.13);
+  border-color: #A9B6CE;
+  box-shadow: none;
   transform: translateY(-2px);
 }
 
 .ql-command-card-primary {
-  background:
-    linear-gradient(145deg, rgba(67, 96, 223, 0.08), transparent 55%),
-    #ffffff;
+  background: #ffffff;
 }
 
 .ql-command-icon {
   align-items: center;
-  background: #edf1ff;
-  border: 1px solid #c9d4fb;
+  background: #E9EDF5;
+  border: 1px solid #CBD5E6;
   border-radius: 8px;
   display: inline-flex;
   height: 42px;
@@ -914,7 +904,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-icon-users::before {
-  border: 2px solid #4360df;
+  border: 2px solid #0F1B33;
   border-radius: 999px;
   height: 10px;
   top: 9px;
@@ -922,7 +912,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-icon-users::after {
-  border: 2px solid #4360df;
+  border: 2px solid #0F1B33;
   border-radius: 12px 12px 4px 4px;
   height: 11px;
   top: 23px;
@@ -930,12 +920,12 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-icon-key {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
+  background: #E7F3EF;
+  border-color: #A6D6C6;
 }
 
 .ql-icon-key::before {
-  border: 2px solid #16858b;
+  border: 2px solid #0B8A62;
   border-radius: 999px;
   height: 12px;
   left: 9px;
@@ -944,7 +934,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-icon-key::after {
-  background: #16858b;
+  background: #0B8A62;
   height: 3px;
   left: 23px;
   top: 18px;
@@ -952,20 +942,20 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-icon-mail {
-  background: #fffbeb;
-  border-color: #fde68a;
+  background: #FEF0E7;
+  border-color: #FACBA8;
 }
 
 .ql-icon-mail::before {
-  border: 2px solid #b45309;
+  border: 2px solid #C2410C;
   border-radius: 4px;
   height: 16px;
   width: 24px;
 }
 
 .ql-icon-mail::after {
-  border-bottom: 2px solid #b45309;
-  border-right: 2px solid #b45309;
+  border-bottom: 2px solid #C2410C;
+  border-right: 2px solid #C2410C;
   height: 10px;
   top: 13px;
   transform: rotate(45deg);
@@ -973,20 +963,20 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-icon-chart {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #F4F6FA;
+  border-color: #CBD5E6;
 }
 
 .ql-icon-chart::before {
   background:
-    linear-gradient(90deg, #475569 0 4px, transparent 4px 8px, #475569 8px 12px, transparent 12px 16px, #475569 16px 20px);
+    linear-gradient(90deg, #4B5773 0 4px, transparent 4px 8px, #4B5773 8px 12px, transparent 12px 16px, #4B5773 16px 20px);
   bottom: 10px;
   height: 18px;
   width: 20px;
 }
 
 .ql-icon-chart::after {
-  background: #475569;
+  background: #4B5773;
   bottom: 10px;
   height: 2px;
   width: 24px;
@@ -998,26 +988,26 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-command-copy span {
-  color: #64748b;
+  color: #4B5773;
   font-size: 11px;
   font-weight: 900;
   text-transform: uppercase;
 }
 
 .ql-command-copy strong {
-  color: #111827;
+  color: #0F1B33;
   font-size: 17px;
   line-height: 1.15;
 }
 
 .ql-command-copy small {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
   line-height: 1.35;
 }
 
 .ql-command-arrow {
-  border: 1px solid #dbe3ee;
+  border: 1px solid #DDE3EE;
   border-radius: 999px;
   bottom: 16px;
   height: 26px;
@@ -1027,8 +1017,8 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-command-arrow::before {
-  border-right: 2px solid #64748b;
-  border-top: 2px solid #64748b;
+  border-right: 2px solid #4B5773;
+  border-top: 2px solid #4B5773;
   height: 7px;
   left: 8px;
   top: 8px;
@@ -1041,17 +1031,16 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-panel {
-  box-shadow: 0 14px 38px rgba(15, 23, 42, 0.07);
+  box-shadow: none;
 }
 
 .ql-panel-head {
-  background:
-    linear-gradient(180deg, #ffffff, #fbfdff);
+  background: #ffffff;
   padding: 16px 18px;
 }
 
 .ql-panel-kicker {
-  color: #64748b;
+  color: #4B5773;
   display: block;
   font-size: 11px;
   font-weight: 900;
@@ -1060,7 +1049,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-text-action {
-  color: #3653d4 !important;
+  color: #2B4878 !important;
   font-size: 12px;
   font-weight: 900;
   text-decoration: none;
@@ -1073,8 +1062,8 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-module-section {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #F4F6FA;
+  border: 1px solid #DDE3EE;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -1082,14 +1071,14 @@ body:not(.ql-admin-login) #content {
 .ql-module-section-head {
   align-items: center;
   background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #DDE3EE;
   display: flex;
   justify-content: space-between;
   padding: 14px;
 }
 
 .ql-module-section-head span {
-  color: #64748b;
+  color: #4B5773;
   display: block;
   font-size: 11px;
   font-weight: 900;
@@ -1098,7 +1087,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-module-section-head h3 {
-  color: #111827;
+  color: #0F1B33;
   font-size: 16px;
   font-weight: 900;
   margin: 0;
@@ -1113,7 +1102,7 @@ body:not(.ql-admin-login) #content {
 
 .ql-model-card {
   background: #ffffff;
-  border: 1px solid #dde4ee;
+  border: 1px solid #DDE3EE;
   border-radius: 8px;
   display: grid;
   gap: 14px;
@@ -1122,8 +1111,8 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-model-card:hover {
-  border-color: #b8c4d5;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.10);
+  border-color: #B4C0D6;
+  box-shadow: 0 16px 40px rgba(15, 27, 51, 0.10);
 }
 
 .ql-model-main {
@@ -1134,8 +1123,8 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-model-glyph {
-  background: #edf1ff;
-  border: 1px solid #c9d4fb;
+  background: #E9EDF5;
+  border: 1px solid #CBD5E6;
   border-radius: 7px;
   flex: 0 0 auto;
   height: 34px;
@@ -1144,7 +1133,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-model-glyph::before {
-  background: #4360df;
+  background: #0F1B33;
   border-radius: 999px;
   height: 8px;
   left: 12px;
@@ -1153,7 +1142,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-model-glyph::after {
-  border: 2px solid #4360df;
+  border: 2px solid #0F1B33;
   border-radius: 8px 8px 3px 3px;
   height: 8px;
   left: 8px;
@@ -1163,31 +1152,31 @@ body:not(.ql-admin-login) #content {
 
 .model-kitesettings .ql-model-glyph,
 .model-smtpsettings .ql-model-glyph {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
+  background: #E7F3EF;
+  border-color: #A6D6C6;
 }
 
 .model-kitesettings .ql-model-glyph::before,
 .model-smtpsettings .ql-model-glyph::before {
-  background: #16858b;
+  background: #0B8A62;
 }
 
 .model-kitesettings .ql-model-glyph::after,
 .model-smtpsettings .ql-model-glyph::after {
-  border-color: #16858b;
+  border-color: #0B8A62;
 }
 
 .model-marketsnapshot .ql-model-glyph {
-  background: #f8fafc;
-  border-color: #cbd5e1;
+  background: #F4F6FA;
+  border-color: #CBD5E6;
 }
 
 .model-marketsnapshot .ql-model-glyph::before {
-  background: #475569;
+  background: #4B5773;
 }
 
 .model-marketsnapshot .ql-model-glyph::after {
-  border-color: #475569;
+  border-color: #4B5773;
 }
 
 .ql-model-card h4 {
@@ -1198,12 +1187,12 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-model-card h4 a {
-  color: #111827;
+  color: #0F1B33;
   text-decoration: none;
 }
 
 .ql-model-card p {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
   line-height: 1.35;
   margin: 0;
@@ -1218,10 +1207,10 @@ body:not(.ql-admin-login) #content {
 
 .ql-mini-action {
   align-items: center;
-  background: #f8fafc;
-  border: 1px solid #dbe3ee;
+  background: #F4F6FA;
+  border: 1px solid #DDE3EE;
   border-radius: 6px;
-  color: #334155 !important;
+  color: #22345A !important;
   display: inline-flex;
   font-size: 12px;
   font-weight: 900;
@@ -1231,8 +1220,8 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-mini-action-primary {
-  background: #0f1629;
-  border-color: #0f1629;
+  background: #0F1B33;
+  border-color: #0F1B33;
   color: #ffffff !important;
 }
 
@@ -1260,15 +1249,15 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-flow-list li + li {
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid #EDF0F6;
 }
 
 .ql-flow-list li > span {
   align-items: center;
-  background: #edf1ff;
-  border: 1px solid #c9d4fb;
+  background: #E9EDF5;
+  border: 1px solid #CBD5E6;
   border-radius: 999px;
-  color: #3653d4;
+  color: #2B4878;
   display: inline-flex;
   font-size: 11px;
   font-weight: 900;
@@ -1283,7 +1272,7 @@ body:not(.ql-admin-login) #content {
 
 .ql-flow-list strong,
 .ql-status-top strong {
-  color: #111827;
+  color: #0F1B33;
   display: block;
   font-size: 13px;
   font-weight: 900;
@@ -1292,15 +1281,13 @@ body:not(.ql-admin-login) #content {
 
 .ql-flow-list small,
 .ql-status-top small {
-  color: #64748b;
+  color: #4B5773;
   font-size: 12px;
   line-height: 1.35;
 }
 
 .ql-status-panel {
-  background:
-    linear-gradient(145deg, rgba(67, 96, 223, 0.08), transparent 54%),
-    #ffffff;
+  background: #ffffff;
   padding: 16px;
 }
 
@@ -1312,15 +1299,15 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-status-dot {
-  background: #10b981;
+  background: #0B8A62;
   border-radius: 999px;
-  box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.14);
+  box-shadow: 0 0 0 6px rgba(11, 138, 98, 0.14);
   height: 10px;
   width: 10px;
 }
 
 .ql-status-grid {
-  border-top: 1px solid #edf1f7;
+  border-top: 1px solid #EDF0F6;
   display: grid;
   gap: 0;
   grid-template-columns: 1fr auto;
@@ -1329,39 +1316,35 @@ body:not(.ql-admin-login) #content {
 
 .ql-status-grid span,
 .ql-status-grid strong {
-  border-bottom: 1px solid #edf1f7;
+  border-bottom: 1px solid #EDF0F6;
   font-size: 12px;
   padding: 9px 0;
 }
 
 .ql-status-grid span {
-  color: #64748b;
+  color: #4B5773;
 }
 
 .ql-status-grid strong {
-  color: #111827;
+  color: #0F1B33;
   font-weight: 900;
 }
 
 .ql-empty-state {
-  color: #64748b;
+  color: #4B5773;
   margin: 0;
   padding: 18px;
 }
 
 .ql-login-shell {
-  background:
-    linear-gradient(#e3e8f1 1px, transparent 1px),
-    linear-gradient(90deg, #e3e8f1 1px, transparent 1px),
-    #f5f7fb;
-  background-size: 34px 34px;
+  background: #F4F6FA;
 }
 
 .ql-login-frame {
   background: #ffffff;
-  border: 1px solid #dbe3ee;
+  border: 1px solid #DDE3EE;
   border-radius: 8px;
-  box-shadow: 0 32px 100px rgba(15, 23, 42, 0.18);
+  box-shadow: none;
   display: grid;
   grid-template-columns: minmax(320px, 0.95fr) minmax(340px, 1fr);
   max-width: 980px;
@@ -1371,10 +1354,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-login-showcase {
-  background:
-    linear-gradient(135deg, rgba(67, 96, 223, 0.28), transparent 46%),
-    linear-gradient(25deg, rgba(103, 213, 218, 0.20), transparent 45%),
-    #111827;
+  background: #0F1B33;
   color: #ffffff;
   display: flex;
   flex-direction: column;
@@ -1385,13 +1365,9 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-login-showcase::before {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 32px 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='54' height='54'%3E%3Crect width='46' height='46' rx='12.5' fill='white' fill-opacity='.045'/%3E%3C/svg%3E");
   content: "";
   inset: 0;
-  opacity: 0.22;
   position: absolute;
 }
 
@@ -1401,7 +1377,7 @@ body:not(.ql-admin-login) #content {
 
 .ql-login-showcase .ql-login-mark {
   background: #ffffff;
-  color: #111827 !important;
+  color: #0F1B33 !important;
 }
 
 .ql-login-showcase .ql-login-brand strong,
@@ -1461,7 +1437,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-login-card-head strong {
-  color: #111827;
+  color: #0F1B33;
   display: block;
   font-size: 14px;
   font-weight: 900;
@@ -1469,7 +1445,7 @@ body:not(.ql-admin-login) #content {
 }
 
 .ql-login-card-head span:last-child {
-  color: #64748b;
+  color: #4B5773;
   display: block;
   font-size: 11px;
   font-weight: 900;
@@ -1513,6 +1489,7 @@ body:not(.ql-admin-login) #content {
   #header {
     align-items: flex-start;
     flex-direction: column;
+    flex-shrink: 0;
     gap: 10px;
     padding: 12px;
   }
@@ -1566,106 +1543,202 @@ body:not(.ql-admin-login) #content {
   }
 }
 
-/* Utraders logo */
-.ql-admin-mark img,
+/* Samatryx logo: navy header and sign-in panel, so the kit's "colour on dark" files are used as they are. */
+#header #branding .ql-admin-brand {
+  gap: 10px;
+}
+
+.ql-admin-logo {
+  display: block;
+  margin-left: -8px;
+}
+
+.ql-admin-logo img {
+  display: block;
+  height: 44px;
+  width: auto;
+}
+
+.ql-admin-brand-label {
+  border-left: 1px solid rgba(242, 245, 250, 0.24);
+  color: #A3B0C9;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 6px 0 6px 14px;
+  white-space: nowrap;
+}
+
 .ql-login-mark img {
   display: block;
-  height: 34px;
-  width: auto;
+  height: 40px;
+  width: 40px;
+}
+
+.ql-login-mark {
+  height: 40px;
+  width: 40px;
 }
 
 .ql-login-logo {
   display: block;
-  height: 72px;
+  height: 76px;
+  margin: -8px 0 0 -13px;
   max-width: 100%;
   width: auto;
 }
 
-.ql-login-showcase {
-  background:
-    radial-gradient(420px 300px at 90% 8%, rgba(100, 125, 226, 0.36), transparent 70%),
-    radial-gradient(380px 280px at 6% 96%, rgba(103, 213, 218, 0.24), transparent 70%),
-    #070a12;
-}
-
 #content .ql-login-showcase .ql-showcase-copy h1 {
-  color: #e9eef6;
+  color: #ffffff;
 }
 
-.ql-login-showcase .ql-eyebrow {
-  color: #8ae6ea;
+.ql-login-showcase .ql-eyebrow,
+.ql-console-head .ql-eyebrow {
+  color: #2BD99B;
 }
 
-.ql-showcase-stack span {
-  border-color: rgba(103, 213, 218, 0.22);
+/* The sign-in panel's three stacked bars are replaced by cells: orange holds the centre, green breaks out. */
+.ql-showcase-stack {
+  gap: 8px;
+  grid-template-columns: repeat(3, 46px);
+}
+
+#content .ql-showcase-stack span,
+#content .ql-showcase-stack span:nth-child(2),
+#content .ql-showcase-stack span:nth-child(3) {
+  background: #ffffff;
+  border: 0;
+  border-radius: 12.5px;
+  height: 46px;
+  margin: 0;
+  opacity: 1;
+}
+
+#content .ql-showcase-stack span:nth-child(2) {
+  background: #E8590C;
+}
+
+#content .ql-showcase-stack span:nth-child(3) {
+  background: #2BD99B;
+  transform: translate(10px, -12px);
+}
+
+.ql-login-disclaimer {
+  color: #A3B0C9;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin: 0;
 }
 
 .ql-login-submit input,
 .ql-login-submit input:hover {
-  background: var(--brand-gradient) !important;
-  color: #08101f !important;
+  background: #0F1B33 !important;
+  color: #ffffff !important;
 }
 
 .ql-login-submit input:hover {
-  filter: brightness(1.06);
+  background: #22345A !important;
 }
 
-/* Keep the admin in its light Utraders palette even when the OS or Django's toggle asks for dark. */
+/* Keep the admin in its light Samatryx palette even when the OS or Django's toggle asks for dark. */
 :root,
 html[data-theme="light"],
 html[data-theme="dark"],
 html[data-theme="auto"] {
   color-scheme: light;
-  --primary: #0f1629;
-  --secondary: #4360df;
-  --accent: #16858b;
+  --primary: #0F1B33;
+  --secondary: #0F1B33;
+  --accent: #0B8A62;
   --primary-fg: #ffffff;
-  --body-fg: #0f1629;
-  --body-bg: #f4f7fb;
-  --body-quiet-color: #5b6579;
-  --body-loud-color: #0f1629;
-  --header-color: #0f1629;
-  --header-branding-color: #0f1629;
-  --header-bg: #ffffff;
-  --header-link-color: #334155;
-  --breadcrumbs-fg: #c9d4fb;
+  --body-fg: #0F1B33;
+  --body-bg: #F4F6FA;
+  --body-quiet-color: #4B5773;
+  --body-loud-color: #0F1B33;
+  --header-color: #ffffff;
+  --header-branding-color: #ffffff;
+  --header-bg: #0F1B33;
+  --header-link-color: #F2F5FA;
+  --breadcrumbs-fg: #CBD5E6;
   --breadcrumbs-link-fg: #ffffff;
-  --breadcrumbs-bg: #0f1629;
-  --link-fg: #3653d4;
-  --link-hover-color: #2c45b8;
-  --link-selected-fg: #3653d4;
-  --hairline-color: #e9edf4;
-  --border-color: #dde4ee;
-  --error-fg: #c8303b;
-  --message-success-bg: #e7f8f1;
-  --message-warning-bg: #fff8ed;
-  --message-error-bg: #fff0f1;
-  --darkened-bg: #f1f4fa;
-  --selected-bg: #e0e8ff;
-  --selected-row: #edf1ff;
+  --breadcrumbs-bg: #0F1B33;
+  --link-fg: #2B4878;
+  --link-hover-color: #0F1B33;
+  --link-selected-fg: #2B4878;
+  --hairline-color: #EDF0F6;
+  --border-color: #DDE3EE;
+  --error-fg: #C4284B;
+  --message-success-bg: #E7F3EF;
+  --message-warning-bg: #FEF0E7;
+  --message-error-bg: #FBE9ED;
+  --darkened-bg: #E9EDF5;
+  --selected-bg: #DCE3EF;
+  --selected-row: #E9EDF5;
   --button-fg: #ffffff;
-  --button-bg: #0f1629;
-  --button-hover-bg: #1f2a44;
-  --default-button-bg: #4360df;
-  --default-button-hover-bg: #3653d4;
-  --close-button-bg: #5b6579;
-  --close-button-hover-bg: #334155;
-  --delete-button-bg: #c2410c;
-  --delete-button-hover-bg: #9a3412;
+  --button-bg: #0F1B33;
+  --button-hover-bg: #22345A;
+  --default-button-bg: #0F1B33;
+  --default-button-hover-bg: #2B4878;
+  --close-button-bg: #4B5773;
+  --close-button-hover-bg: #22345A;
+  --delete-button-bg: #C2410C;
+  --delete-button-hover-bg: #9A3409;
   --object-tools-fg: #ffffff;
-  --object-tools-bg: #4360df;
-  --object-tools-hover-bg: #3653d4;
+  --object-tools-bg: #0F1B33;
+  --object-tools-hover-bg: #2B4878;
 }
 
 #header #user-tools a:link,
 #header #user-tools a:visited,
 #header #logout-form button {
-  color: #334155;
+  color: #F2F5FA;
 }
 
 #header #user-tools a:hover,
 #header #logout-form button:hover {
-  color: #0f1629;
+  background: #1B2C4D;
+  color: #ffffff;
+}
+
+#header #user-tools {
+  color: #CBD5E6;
+}
+
+.ql-admin-nav {
+  gap: 10px;
+}
+
+/* Django paints the open section's name in the header colour, which is white on the light menu. */
+#nav-sidebar .current-app .section:link,
+#nav-sidebar .current-app .section:visited {
+  color: #0F1B33;
+}
+
+#nav-sidebar .current-model {
+  background: #DCE3EF;
+}
+
+/* The token notice sits between the title and the button, so the button drops below it instead of over it. */
+.ql-token-note + #content-main .object-tools {
+  display: flow-root;
+  float: none;
+  margin: 0 0 14px;
+}
+
+.ql-token-note + #content-main .object-tools li {
+  margin-left: 0;
+}
+
+#toolbar #changelist-search input[type=submit],
+#toolbar form input[type=submit],
+#changelist .actions .button {
+  background: #0F1B33;
+  border: 0;
+  box-shadow: none;
+  color: #ffffff;
+}
+
+.ql-command-copy small {
+  padding-right: 30px;
 }
 
 .theme-toggle {

@@ -10,6 +10,7 @@ import {
 } from "../straddleData";
 import { withArrow } from "../trend";
 import { useTheme } from "../theme";
+import { CHART, MONO, SANS } from "../ui/brand";
 import { Panel, Tag, toneColor } from "./boardUi";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 
@@ -21,10 +22,6 @@ const WATCH_IDLE_MS = 300000;
 const PREFS_KEY = "utraders-straddle-chart";
 const DEFAULT_PANELS = ["nifty", "banknifty", "sensex", "finnifty"];
 const DEFAULTS = { panels: DEFAULT_PANELS, interval: 1, chartType: "line", view: "both", charts: 1, series: DEFAULT_SERIES, strangles: [] };
-const CHART_COLORS = {
-  light: { background: "#ffffff", text: "#5b6579", grid: "#eef1f6", border: "#e1e7f0", alert: "#3653d4", mark: "rgba(17, 24, 39, 0.06)" },
-  dark: { background: "#0e1320", text: "#95a1b7", grid: "#1a2232", border: "#212b40", alert: "#86abf4", mark: "rgba(255, 255, 255, 0.06)" },
-};
 const SERIES_COLOR = Object.fromEntries(SERIES.map(([key, , color]) => [key, color]));
 const LINE_COLOR = Object.fromEntries(LINES.map(([key, , color]) => [key, color]));
 const LINE_LABEL = Object.fromEntries(LINES.map(([key, label]) => [key, label]));
@@ -115,7 +112,7 @@ function WatchStrip({ watch, active, onPick }) {
         </Box>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 1, mt: 0.5 }}>
           <Typography variant="caption" color="text.secondary">ATM {strikeText(row.atm)}</Typography>
-          <Box sx={{ ...mono, fontWeight: 800, fontSize: 15, color: "error.main" }}>{money(row.straddle)}</Box>
+          <Box sx={{ ...mono, fontWeight: 800, fontSize: 15 }}>{money(row.straddle)}</Box>
         </Box>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", textAlign: "right", ...mono }}>{pct(row.pctOfSpot).replace("+", "")} of spot</Typography>
       </Box>;
@@ -137,14 +134,14 @@ function ChartCanvas({ data, average, shifts, prefs, alertLevel, label, fitKey, 
   const [hover, setHover] = useState(null);
   const [full, setFull] = useState(false);
   const { theme } = useTheme();
-  const colors = CHART_COLORS[theme] || CHART_COLORS.light;
+  const colors = CHART[theme] || CHART.light;
 
   useEffect(() => {
     if (!box.current) return undefined;
     const made = createChart(box.current, {
       autoSize: true,
       layout: { background: { type: ColorType.Solid, color: colors.background }, textColor: colors.text, attributionLogo: true,
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif' },
+        fontFamily: MONO },
       grid: { vertLines: { color: colors.grid }, horzLines: { color: colors.grid } },
       rightPriceScale: { borderColor: colors.border },
       leftPriceScale: { borderColor: colors.border, visible: false },
@@ -154,7 +151,7 @@ function ChartCanvas({ data, average, shifts, prefs, alertLevel, label, fitKey, 
     const line = (color, options = {}) => made.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
       crosshairMarkerRadius: 3, ...options });
     const straddle = prefs.chartType === "candle"
-      ? made.addSeries(CandlestickSeries, { upColor: "#2f9e44", downColor: "#e5484d", wickUpColor: "#2f9e44", wickDownColor: "#e5484d", borderVisible: false })
+      ? made.addSeries(CandlestickSeries, { upColor: colors.up, downColor: colors.down, wickUpColor: colors.up, wickDownColor: colors.down, borderVisible: false })
       : line(SERIES_COLOR.straddle, { lineWidth: 3, lastValueVisible: true });
     series.current = {
       straddle,
@@ -168,7 +165,7 @@ function ChartCanvas({ data, average, shifts, prefs, alertLevel, label, fitKey, 
     made.priceScale("vix").applyOptions({ scaleMargins: { top: 0.78, bottom: 0.02 } });
     markers.current = createSeriesMarkers(straddle, []);
     watermark.current = createTextWatermark(made.panes()[0], { horzAlign: "center", vertAlign: "center",
-      lines: [{ text: label, color: colors.mark, fontSize: compact ? 34 : 56, fontStyle: "bold" }] });
+      lines: [{ text: label, color: colors.mark, fontSize: compact ? 34 : 56, fontStyle: "bold", fontFamily: SANS }] });
     made.subscribeCrosshairMove(event => {
       const index = event.time ? dataRef.current?.times.indexOf(event.time) : -1;
       setHover(index >= 0 ? index : null);
@@ -179,7 +176,7 @@ function ChartCanvas({ data, average, shifts, prefs, alertLevel, label, fitKey, 
     return () => { chart.current = null; series.current = {}; made.remove(); };
   }, [theme, prefs.chartType]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { watermark.current?.applyOptions({ lines: [{ text: label, color: colors.mark, fontSize: compact ? 34 : 56, fontStyle: "bold" }] }); },
+  useEffect(() => { watermark.current?.applyOptions({ lines: [{ text: label, color: colors.mark, fontSize: compact ? 34 : 56, fontStyle: "bold", fontFamily: SANS }] }); },
     [label, compact, colors.mark]);
 
   useEffect(() => {
@@ -401,9 +398,9 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
 
     {current && <Box data-testid="straddle-stats" sx={{ display: "grid", gap: 1.25, mb: 1.25, alignItems: "start",
       gridTemplateColumns: compact ? "repeat(auto-fill, minmax(104px, 1fr))" : { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(4, minmax(0, 1fr))", lg: "repeat(7, minmax(0, 1fr))" } }}>
-      <Box sx={{ gridColumn: compact ? "span 2" : { xs: "1 / -1", sm: "span 2" }, px: 1.25, py: 0.75, borderRadius: 2, bgcolor: theme => alpha(theme.palette.error.main, 0.07) }}>
+      <Box sx={{ gridColumn: compact ? "span 2" : { xs: "1 / -1", sm: "span 2" }, px: 1.25, py: 0.75, borderRadius: 2, bgcolor: "var(--ui-warning-bg)" }}>
         <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, letterSpacing: 0.4, textTransform: "uppercase", fontSize: 10.5 }}>Straddle · ATM {strikeText(current.atm)}</Typography>
-        <Box data-testid="straddle-price" sx={{ ...mono, fontSize: compact ? 20 : 26, fontWeight: 800, lineHeight: 1.2, color: "error.main" }}>{money(straddle)}</Box>
+        <Box data-testid="straddle-price" sx={{ ...mono, fontSize: compact ? 20 : 26, fontWeight: 800, lineHeight: 1.2 }}>{money(straddle)}</Box>
         {move && <Box sx={{ ...mono, fontSize: 12, color: toneColor(move.change) }}>
           {withArrow(move.change, `${signed(move.change)}${Number.isFinite(move.pct) ? ` (${move.pct > 0 ? "+" : move.pct < 0 ? "−" : ""}${Math.abs(move.pct).toFixed(1)}%)` : ""}`)} since {timeLabel(move.since)}
         </Box>}
@@ -509,14 +506,14 @@ export default function StraddleChart({ api }) {
         <FormControlLabel label="All" sx={{ mr: 0.5, "& .MuiFormControlLabel-label": { fontSize: 13, fontWeight: 700 } }}
           control={<Checkbox size="small" checked={prefs.series.length === SERIES.length} indeterminate={prefs.series.length > 0 && prefs.series.length < SERIES.length}
             onChange={() => update({ series: prefs.series.length === SERIES.length ? ["straddle"] : SERIES.map(([key]) => key) })} />} />
-        {SERIES.map(([key, name, color]) => <FormControlLabel key={key} label={name} sx={{ mr: 0.5, "& .MuiFormControlLabel-label": { fontSize: 13, fontWeight: 700, color } }}
+        {SERIES.map(([key, name, color]) => <FormControlLabel key={key} label={name} sx={{ mr: 1.5, "& .MuiFormControlLabel-label": { fontSize: 13, fontWeight: 700, color } }}
           control={<Checkbox size="small" checked={prefs.series.includes(key)} onChange={() => update({ series: toggle(prefs.series, key) })} sx={{ color, "&.Mui-checked": { color } }} />} />)}
       </Box>
       <Box role="group" aria-label="Strangles shown" sx={{ display: "flex", flexWrap: "wrap", gap: "0 2px", alignItems: "center" }}>
         <FormControlLabel label="Strangles" sx={{ mr: 0.5, "& .MuiFormControlLabel-label": { fontSize: 13, fontWeight: 700 } }}
           control={<Checkbox size="small" checked={allStrangles} indeterminate={prefs.strangles.length > 0 && !allStrangles}
             onChange={() => update({ strangles: allStrangles ? [] : STRANGLES.map(([key]) => key) })} />} />
-        {STRANGLES.map(([key, name, color]) => <FormControlLabel key={key} label={name} sx={{ mr: 0.25, "& .MuiFormControlLabel-label": { fontSize: 12.5, fontWeight: 700, color } }}
+        {STRANGLES.map(([key, name, color]) => <FormControlLabel key={key} label={name} sx={{ ml: 0, mr: 1, "& .MuiFormControlLabel-label": { fontSize: 12.5, fontWeight: 700, color } }}
           control={<Checkbox size="small" checked={prefs.strangles.includes(key)} onChange={() => update({ strangles: toggle(prefs.strangles, key) })} sx={{ p: 0.5, color, "&.Mui-checked": { color } }} />} />)}
       </Box>
     </Box>

@@ -1,12 +1,12 @@
 import React from "react";
 import { Box, Fade, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
-import { BRAND_GRADIENT, glass, MONO } from "./theme";
+import { MONO } from "./brand";
 
-/** A frosted panel. `hover` lifts it slightly on pointer hover (for clickable cards). */
+/** A panel: one flat cell. `hover` darkens its edge on pointer hover (for clickable cards). */
 export function GlassCard({ children, hover = false, padding = 2, sx, ...props }) {
   return <Paper sx={{
     p: padding, minWidth: 0,
-    ...(hover && { cursor: "pointer", transition: "transform 200ms ease, box-shadow 200ms ease", "&:hover": { transform: "translateY(-2px)", boxShadow: glass.shadowHover } }),
+    ...(hover && { cursor: "pointer", transition: "box-shadow 200ms ease", "&:hover": { boxShadow: "0 0 0 1.5px var(--ui-accent)" } }),
     ...sx,
   }} {...props}>{children}</Paper>;
 }
@@ -38,14 +38,13 @@ export function PageHeader({ title, subtitle, actions }) {
   </StickyHead>;
 }
 
-// The page's main switch: a tinted track and a brand-coloured selected pill.
+// The page's main switch: the selected cell is filled (navy on light, white on navy).
 const HIGHLIGHTED = {
-  bgcolor: "rgba(74, 111, 224, 0.12)",
-  "& .MuiToggleButton-root": { color: "accent.main", fontWeight: 800, px: 2.25, "&:hover": { bgcolor: "rgba(74, 111, 224, 0.12)" } },
-  "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": { background: BRAND_GRADIENT, color: "#fff", boxShadow: "0 4px 12px rgba(74, 111, 224, 0.35)" },
+  "& .MuiToggleButton-root": { color: "accent.main", fontWeight: 800, px: 2.25, "&:hover": { bgcolor: "action.hover" } },
+  "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": { bgcolor: "primary.main", color: "primary.contrastText", boxShadow: "none" },
 };
 
-/** Pill switch. Keeps a value selected (clicking the active pill does nothing). */
+/** Switch. Keeps a value selected (clicking the active one does nothing). */
 export function Segmented({ value, onChange, options, label, size = "small", disabledValues = [], titles = {}, highlight = false }) {
   return <ToggleButtonGroup exclusive size={size} value={value} aria-label={label} sx={highlight ? HIGHLIGHTED : undefined}
     onChange={(_, next) => { if (next !== null && next !== undefined) onChange(next); }}>
@@ -60,7 +59,7 @@ export function IconSwitch({ value, onChange, options, label }) {
     sx={{
       bgcolor: "transparent", p: 0, gap: 0.25,
       "& .MuiToggleButton-root": { width: 36, height: 36, p: 0, borderRadius: "10px !important", color: "text.secondary", "&:hover": { bgcolor: "action.hover" } },
-      "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": { bgcolor: "rgba(74, 111, 224, 0.14)", color: "accent.main", boxShadow: "none" },
+      "& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover": { bgcolor: "var(--ui-selected)", color: "accent.main", boxShadow: "none" },
     }}>
     {options.map(([key, text, Icon]) => <Tooltip key={key} title={`${text} view`}>
       <ToggleButton value={key} aria-label={text} aria-pressed={value === key}><Icon size={18} aria-hidden="true" /></ToggleButton>

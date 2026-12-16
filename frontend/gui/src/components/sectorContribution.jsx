@@ -135,7 +135,7 @@ export default function SectorContribution({ load, index = "nifty", sx }) {
       </Box>
       {data && Number.isFinite(data.indexMove) && <Stack direction="row" spacing={1} alignItems="center">
         <Chip label={`${shortLabel} ${points(data.indexMove)} pts`} sx={{ ...mono, fontWeight: 800, color: pointsColor(data.indexMove),
-          bgcolor: data.indexMove >= 0 ? "rgba(14,159,110,0.12)" : "rgba(224,68,90,0.12)" }} />
+          bgcolor: data.indexMove >= 0 ? "var(--ui-green-soft)" : "var(--ui-red-soft)" }} />
         <Typography variant="caption" color="text.secondary">{data.marketOpen ? "Live" : "Market closed"}{data.asOf ? ` · ${clock(data.asOf)}` : ""}</Typography>
       </Stack>}
     </Stack>

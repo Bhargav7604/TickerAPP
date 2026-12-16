@@ -1,6 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createChart } from "lightweight-charts";
+import { CHART } from "../ui/brand";
 import EquityChart from "./equityChart";
 import { ThemeProvider, useTheme } from "../theme";
 
@@ -18,10 +19,10 @@ test("switching to dark mode recolors the chart without discarding its zoom or d
   window.ResizeObserver = class { observe() {} disconnect() {} };
   try {
     const view = render(<ThemeProvider><Toggle /><EquityChart contract={{ id: "test", symbol: "TEST", underlying: "TEST" }} candles={[{ time: 1234, close: 100, volume: 5 }]} /></ThemeProvider>);
-    expect(chart.applyOptions).toHaveBeenLastCalledWith(expect.objectContaining({ layout: expect.objectContaining({ background: { type: "solid", color: "#ffffff" } }) }));
+    expect(chart.applyOptions).toHaveBeenLastCalledWith(expect.objectContaining({ layout: expect.objectContaining({ background: { type: "solid", color: CHART.light.background } }) }));
     fireEvent.click(screen.getByRole("button", { name: "Theme" }));
-    expect(chart.applyOptions).toHaveBeenLastCalledWith(expect.objectContaining({ layout: expect.objectContaining({ background: { type: "solid", color: "#0e1320" } }) }));
-    expect(price.applyOptions).toHaveBeenLastCalledWith({ color: "#86abf4" });
+    expect(chart.applyOptions).toHaveBeenLastCalledWith(expect.objectContaining({ layout: expect.objectContaining({ background: { type: "solid", color: CHART.dark.background } }) }));
+    expect(price.applyOptions).toHaveBeenLastCalledWith({ color: CHART.dark.price });
     expect(createChart).toHaveBeenCalledTimes(1);
     expect(fitContent).toHaveBeenCalledTimes(1);
     expect(price.setData).toHaveBeenCalledTimes(1);
@@ -42,7 +43,7 @@ test("terminal renders actual OHLC candles on the light chart and closes on dema
     const view = render(<EquityChart contract={{ id: "test", symbol: "TEST", underlying: "TEST" }} candles={[{ time: 1234, open: 99, high: 102, low: 98, close: 100, volume: 5 }]} terminal onClose={onClose} />);
     expect(chart.addSeries).toHaveBeenCalledWith("candlestick", expect.anything());
     expect(price.setData).toHaveBeenCalledWith([{ time: 1234, open: 99, high: 102, low: 98, close: 100 }]);
-    expect(chart.applyOptions).toHaveBeenLastCalledWith(expect.objectContaining({ layout: expect.objectContaining({ background: { type: "solid", color: "#ffffff" } }) }));
+    expect(chart.applyOptions).toHaveBeenLastCalledWith(expect.objectContaining({ layout: expect.objectContaining({ background: { type: "solid", color: CHART.light.background } }) }));
     fireEvent.click(screen.getByRole("button", { name: "Collapse chart panel" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     view.unmount();

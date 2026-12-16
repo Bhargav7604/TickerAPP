@@ -343,7 +343,7 @@ function OiAnalysis({ api, boardApi }) {
         <OiStrikeBars rows={chain.rows} atm={chain.atm} maxCallStrike={chain.maxCallOiStrike} maxPutStrike={chain.maxPutOiStrike} />
       </section>
     </>}
-    <p className="oi-disclaimer">Utraders describes the market. It does not tell you to buy or sell. F&amp;O trading is high risk and most traders lose money. Please talk to a SEBI-registered adviser before you invest.</p>
+    <p className="oi-disclaimer">Samatryx Terminal describes the market. It does not give buy or sell advice. F&amp;O trading is high risk, and most individual traders lose money. Please talk to a SEBI-registered adviser before you invest.</p>
   </main>;
 }
 

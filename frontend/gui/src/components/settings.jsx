@@ -8,10 +8,10 @@ export default function Settings({ settings = {}, handleSettingsSave, handleSett
   const alertsEnabled = Boolean(settings.alertsEnabled);
   const save = async event => { event.preventDefault(); await handleSettingsSave(); };
   return <PageShell maxWidth={860}>
-    <PageHeader title="Settings" subtitle="Choose when Utraders alerts you about big moves in the futures order book." />
+    <PageHeader title="Settings" subtitle="Choose when Samatryx alerts you about big moves in the futures order book." />
     <GlassCard padding={{ xs: 2.5, sm: 3.5 }} component="form" id="settings-form" onSubmit={save}>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
-        <Box sx={{ width: 40, height: 40, borderRadius: "50%", display: "grid", placeItems: "center", bgcolor: "rgba(74,111,224,0.12)", color: "primary.main" }}>
+        <Box sx={{ width: 40, height: 40, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint", color: "primary.main" }}>
           <BellRing size={20} />
         </Box>
         <Box>

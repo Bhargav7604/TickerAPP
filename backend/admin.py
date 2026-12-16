@@ -307,8 +307,8 @@ class MarketSnapshotAdmin(admin.ModelAdmin):
 
 
 admin.site.empty_value_display = "-"
-admin.site.site_header = "Ticker Admin"
-admin.site.site_title = "Utraders Ticker Admin"
+admin.site.site_header = "Samatryx Terminal Admin"
+admin.site.site_title = "Samatryx Terminal Admin"
 admin.site.index_title = "Operations Console"
 
 

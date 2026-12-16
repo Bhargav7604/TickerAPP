@@ -9,6 +9,10 @@ const normalizeTheme = value => value === "dark" ? "dark" : "light";
 export const ThemeContext = createContext({ theme: "light", toggleTheme: () => {} });
 export const useTheme = () => useContext(ThemeContext);
 
+// The menu rail and the phone's top bar are brand navy in both modes, so what sits on them always uses dark-mode colours.
+const navyTheme = makeTheme("dark");
+export const NavyArea = ({ children }) => <MuiThemeProvider theme={navyTheme}>{children}</MuiThemeProvider>;
+
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
     try { return normalizeTheme(localStorage.getItem(THEME_KEY)); }
@@ -16,7 +20,6 @@ export function ThemeProvider({ children }) {
   });
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0a0f1a" : "#f3f5fa");
   }, [theme]);
   useEffect(() => {
     const syncTheme = event => { if (event.key === THEME_KEY || event.key === null) setTheme(normalizeTheme(event.newValue)); };
