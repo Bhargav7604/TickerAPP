@@ -11,7 +11,7 @@ export default function Plans({ api, planRequired, onPaid }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const load = useCallback(signal => api.plans(signal).then(setData).catch(exc => setError(exc.message)), [api]);
+  const load = useCallback(signal => api ? api.plans(signal).then(setData).catch(exc => setError(exc.message)) : Promise.resolve(), [api]);
   useEffect(() => { const controller = new AbortController(); load(controller.signal); return () => controller.abort(); }, [load]);
   const act = async work => {
     setError(""); setMessage("");
