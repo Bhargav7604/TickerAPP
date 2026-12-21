@@ -1,4 +1,7 @@
 import os
+import warnings
+
+from django.core.cache import CacheKeyWarning
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-secret-key")
 
@@ -64,6 +67,10 @@ else:
         "LOCATION": "tickerapp",
         "OPTIONS": {"MAX_ENTRIES": 20000},
     }}
+
+# B1 follow-up: price-store keys hold instrument names with spaces ("NSE:NIFTY 50"). Redis and the local cache accept them;
+# the warning only concerns memcached, and it filled the worker log once a second.
+warnings.simplefilter("ignore", CacheKeyWarning)
 
 TEST_RUNNER = "webapp.test_runner.TestRunner"
 
