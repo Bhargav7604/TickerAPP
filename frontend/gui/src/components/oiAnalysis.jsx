@@ -297,7 +297,6 @@ function OiAnalysis({ api, boardApi }) {
     {data?.message && <p className="oi-notice">{data.message}</p>}
     {data?.liveMessage && <p className="oi-notice">Live quotes unavailable ({data.liveMessage}) Showing the last recorded snapshot.</p>}
     {data?.baseline === "today's first snapshot" && <p className="oi-notice">OI change is measured from today's first recorded snapshot until previous-day OI is downloaded.</p>}
-    {data?.baseline === "unavailable" && <p className="oi-notice">OI change appears once today's OI recording starts (every 3 minutes while Zerodha is connected).</p>}
 
     {tab === "stocks" && (boardApi ? <StockFno api={boardApi} /> : <p className="oi-notice">Stock F&O data is not connected on this screen.</p>)}
 

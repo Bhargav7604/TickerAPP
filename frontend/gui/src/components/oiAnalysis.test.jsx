@@ -126,6 +126,15 @@ test("falls back to the recorded chain when live quotes are unavailable", async 
   expect(screen.getByRole("table", { name: "Option chain with OI build-up" })).toBeInTheDocument();
 });
 
+test("no notice about when OI change appears, even before today's recording starts", async () => {
+  const api = makeApi();
+  api.liveChain.mockResolvedValue({ ...chainData(), live: true, retryAfterMs: null, baseline: "unavailable" });
+  await renderPage(api);
+  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  expect(screen.getByRole("table", { name: "Option chain with OI build-up" })).toBeInTheDocument();
+  expect(screen.queryByText(/OI change appears once/)).not.toBeInTheDocument();
+});
+
 test("live ticks flash the cells whose LTP or OI moved", () => {
   const before = chainData();
   const after = chainData();
