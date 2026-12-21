@@ -1,15 +1,20 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Box } from "@mui/material";
 import { CandlestickSeries, ColorType, createChart } from "lightweight-charts";
 import { useTheme } from "../theme";
 import { CHART, MONO } from "../ui/brand";
 import { formatDateIst } from "../dates";
 
-export const STEP_SECONDS = { minute: 60, "5minute": 300, "15minute": 900, "60minute": 3600, day: 86400 };
+export const STEP_SECONDS = { minute: 60, "3minute": 180, "5minute": 300, "10minute": 600, "15minute": 900, "30minute": 1800, "60minute": 3600, day: 86400 };
 const VISIBLE_BARS = 120;
+const CANDLES_REFRESH_MS = 60000;
 
-const timeText = (time, interval) => interval === "day" ? formatDateIst(Number(time), false)
-  : new Date(Number(time) * 1000).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+const clock = time => new Date(Number(time) * 1000).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+/** The crosshair's time: "22 Dec 2026" for daily candles, "22 Dec 14:35" otherwise (charts span several days). */
+export const timeText = (time, interval) => interval === "day" ? formatDateIst(Number(time)) : `${formatDateIst(Number(time), false)} ${clock(time)}`;
+/** Time-axis labels: the date where a new day (month, year) starts, the clock time within a day. lightweight-charts
+    passes the mark type: 0 year, 1 month, 2 day of month, 3 time, 4 time with seconds. */
+export const tickText = (time, type, interval) => interval === "day" || type < 3 ? formatDateIst(Number(time), false) : clock(time);
 
 /** A live price folded into the candles: the current candle grows, or the next one starts. null when it does not apply. */
 export function applyTick(candles, price, tradedAt, interval) {
@@ -20,6 +25,35 @@ export function applyTick(candles, price, tradedAt, interval) {
     return { ...last, high: Math.max(last.high, price), low: Math.min(last.low, price), close: price };
   }
   return { time: last.time + Math.floor((tradedAt - last.time) / step) * step, open: price, high: price, low: price, close: price };
+}
+
+/** Candles for one dashboard chart and candle size, refreshed every minute (or when the server says). `interval` in the
+    result says which candle size the candles are: for one render after a change they are still the previous size's. */
+export function useCandles(api, id, interval, enabled) {
+  const [state, setState] = useState({ candles: [], message: "", loading: true, interval: null });
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let stopped = false;
+    let timer = null;
+    const abort = new AbortController();
+    setState({ candles: [], message: "", loading: true, interval });
+    const run = async () => {
+      let delay = CANDLES_REFRESH_MS;
+      try {
+        const result = await api.candles(id, interval, abort.signal);
+        if (stopped) return;
+        setState({ candles: result.candles || [], message: result.message || "", loading: false, interval });
+        if (result.retryAfterMs) delay = Math.max(1000, result.retryAfterMs);
+      } catch (exc) {
+        if (stopped) return;
+        setState(previous => ({ ...previous, message: exc.message, loading: false }));
+      }
+      if (!stopped) timer = setTimeout(run, delay);
+    };
+    run();
+    return () => { stopped = true; abort.abort(); clearTimeout(timer); };
+  }, [api, id, interval, enabled]);
+  return state;
 }
 
 export default function LiveChart({ candles, live, interval, precision = 2, label }) {
@@ -57,7 +91,7 @@ export default function LiveChart({ candles, live, interval, precision = 2, labe
   }, [theme]);
 
   useEffect(() => {
-    chart.current.applyOptions({ localization: { timeFormatter: time => timeText(time, interval) }, timeScale: { tickMarkFormatter: time => timeText(time, interval) } });
+    chart.current.applyOptions({ localization: { timeFormatter: time => timeText(time, interval) }, timeScale: { tickMarkFormatter: (time, type) => tickText(time, type, interval) } });
     series.current.applyOptions({ priceFormat: { type: "price", precision, minMove: 1 / 10 ** precision } });
   }, [interval, precision]);
 

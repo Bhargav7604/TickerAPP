@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
-import { GripVertical, RotateCcw } from "lucide-react";
+import { GripVertical, Maximize2, RotateCcw } from "lucide-react";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import LiveChart from "./liveChart";
-import { CANDLE_SIZES, DASHBOARD_CHARTS, DEFAULT_ORDER, chartOn, readOrder, readSizes, saveOrder, saveSizes } from "../dashboardData";
+import LiveChart, { useCandles } from "./liveChart";
+import ChartDetail from "./chartDetail";
+import { CANDLE_SIZES, DASHBOARD_CHARTS, DEFAULT_ORDER, chartOn, dowSrc, readOrder, readSizes, saveOrder, saveSizes } from "../dashboardData";
 import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { withArrow } from "../trend";
@@ -13,14 +14,9 @@ import { useSwitches } from "../switches";
 import { DataBadge } from "./dataBadge";
 
 const QUOTES_MS = 3000;
-const CANDLES_MS = 60000;
 const BY_ID = Object.fromEntries(DASHBOARD_CHARTS.map(chart => [chart.id, chart]));
 // Six charts fit one screen: three across and two down on a laptop, two across on a tablet.
 const CARD_HEIGHT = { xs: 380, md: "max(300px, calc((100vh - 170px) / 3))", lg: "max(300px, calc((100vh - 150px) / 2))" };
-const DOW_SRC = theme => "https://s.tradingview.com/widgetembed/?" + new URLSearchParams({
-  symbol: "CAPITALCOM:US30", interval: "5", theme, style: "1", locale: "en", timezone: "Asia/Kolkata",
-  hidesidetoolbar: "1", symboledit: "0", saveimage: "0", withdateranges: "0",
-});
 
 const fixed = (value, places) => Number.isFinite(value) ? value.toLocaleString("en-IN", { minimumFractionDigits: places, maximumFractionDigits: places }) : "--";
 const signedBare = (value, places) => Number.isFinite(value) ? `${value > 0 ? "+" : ""}${fixed(value, places)}` : "--";
@@ -33,34 +29,7 @@ export function moveChart(order, activeId, overId) {
   return arrayMove(order, order.indexOf(activeId), order.indexOf(overId));
 }
 
-function useCandles(api, id, interval, enabled) {
-  const [state, setState] = useState({ candles: [], message: "", loading: true });
-  useEffect(() => {
-    if (!enabled) return undefined;
-    let stopped = false;
-    let timer = null;
-    const abort = new AbortController();
-    setState({ candles: [], message: "", loading: true });
-    const run = async () => {
-      let delay = CANDLES_MS;
-      try {
-        const result = await api.candles(id, interval, abort.signal);
-        if (stopped) return;
-        setState({ candles: result.candles || [], message: result.message || "", loading: false });
-        if (result.retryAfterMs) delay = Math.max(1000, result.retryAfterMs);
-      } catch (exc) {
-        if (stopped) return;
-        setState(previous => ({ ...previous, message: exc.message, loading: false }));
-      }
-      if (!stopped) timer = setTimeout(run, delay);
-    };
-    run();
-    return () => { stopped = true; abort.abort(); clearTimeout(timer); };
-  }, [api, id, interval, enabled]);
-  return state;
-}
-
-function ChartCard({ chart, quote, interval, onInterval, api }) {
+function ChartCard({ chart, quote, interval, onInterval, onOpen, api }) {
   const { theme } = useTheme();
   const tradingView = chart.source === "tradingview";
   const { candles, message, loading } = useCandles(api, chart.id, interval, !tradingView);
@@ -88,13 +57,18 @@ function ChartCard({ chart, quote, interval, onInterval, api }) {
           {signed(quote?.change, places)} ({signedBare(quote?.changePct, 2)}%)
         </Typography>
       </Box>}
+      <Tooltip describeChild title="Open full screen, with more candle sizes, chart types, indicators and lines">
+        <IconButton aria-label={`Open ${chart.label} chart`} size="small" onClick={() => onOpen(chart.id)} sx={{ color: "text.secondary", flex: "none" }}>
+          <Maximize2 size={17} />
+        </IconButton>
+      </Tooltip>
     </Stack>
     {!tradingView && <Box sx={{ px: 1.25, pb: 0.75, flex: "none" }}>
       <Segmented label={`${chart.label} candle size`} value={interval} options={CANDLE_SIZES} onChange={value => onInterval(chart.id, value)} />
     </Box>}
     <Box sx={{ position: "relative", flex: 1, minHeight: 0 }}>
       {tradingView
-        ? <Box component="iframe" key={theme} src={DOW_SRC(theme)} title="Dow futures chart (US30) from TradingView" loading="lazy"
+        ? <Box component="iframe" key={theme} src={dowSrc(theme)} title="Dow futures chart (US30) from TradingView" loading="lazy"
           sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
         : <>
           <LiveChart candles={candles} live={quote} interval={interval} precision={places} label={chart.label} />
@@ -112,6 +86,7 @@ export default function LiveDashboard({ api }) {
   const [sizes, setSizes] = useState(readSizes);
   const [quotes, setQuotes] = useState({});
   const [message, setMessage] = useState("");
+  const [open, setOpen] = useState(null);
   const delay = useRef(QUOTES_MS);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -171,9 +146,10 @@ export default function LiveDashboard({ api }) {
       onDragEnd={({ active, over }) => changeOrder(moveChart(order, active.id, over?.id))}>
       <SortableContext items={order} strategy={rectSortingStrategy}>
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
-          {order.filter(id => chartOn(id, switches)).map(id => <ChartCard key={id} chart={BY_ID[id]} quote={quotes[id]} interval={sizes[id] || "5minute"} onInterval={changeSize} api={api} />)}
+          {order.filter(id => chartOn(id, switches)).map(id => <ChartCard key={id} chart={BY_ID[id]} quote={quotes[id]} interval={sizes[id] || "5minute"} onInterval={changeSize} onOpen={setOpen} api={api} />)}
         </Box>
       </SortableContext>
     </DndContext>
+    {open && BY_ID[open] && <ChartDetail chart={BY_ID[open]} quote={quotes[open]} api={api} interval={sizes[open] || "5minute"} onClose={() => setOpen(null)} />}
   </PageShell>;
 }

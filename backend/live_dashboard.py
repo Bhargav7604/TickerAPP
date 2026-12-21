@@ -27,8 +27,9 @@ CHARTS = {
     "crude-oil": ("Crude Oil", ("MCX", "CRUDEOIL", False)),
     "usd-inr": ("USD / INR", ("CDS", "USDINR", True)),
 }
-# Days of history per candle size: enough candles to fill a chart without slowing it down.
-INTERVALS = {"minute": 2, "5minute": 5, "15minute": 15, "60minute": 45, "day": 365}
+# Days of history per candle size: enough candles to fill a chart without slowing it down. 3, 10 and 30 minutes are
+# for the full-screen chart (all are Kite Connect candle sizes).
+INTERVALS = {"minute": 2, "3minute": 3, "5minute": 5, "10minute": 10, "15minute": 15, "30minute": 30, "60minute": 45, "day": 365}
 
 
 def instrument(chart_id):

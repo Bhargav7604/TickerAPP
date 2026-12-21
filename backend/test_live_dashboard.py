@@ -94,7 +94,12 @@ class EndpointTests(TestCase):
     def test_needs_login_and_known_charts(self):
         self.assertEqual(self.client.get("/api/dashboard/quotes/").json()["type"], "TokenException")
         self.assertEqual(self.client.get("/api/dashboard/candles/", {"id": "crude-oil"}).json()["type"], "TokenException")
-        for params in ({"id": "gold"}, {"id": "crude-oil", "interval": "3minute"}):
+        for params in ({"id": "gold"}, {"id": "crude-oil", "interval": "2minute"}):
             self.assertEqual(self.client.get("/api/dashboard/candles/", params, **self.headers).status_code, 400)
+        # The full-screen chart's extra candle sizes are accepted.
+        with patch("backend.live_dashboard.candles_payload", return_value={"id": "crude-oil", "candles": []}) as payload:
+            for interval in ("3minute", "10minute", "30minute"):
+                self.assertEqual(self.client.get("/api/dashboard/candles/", {"id": "crude-oil", "interval": interval}, **self.headers).status_code, 200)
+            self.assertEqual([call.args for call in payload.call_args_list], [("crude-oil", "3minute"), ("crude-oil", "10minute"), ("crude-oil", "30minute")])
         with patch("backend.live_dashboard.quotes_payload", return_value={"charts": [], "message": ""}):
             self.assertEqual(self.client.get("/api/dashboard/quotes/", **self.headers).status_code, 200)

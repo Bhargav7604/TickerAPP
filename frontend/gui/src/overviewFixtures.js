@@ -55,3 +55,52 @@ export const makeDecisionPreviewApi = () => ({
   contribution: async () => { throw new Error("Sector contribution is not in the sample data."); },
   candles: async () => ({ type: "success", candles: [] }),
 });
+
+// ---- Live Charts: sample candles for every candle size, made from a fixed seed so the preview is the same each time.
+const DASHBOARD_SAMPLES = {
+  "nifty-fut": { symbol: "NIFTY26DECFUT", exchange: "NFO", price: 26105.9, prev: 26020.4, volume: 90000 },
+  banknifty: { symbol: "NIFTY BANK", exchange: "NSE", price: 59812.25, prev: 59990.1, volume: 0 },
+  "india-vix": { symbol: "INDIA VIX", exchange: "NSE", price: 13.42, prev: 13.95, volume: 0 },
+  "crude-oil": { symbol: "CRUDEOIL26DECFUT", exchange: "MCX", price: 5912, prev: 5868, volume: 4000 },
+  "usd-inr": { symbol: "USDINR26DECFUT", exchange: "CDS", price: 90.4275, prev: 90.3125, volume: 250000 },
+};
+const PREVIEW_STEPS = { minute: 60, "3minute": 180, "5minute": 300, "10minute": 600, "15minute": 900, "30minute": 1800, "60minute": 3600, day: 86400 };
+const PREVIEW_END = 1797845400;   // 21 Dec 2026, 15:00 IST
+
+function seeded(seed) {
+  let value = seed % 2147483647 || 1;
+  return () => { value = value * 16807 % 2147483647; return (value - 1) / 2147483646; };
+}
+
+/** Candles inside NSE hours (09:15 to 15:30 IST, weekdays) ending at the sample price. */
+export function makeSampleCandles(id, interval, count = 400) {
+  const sample = DASHBOARD_SAMPLES[id];
+  const step = PREVIEW_STEPS[interval];
+  if (!sample || !step) return [];
+  const times = [];
+  for (let t = Math.floor(PREVIEW_END / step) * step; times.length < count; t -= step) {
+    const ist = new Date((t + 19800) * 1000);
+    const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    const weekday = ist.getUTCDay() % 6 !== 0;
+    if (weekday && (interval === "day" || (minutes >= 555 && minutes < 930))) times.unshift(interval === "day" ? t - 19800 + 33300 : t);
+  }
+  const random = seeded([...id, ...interval].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0), 7));
+  const swing = sample.price * (interval === "day" ? 0.011 : 0.0009 * Math.sqrt(step / 60));
+  let close = sample.price;
+  const reversed = times.reverse().map(time => {
+    const open = close + (random() - 0.5) * swing * 1.6;
+    const high = Math.max(open, close) + random() * swing * 0.7;
+    const low = Math.min(open, close) - random() * swing * 0.7;
+    const bar = { time, open, high, low, close, volume: sample.volume ? Math.round(sample.volume * (0.4 + random() * 1.4) * Math.sqrt(step / 60)) : 0 };
+    close = open;
+    return bar;
+  });
+  return reversed.reverse();
+}
+
+export const makeDashboardPreviewApi = () => ({
+  quotes: async () => ({ type: "success", message: "", charts: Object.entries(DASHBOARD_SAMPLES).map(([id, s]) => ({
+    id, symbol: s.symbol, exchange: s.exchange, ltp: s.price, change: s.price - s.prev, changePct: (s.price - s.prev) / s.prev * 100, tradedAt: PREVIEW_END,
+  })) }),
+  candles: async (id, interval) => ({ type: "success", message: "", candles: makeSampleCandles(id, interval) }),
+});

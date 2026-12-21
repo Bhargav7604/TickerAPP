@@ -1,20 +1,37 @@
 import React from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createChart } from "lightweight-charts";
 import LiveDashboard, { moveChart } from "./liveDashboard";
-import { applyTick } from "./liveChart";
+import { applyTick, tickText, timeText } from "./liveChart";
 import { DEFAULT_ORDER } from "../dashboardData";
 
-jest.mock("lightweight-charts", () => ({ createChart: jest.fn(), CandlestickSeries: "candlestick", ColorType: { Solid: "solid" } }));
+jest.mock("lightweight-charts", () => ({ createChart: jest.fn(), CandlestickSeries: "candlestick", BarSeries: "bar", LineSeries: "line", AreaSeries: "area",
+  HistogramSeries: "histogram", ColorType: { Solid: "solid" } }));
 
 let series;
+let charts;
 beforeEach(() => {
   localStorage.clear();
   series = [];
-  createChart.mockImplementation(() => ({
-    addSeries: () => { const item = { setData: jest.fn(), update: jest.fn(), applyOptions: jest.fn() }; series.push(item); return item; },
-    applyOptions: jest.fn(), remove: jest.fn(), timeScale: () => ({ setVisibleLogicalRange: jest.fn() }),
-  }));
+  charts = [];
+  createChart.mockImplementation(() => {
+    const chart = {
+      live: [], clicks: [], moves: [],
+      addSeries: (kind, options, pane) => {
+        const item = { kind, pane, setData: jest.fn(), update: jest.fn(), applyOptions: jest.fn(), createPriceLine: jest.fn(line => line), removePriceLine: jest.fn(),
+          coordinateToPrice: jest.fn(() => 25123.456) };
+        series.push(item); chart.live.push(item); return item;
+      },
+      removeSeries: jest.fn(item => { chart.live = chart.live.filter(entry => entry !== item); }),
+      applyOptions: jest.fn(), remove: jest.fn(), timeScale: () => ({ setVisibleLogicalRange: jest.fn(), fitContent: jest.fn() }),
+      subscribeClick: handler => chart.clicks.push(handler), unsubscribeClick: jest.fn(),
+      subscribeCrosshairMove: handler => chart.moves.push(handler), unsubscribeCrosshairMove: jest.fn(),
+      priceScale: () => ({ applyOptions: jest.fn() }), panes: () => [], removePane: jest.fn(),
+      takeScreenshot: jest.fn(() => ({ toDataURL: () => "data:image/png;base64,AAAA" })),
+    };
+    charts.push(chart);
+    return chart;
+  });
 });
 
 const T = 1794556500;  // a 5-minute boundary
@@ -86,4 +103,94 @@ test("the live price is applied to the chart", async () => {
   await setup();
   expect(series.length).toBe(5);
   expect(series.some(item => item.update.mock.calls.some(([bar]) => bar.close === 8388))).toBe(true);
+});
+
+
+// ---- the full-screen chart (21 Dec 2026: every chart can be opened and explored, not only the Dow) ----------------
+
+const openChart = async name => {
+  fireEvent.click(screen.getByRole("button", { name: `Open ${name} chart` }));
+  const dialog = await screen.findByRole("dialog", { name: `${name} chart` });
+  if (name !== "Dow Futures") await within(dialog).findByTestId("chart-legend");   // candles loaded
+  return dialog;
+};
+const closeChart = async dialog => {
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close chart" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+};
+const detailChart = () => charts[charts.length - 1];
+
+test("every chart opens full screen with more candle sizes, chart types, indicators and the candle under the cursor", async () => {
+  const api = await setup();
+  DEFAULT_ORDER.forEach(id => expect(screen.getByRole("button", { name: `Open ${{ dow: "Dow Futures", "nifty-fut": "Nifty 50 Futures", banknifty: "Bank Nifty",
+    "india-vix": "India VIX", "crude-oil": "Crude Oil", "usd-inr": "USD / INR" }[id]} chart` })).toBeInTheDocument());
+  const dialog = await openChart("Nifty 50 Futures");
+  expect(dialog).toHaveTextContent("NFO:NIFTY26NOVFUT · Zerodha prices");
+  expect(within(dialog).getAllByRole("button").map(b => b.textContent)).toEqual(expect.arrayContaining(["1m", "3m", "5m", "10m", "15m", "30m", "1h", "1D"]));
+  fireEvent.click(within(dialog).getByRole("button", { name: "30m" }));
+  expect(api.candles).toHaveBeenLastCalledWith("nifty-fut", "30minute", expect.anything());
+  // The candle under the cursor (the latest one until the mouse moves).
+  expect(await within(dialog).findByTestId("chart-legend")).toHaveTextContent("O 100.00 H 101.00 L 99.00 C 100.50");
+  // Chart type: the price series is rebuilt as a line.
+  expect(detailChart().live.map(item => item.kind)).toContain("candlestick");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Line" }));
+  expect(detailChart().live.map(item => item.kind)).toContain("line");
+  expect(detailChart().live.map(item => item.kind)).not.toContain("candlestick");
+  // Indicators: RSI goes in its own pane; volume is offered only where there is traded volume.
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Indicators/ }));
+  expect(screen.getByRole("menuitem", { name: /Volume/ })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("menuitem", { name: /Volume/ })).toHaveTextContent("Not available: no traded volume for an index");
+  fireEvent.click(screen.getByRole("menuitem", { name: /RSI 14/ }));
+  expect(detailChart().live.some(item => item.pane === 1)).toBe(true);
+  expect(within(dialog).getByTestId("chart-legend")).toHaveTextContent("RSI 14 --");   // named in the readout; one candle is too few for a value
+  expect(JSON.parse(localStorage.getItem("samatryx-chart-detail"))).toEqual({ type: "line", indicators: ["volume", "rsi"] });
+  // Close returns to the six charts.
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  await closeChart(dialog);
+});
+
+test("horizontal lines: pick the tool, click the chart, and the line is kept for that chart", async () => {
+  await setup();
+  let dialog = await openChart("Crude Oil");
+  fireEvent.click(within(dialog).getByRole("button", { name: /Horizontal line/ }));
+  expect(within(dialog).getByRole("status")).toHaveTextContent("Click on the chart to place a horizontal line.");
+  act(() => { detailChart().clicks.forEach(handler => handler({ point: { x: 40, y: 120 }, time: T })); });
+  const price = detailChart().live[0];
+  expect(price.createPriceLine).toHaveBeenCalledWith(expect.objectContaining({ price: 25123.46 }));
+  expect(JSON.parse(localStorage.getItem("samatryx-chart-lines"))).toEqual({ "crude-oil": [25123.46] });
+  expect(within(dialog).getByRole("button", { name: /Horizontal line/ })).toHaveAttribute("aria-pressed", "false");   // one line per click of the tool
+  // Clicking the chart without the tool adds nothing.
+  act(() => { detailChart().clicks.forEach(handler => handler({ point: { x: 40, y: 150 } })); });
+  expect(JSON.parse(localStorage.getItem("samatryx-chart-lines"))["crude-oil"]).toHaveLength(1);
+  // A screenshot is a PNG of the chart.
+  const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save a picture of the chart" }));
+  expect(detailChart().takeScreenshot).toHaveBeenCalled();
+  expect(click).toHaveBeenCalledTimes(1);
+  click.mockRestore();
+  await closeChart(dialog);
+  // Opened again, the line is still there; Clear lines removes it.
+  dialog = await openChart("Crude Oil");
+  expect(detailChart().live[0].createPriceLine).toHaveBeenCalledWith(expect.objectContaining({ price: 25123.46 }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Clear lines (1)" }));
+  expect(JSON.parse(localStorage.getItem("samatryx-chart-lines"))).toEqual({ "crude-oil": [] });
+});
+
+test("the Dow chart opens full screen with TradingView's own tools", async () => {
+  await setup();
+  const dialog = await openChart("Dow Futures");
+  const frame = within(dialog).getByTitle("Dow futures chart (US30) from TradingView, full screen");
+  expect(frame.getAttribute("src")).toContain("hidesidetoolbar=0");
+  expect(frame.getAttribute("src")).toContain("withdateranges=1");
+  expect(within(dialog).queryByRole("button", { name: /^Indicators/ })).not.toBeInTheDocument();
+});
+
+test("time labels: the date where a new day starts, the clock inside a day", () => {
+  const nineFifteen = 1797824700;   // 09:15 IST
+  expect(tickText(nineFifteen, 2, "15minute")).toMatch(/^\d{1,2} [A-Z][a-z]{2}$/);
+  expect(tickText(nineFifteen, 3, "15minute")).toBe("09:15");
+  expect(tickText(nineFifteen, 3, "day")).toMatch(/^\d{1,2} [A-Z][a-z]{2}$/);
+  expect(timeText(nineFifteen, "15minute")).toMatch(/^\d{1,2} [A-Z][a-z]{2} 09:15$/);
+  expect(timeText(nineFifteen, "day")).toMatch(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
 });
