@@ -430,7 +430,7 @@ def expiry_report(request):
         day = dt.date.fromisoformat(request.GET.get("date") or now_ist().date().isoformat())
     except ValueError:
         return error("Select a valid date.")
-    return JsonResponse({"type": "success", **coach.expiry_report(user, index_key, day)})
+    return JsonResponse({"type": "success", **coach.expiry_report(user, index_key, day, now_ist())})
 
 
 @csrf_exempt

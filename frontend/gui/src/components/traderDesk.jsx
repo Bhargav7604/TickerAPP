@@ -236,7 +236,9 @@ function ExpiryTab({ api, overview }) {
       <label className="desk-inline">Expiry day<input type="date" value={date} onChange={event => setDate(event.target.value)} /></label>
     </div>
     {error && <p className="desk-error">{error}</p>}
-    {report && <div className="desk-grid">
+    {/* B6: before the official close the report is locked; no closing price is shown. */}
+    {report?.locked && <p className="desk-muted" role="status">{report.text}</p>}
+    {report && !report.locked && <div className="desk-grid">
       <div className="desk-card"><h2>What happened</h2><p>{report.market?.text || "No market data recorded for this day."}</p></div>
       <div className="desk-card"><h2>Alerts</h2><p>{report.alerts.text}</p></div>
       <div className="desk-card"><h2>You</h2><p>{report.you.text}</p></div>

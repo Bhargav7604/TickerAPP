@@ -138,6 +138,7 @@ def save_daily_levels(client=None, now=None, indices=None):
             if candle is None:
                 continue
             DailyLevel.objects.update_or_create(instrument=instrument, date=day, defaults={
+                "open": float(candle["open"]) if candle.get("open") is not None else None,
                 "high": float(candle["high"]), "low": float(candle["low"]), "close": float(candle["close"]), "source": SOURCE})
             checked(instrument, day, float(candle["high"]), float(candle["low"]), float(candle["close"]))
             saved += 1

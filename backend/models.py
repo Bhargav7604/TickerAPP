@@ -438,6 +438,7 @@ class DailyLevel(models.Model):
 
     instrument = models.CharField(max_length=40, help_text='"EXCHANGE:SYMBOL", e.g. "NSE:NIFTY 50".')
     date = models.DateField()
+    open = models.FloatField(null=True, blank=True, help_text="B6: the official spot open, for the expiry report.")
     high = models.FloatField()
     low = models.FloatField()
     close = models.FloatField()

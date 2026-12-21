@@ -141,3 +141,12 @@ test("the plan waits for the user's own stop and never suggests one", async () =
   fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "" } });
   expect(api.plan).toHaveBeenCalledTimes(1);
 });
+
+test("B6: before the official close the expiry report says so and shows no closing price", async () => {
+  const api = makeApi();
+  api.expiryReport = jest.fn(async () => ({ type: "success", date: "2026-12-29", index: "nifty", locked: true, text: "Live: report comes after market close" }));
+  await renderDesk(api);
+  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Expiry report" })); });
+  expect(screen.getByRole("status")).toHaveTextContent("Live: report comes after market close");
+  expect(screen.queryByText("What happened")).not.toBeInTheDocument();
+});

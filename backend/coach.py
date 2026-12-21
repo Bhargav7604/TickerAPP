@@ -281,16 +281,38 @@ def available_days(limit=30):
     return [day.isoformat() for day in days]
 
 
-def expiry_report(user, index_key, day):
-    rows = futures_day(index_key, day)
+REPORT_LOCKED = "Live: report comes after market close"
+
+
+def report_locked(day, now):
+    """B6: a day's report opens only after that day's official close (the cash close, IST, from the market calendar)."""
+    from .market_calendar import equity_session
+    if day > now.date():
+        return True
+    session = equity_session(day)
+    return bool(day == now.date() and session and now.time() < session[1])
+
+
+def official_day(index_key, day):
+    """B6: the official spot values of the day (B4's DailyLevel, saved from the exchange day candle after the close)."""
+    from .models import DailyLevel
+    from .price_store import spot_name
+    return DailyLevel.objects.filter(instrument=spot_name(index_key), date=day).first()
+
+
+def expiry_report(user, index_key, day, now=None):
+    now = now or dt.datetime.now(MARKET_TZ)
+    if report_locked(day, now):
+        return {"date": day.isoformat(), "index": index_key, "locked": True, "text": REPORT_LOCKED}
+    official = official_day(index_key, day)
     # A6: the user's own plain-fact alerts that day; no right or wrong marks.
     alerts = PriceAlertEvent.objects.filter(user=user, day=day, key__contains=f":{index_key}:").count()
     trades = [trade for trade in trades_on(user, day) if trade.index_key == index_key]
-    result = {"date": day.isoformat(), "index": index_key}
-    if rows:
-        prices = [row.index_level for row in rows]
-        result["market"] = {"open": prices[0], "high": max(prices), "low": min(prices), "close": prices[-1],
-                            "text": f"Opened at {prices[0]:,.0f}, moved between {min(prices):,.0f} and {max(prices):,.0f}, closed at {prices[-1]:,.0f}."}
+    result = {"date": day.isoformat(), "index": index_key, "locked": False}
+    if official:
+        moved = f"moved between {official.low:,.2f} and {official.high:,.2f}, closed at {official.close:,.2f}."
+        result["market"] = {"open": official.open, "high": official.high, "low": official.low, "close": official.close, "source": official.source,
+                            "text": (f"Opened at {official.open:,.2f}, {moved}" if official.open is not None else moved[0].upper() + moved[1:])}
     result["alerts"] = {"count": alerts, "text": f"{alerts} alert{'s' if alerts != 1 else ''} sent to you that day." if alerts else "No alerts that day."}
     done = closed(trades)
     pnl = sum(trade.pnl for trade in done)
