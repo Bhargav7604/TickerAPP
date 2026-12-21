@@ -111,12 +111,9 @@ export const inView = (st, segment = "all", cap = "all", picks = new Set()) =>
 export const segmentLabel = (segment, cap) => `${(SEGMENTS.find(([key]) => key === segment) || SEGMENTS[0])[1]}${cap === "all" ? "" : ` · ${cap} cap`}`;
 
 // ---- the Money Flow board ------------------------------------------------------------------------------------
+// Five checks. OI build-up and Delivery were taken off the board on 21 Dec 2026 (review video): not needed here.
 export const CONDS = [
   { id: "chg", name: "% Change", sub: "day movers", thr: 0.1, score: st => st.pc, fmt: v => fpc(v) },
-  { id: "oi", name: "OI Build-up", sub: "F&O · fresh positions", thr: 0.05, need: "open interest (F&O names only)",
-    score: st => !finite(st.oc) ? NaN : st.oc > 0 ? st.pc * Math.min(st.oc, 25) : 0, fmt: (v, st) => `OI ${withArrow(st.oc, `${st.oc >= 0 ? "+" : ""}${st.oc.toFixed(1)}%`, 1)}` },
-  { id: "del", name: "Delivery", sub: "cash · shares taken home", thr: 0.5, need: "delivery % (NSE publishes it after the close; Zerodha does not supply it)",
-    score: () => NaN, fmt: v => String(v) },
   { id: "vol", name: "Volume Surge", sub: "× normal pace", thr: 0.5, need: "average volume",
     score: st => finite(st.surge) ? (st.surge >= 1.5 ? Math.sign(st.pc || 1) * st.surge : 0) : NaN, fmt: v => `${Math.abs(v).toFixed(1)}×` },
   { id: "brk", name: "Breakout", sub: "vs previous day range", thr: 0, need: "yesterday's high and low",

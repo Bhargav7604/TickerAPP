@@ -1,20 +1,20 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
-import { FLOW_TAGS, analyse, breadthGroups, capRead, contributions, downLabel, flowRead, inView, readLine, scanSetups, sectorFlow,
-  moveOf, segmentLabel, upLabel, useBoard } from "../boardData";
+import { FLOW_TAGS, analyse, breadthGroups, capRead, downLabel, flowRead, inView, readLine, scanSetups, sectorFlow,
+  segmentLabel, upLabel, useBoard } from "../boardData";
 import { BoardMessage, BuildTag, DOWN, FilterBar, NameButton, Panel, Pct, SegBadges, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
-import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
+import { PageShell, StickyHead, mono } from "../ui/Glass";
 import { arrow, withArrow } from "../trend";
 
 const LOCK_KEY = "samatryx-flow-sector";
 const STRONG_CAP = 14;
-const LOG_CAP = 80;
 const SERIES_CAP = 500;
 const MAX_DOTS = 320;
 const FLOW_COLUMNS = "minmax(150px, 1.3fr) minmax(120px, 1.4fr) 70px 78px 56px 56px 64px 132px minmax(170px, 1.4fr)";
-const STRONG_COLUMNS = "minmax(0, 1.5fr) auto 40px 34px 64px minmax(0, 1fr)";
+// The name gets the room; its sector sits on a second line, so neither is cut short.
+const STRONG_COLUMNS = "minmax(0, 1fr) auto 40px 34px 64px";
 
 const clockOf = seconds => new Date((seconds || Date.now() / 1000) * 1000)
   .toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
@@ -104,13 +104,14 @@ function SectorsPanel({ A, lock, onLock, onHover }) {
         sx={{ all: "unset", boxSizing: "border-box", width: "100%", cursor: "pointer", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 66px 40px 28px",
           alignItems: "center", gap: 0.6, px: 0.6, py: 0.4, borderRadius: 1.5, fontSize: 12,
           bgcolor: on ? "action.selected" : "transparent", "&:hover, &:focus-visible": { bgcolor: "action.hover" } }}>
-        <Box component="span" sx={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontWeight: on ? 800 : 600 }}>{s.sector}</Box>
+        {/* A long sector name wraps onto a second line instead of being cut short. */}
+        <Box component="span" sx={{ minWidth: 0, overflowWrap: "anywhere", lineHeight: 1.25, fontWeight: on ? 800 : 600 }}>{s.sector}</Box>
         <Box component="span" data-sector-split sx={{ textAlign: "right", whiteSpace: "nowrap", fontSize: 11, ...mono }}>
           <Box component="span" sx={{ color: UP }}>{s.bull}▲</Box> <Box component="span" sx={{ color: DOWN }}>{s.bear}▼</Box>{" "}
           <Box component="span" sx={{ color: "text.secondary" }}>{s.neutral}·</Box>
         </Box>
         <DivergingBar value={s.net} max={top} />
-        <Box component="span" sx={{ ...mono, textAlign: "right", fontWeight: 800, color: toneColor(s.net) }}>{withArrow(s.net, `${s.net > 0 ? "+" : ""}${s.net}`, 0)}</Box>
+        <Box component="span" sx={{ ...mono, textAlign: "right", whiteSpace: "nowrap", fontWeight: 800, color: toneColor(s.net) }}>{withArrow(s.net, `${s.net > 0 ? "+" : ""}${s.net}`, 0)}</Box>
       </Box>;
     }) : <Typography variant="body2" color="text.secondary">No names in view.</Typography>}
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
@@ -185,55 +186,6 @@ function BreadthPanel({ stocks, unpriced }) {
   </Panel>;
 }
 
-function MoversPanel({ snapshot, indexKey, onIndex, onPick }) {
-  const C = contributions(indexKey, snapshot);
-  const label = indexKey === "SENSEX" ? "SENSEX" : "NIFTY";
-  const max = Math.max(1e-9, ...C.list.map(x => Math.abs(x.pts)));
-  const up = C.list.filter(x => x.pts > 0).sort((a, b) => b.pts - a.pts).slice(0, 5);
-  const down = C.list.filter(x => x.pts < 0).sort((a, b) => a.pts - b.pts).slice(0, 5);
-  const row = x => <Box key={x.st.sym} sx={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 58px 64px", gap: 0.5, alignItems: "center", fontSize: 12, py: 0.35 }}>
-    <Box sx={{ minWidth: 0, display: "flex", gap: 0.5, alignItems: "baseline" }}>
-      <NameButton st={x.st} onPick={onPick} />
-      {Number.isFinite(x.weight) && <Box component="span" sx={{ color: "text.secondary", fontSize: 10.5 }}>{x.weight.toFixed(1)}%</Box>}
-    </Box>
-    <Pct value={x.st.pc} sx={{ textAlign: "right" }} />
-    <Box component="span" sx={{ ...mono, textAlign: "right", fontWeight: 800, color: toneColor(x.pts) }}>{withArrow(x.pts, `${x.pts >= 0 ? "+" : ""}${x.pts.toFixed(1)}`, 1)} pts</Box>
-    <Box sx={{ position: "absolute", left: 0, bottom: 0, height: 2, width: `${Math.abs(x.pts) / max * 100}%`, bgcolor: x.pts >= 0 ? UP : DOWN, opacity: 0.6 }} />
-  </Box>;
-  const index = C.index;
-  const moved = index && Number.isFinite(index.ltp) && Number.isFinite(index.prev) ? index.ltp - index.prev : NaN;
-  return <Panel title="Who moves the index" aria-label="Who moves the index"
-    actions={<Segmented label="Index for contributions" value={indexKey} onChange={onIndex} options={[["NIFTY", "NIFTY"], ["SENSEX", "SENSEX"]]} />}>
-    {!C.list.length ? <Typography variant="body2" color="text.secondary">
-      No {label} stock weights yet. They are refitted from Zerodha minute prices each trading morning.
-    </Typography> : <>
-      <Box sx={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 1, fontSize: 12, mb: 0.75 }}>
-        <span>{label} <Pct value={index?.pc} sx={{ fontWeight: 800 }} />{Number.isFinite(moved) && <Box component="span" sx={{ color: "text.secondary" }}> ({moved >= 0 ? "+" : ""}{moved.toFixed(0)} pts)</Box>}</span>
-        <span><Box component="span" sx={{ color: UP }}>{C.list.filter(x => moveOf(x.st) === "up").length}</Box> up · <Box component="span" sx={{ color: DOWN }}>{C.list.filter(x => moveOf(x.st) === "down").length}</Box> down</span>
-      </Box>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", xl: "1fr" }, gap: 1 }}>
-        <Box><Typography sx={{ fontSize: 10.5, fontWeight: 800, color: UP, mb: 0.25 }}>▲ PUSHING UP</Typography>{up.length ? up.map(row) : <Typography variant="caption" color="text.secondary">—</Typography>}</Box>
-        <Box><Typography sx={{ fontSize: 10.5, fontWeight: 800, color: DOWN, mb: 0.25 }}>▼ DRAGGING DOWN</Typography>{down.length ? down.map(row) : <Typography variant="caption" color="text.secondary">—</Typography>}</Box>
-      </Box>
-    </>}
-    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>points = fitted index weight × stock move · click a name for its card</Typography>
-  </Panel>;
-}
-
-function SignalLog({ log, nAvail, onPick }) {
-  return <Panel title="Signal log" note="newest first" aria-label="Signal log">
-    <Box sx={{ maxHeight: 190, overflowY: "auto", fontSize: 12 }}>
-      {log.length ? log.slice(0, 40).map((entry, i) => entry.act === "view"
-        ? <Box key={i} sx={{ color: "text.secondary", py: 0.2 }}>{entry.t} — view switched to {entry.view} —</Box>
-        : <Box key={i} sx={{ display: "flex", gap: 1, py: 0.2 }}>
-          <Box component="span" sx={{ color: "text.secondary", ...mono }}>{entry.t}</Box>
-          <span><NameButton st={{ sym: entry.sym }} onPick={onPick} sx={{ color: entry.side === "bull" ? UP : DOWN }} /> {entry.act} the {entry.side === "bull" ? "checks up" : "checks down"} list{entry.act === "joined" ? ` (${entry.n}/${nAvail})` : ""}</span>
-        </Box>)
-        : <Typography variant="body2" color="text.secondary">Changes in the two checks lists will appear here.</Typography>}
-    </Box>
-  </Panel>;
-}
-
 function DayChart({ series, need }) {
   const theme = useMuiTheme();
   const max = Math.max(3, ...series.map(x => Math.max(x.b, x.s)));
@@ -259,7 +211,7 @@ function StrongTable({ side, A, lock, onPick, onHover }) {
   const title = <Box component="span" sx={{ color: bull ? UP : DOWN, fontWeight: 900, letterSpacing: 1 }}>{bull ? `▲ ${upLabel(A)}` : `▼ ${downLabel(A)}`}</Box>;
   return <Panel title={title} aria-label={bull ? upLabel(A) : downLabel(A)} note={`${list.length} names · ${A.need}+ of ${A.nAvail} conditions`}>
     <Box sx={{ display: "grid", gridTemplateColumns: STRONG_COLUMNS, gap: 1, fontSize: 10.5, color: "text.secondary", fontWeight: 700, textTransform: "uppercase", pb: 0.5, borderBottom: 1, borderColor: "divider" }}>
-      <span>Name</span><span>Agree</span><span>N</span><span>Build</span><Box component="span" sx={{ textAlign: "right" }}>Chg</Box><span>Sector</span>
+      <span>Name · sector</span><span>Agree</span><span>N</span><span>Build</span><Box component="span" sx={{ textAlign: "right" }}>Chg</Box>
     </Box>
     <Box role="list" aria-label={bull ? "Names with checks up" : "Names with checks down"}>
     {list.length ? list.slice(0, STRONG_CAP).map(st => {
@@ -269,7 +221,10 @@ function StrongTable({ side, A, lock, onPick, onHover }) {
         onMouseEnter={() => onHover({ sym: st.sym })} onMouseLeave={() => onHover(null)}
         sx={{ display: "grid", gridTemplateColumns: STRONG_COLUMNS, gap: 1, alignItems: "center", fontSize: 12.5, py: 0.45, px: 0.25,
           borderBottom: 1, borderColor: "divider", bgcolor: traced ? "action.selected" : "transparent", "&:hover": { bgcolor: "action.hover" } }}>
-        <Box sx={{ minWidth: 0, display: "flex", alignItems: "center" }}><NameButton st={st} onPick={onPick} /><SegBadges st={st} /></Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: 0.25 }}><NameButton st={st} onPick={onPick} /><SegBadges st={st} /></Box>
+          <Box sx={{ color: "text.secondary", fontSize: 11.5, lineHeight: 1.3 }}>{st.sector}</Box>
+        </Box>
         <Box component="span" sx={{ display: "inline-flex", gap: "3px" }}>
           {available.map(cond => <Box key={cond.id} component="i" title={`${cond.name}: ${M.has(cond.id) ? `in the ${side} list` : "not in the list"}`}
             sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: M.has(cond.id) ? (bull ? UP : DOWN) : "transparent", border: 1,
@@ -278,7 +233,6 @@ function StrongTable({ side, A, lock, onPick, onHover }) {
         <Box component="span" sx={mono}>{M.size}/{A.nAvail}</Box>
         <BuildTag code={st.b} />
         <Pct value={st.pc} sx={{ textAlign: "right", fontWeight: 700 }} />
-        <Box component="span" sx={{ color: "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{st.sector}</Box>
       </Box>;
     }) : <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>No name is in enough {side} lists yet.</Typography>}
     </Box>
@@ -341,12 +295,10 @@ export default function MoneyFlow({ api }) {
   const [pick, setPick] = useState(null);
   const [lock, setLock] = useState(null);
   const [hover, setHover] = useState(null);
-  const [indexKey, setIndexKey] = useState("NIFTY");
-  const [log, setLog] = useState([]);
   const [series, setSeries] = useState([]);
   const [paths, setPaths] = useState([]);
   const board = useRef(null);
-  const tracking = useRef({ prev: null, view: null, at: null });
+  const tracking = useRef({ at: null });
 
   useEffect(() => {
     let sector = null;
@@ -364,30 +316,14 @@ export default function MoneyFlow({ api }) {
   const view = segmentLabel(filter.segment, filter.cap);
   const clock = clockOf(snapshot?.asOf);
 
-  // Who joined or dropped out of the strong lists, and how many there were, at each new snapshot.
+  // How many names had enough checks up and down at each new snapshot, for the day chart.
   useEffect(() => {
     if (!snapshot) return;
     const state = tracking.current;
     const stamp = `${snapshot.asOf}|${view}`;
     if (state.at === stamp) return;
-    const t = clockOf(snapshot.asOf);
-    const entries = [];
-    if (state.view !== null && state.view !== view) {
-      entries.push({ t, act: "view", view });
-      state.prev = null;
-    }
-    const current = { bull: new Set(A.strongB.map(st => st.sym)), bear: new Set(A.strongS.map(st => st.sym)) };
-    if (state.prev) {
-      ["bull", "bear"].forEach(side => {
-        current[side].forEach(sym => { if (!state.prev[side].has(sym)) entries.push({ t, sym, side, act: "joined", n: A.mem[sym][side].size }); });
-        state.prev[side].forEach(sym => { if (!current[side].has(sym)) entries.push({ t, sym, side, act: "dropped out of" }); });
-      });
-    }
-    state.prev = current;
-    state.view = view;
     state.at = stamp;
-    if (entries.length) setLog(previous => [...entries.reverse(), ...previous].slice(0, LOG_CAP));
-    setSeries(previous => [...previous, { b: current.bull.size, s: current.bear.size }].slice(-SERIES_CAP));
+    setSeries(previous => [...previous, { b: A.strongB.length, s: A.strongS.length }].slice(-SERIES_CAP));
   }, [snapshot, A, view]);
 
   const remeasure = useCallback(() => {
@@ -416,7 +352,7 @@ export default function MoneyFlow({ api }) {
           <StatusChip snapshot={snapshot} error={error} />
         </Stack>
         <Typography variant="body2" color="text.secondary">
-          Where the money is going: sectors → seven signal lists → names most lists agree on · as of {fullClock(snapshot?.asOf)} IST
+          Where the money is going: sectors → {A.conds.length} signal lists → names most lists agree on · as of {fullClock(snapshot?.asOf)} IST
         </Typography>
       </Box>
       {lock && <Chip label={`Tracing ${lock.sector}`} onDelete={() => setLock(null)} color="warning" variant="outlined" size="small" />}
@@ -433,10 +369,11 @@ export default function MoneyFlow({ api }) {
         <Box component="span" sx={{ color: A.strongS.length ? DOWN : "text.primary" }}>{read.bears}</Box>{" "}{read.tape}</Typography>
     </Box>
 
-    {/* Four columns with room for the flow lines only on wide screens (the sidebar takes up to 240px); two below that. */}
-    <Box ref={board} sx={{ position: "relative", display: "grid", alignItems: "start", rowGap: 1.5, columnGap: { xs: 1.5, xl: 6 },
+    {/* Four columns with room for the flow lines only on wide screens (the sidebar takes up to 252px); two below that.
+        Narrower gaps leave the checks lists on the right enough room to show names and sectors in full on a laptop. */}
+    <Box ref={board} sx={{ position: "relative", display: "grid", alignItems: "start", rowGap: 1.5, columnGap: { xs: 1.5, xl: 4 },
       gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))",
-        xl: "minmax(220px, 270px) minmax(300px, 360px) minmax(220px, 260px) minmax(380px, 1fr)" } }}>
+        xl: "minmax(220px, 270px) minmax(300px, 360px) minmax(220px, 260px) minmax(400px, 1fr)" } }}>
       <FlowLines paths={paths} highlight={highlight} />
       <Box sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
         <SectorsPanel A={A} lock={lock} onLock={setLock} onHover={setHover} />
@@ -456,8 +393,6 @@ export default function MoneyFlow({ api }) {
           <Typography sx={{ ...mono, fontSize: 22, fontWeight: 900, color: "text.secondary" }}>{A.leaning.neutral}</Typography>
         </Box>
         <BreadthPanel stocks={rows} unpriced={unpricedRows} />
-        <MoversPanel snapshot={snapshot || { idx: {}, bySym: {}, weights: {} }} indexKey={indexKey} onIndex={setIndexKey} onPick={setPick} />
-        <SignalLog log={log} nAvail={A.nAvail} onPick={setPick} />
         <DayChart series={series} need={A.need} />
       </Stack>
       <Stack spacing={1.25} sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
@@ -469,7 +404,7 @@ export default function MoneyFlow({ api }) {
     <SectorFlowTable flows={flows} lock={lock} onLock={setLock} onPick={setPick} />
 
     <Typography component="footer" variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
-      view: {view} · rule: top {A.TOPN} per condition · OI build-up applies to F&O names · a name in {A.need}+ bull lists (and fewer bear lists) has
+      view: {view} · rule: top {A.TOPN} per condition · a name in {A.need}+ bull lists (and fewer bear lists) has
       {" "}{upLabel(A)}, same for down · green bull · red bear · hover a name to trace its path · click a name for its card · information only, not investment advice
     </Typography>
 

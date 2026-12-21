@@ -32,8 +32,9 @@ test("filters by segment and cap", () => {
 test("the board ranks names into bull and bear lists and finds strong names", () => {
   const { stocks } = snapshot();
   const A = analyse(stocks);
-  expect(A.conds.map(c => [c.id, c.avail])).toEqual([["chg", true], ["oi", true], ["del", false], ["vol", true], ["brk", true], ["vwap", true], ["mom", true]]);
-  expect([A.nAvail, A.need, A.TOPN]).toEqual([6, 3, 10]);
+  // Five checks: OI build-up and Delivery are no longer on the board (21 Dec 2026 review).
+  expect(A.conds.map(c => [c.id, c.avail])).toEqual([["chg", true], ["vol", true], ["brk", true], ["vwap", true], ["mom", true]]);
+  expect([A.nAvail, A.need, A.TOPN]).toEqual([5, 3, 10]);
   expect(A.strongB.length).toBeGreaterThan(0);
   expect(A.strongS.length).toBeGreaterThan(0);
   A.strongB.forEach(st => expect(A.mem[st.sym].bull.size).toBeGreaterThanOrEqual(3));
@@ -52,7 +53,7 @@ test("the board ranks names into bull and bear lists and finds strong names", ()
   // A5: no "strong bulls / strong bears"; the lists are named by their checks.
   expect(`${line.bulls} ${line.bears}`).not.toMatch(/strong/i);
   expect(line.bulls).toMatch(new RegExp(`^(${A.need} or more checks up: led by |No name has ${A.need} or more checks up\\.)`));
-  expect(CONDS.find(c => c.id === "del").need).toMatch(/Zerodha/);
+  expect(CONDS.map(c => c.name)).toEqual(["% Change", "Volume Surge", "Breakout", "VWAP Position", "Momentum"]);
 });
 
 test("sector flow, mood, movers and breadth", () => {

@@ -33,7 +33,7 @@ async function renderPage(api = makeApi()) {
   return api;
 }
 
-test("shows the read line, sectors, seven conditions with delivery off, tunnels and strong tables", async () => {
+test("shows the read line, sectors, five conditions, tunnels and strong tables", async () => {
   const api = await renderPage();
   expect(api.scanner).toHaveBeenCalledWith(3, expect.anything());
   const A = analyse(decoded().stocks);
@@ -44,7 +44,7 @@ test("shows the read line, sectors, seven conditions with delivery off, tunnels 
   expect(sectors).toHaveLength(A.sectors.length);
   expect(sectors[0]).toHaveTextContent(A.sectors[0].sector);
   CONDS.forEach(cond => expect(screen.getByRole("region", { name: cond.name })).toBeInTheDocument());
-  expect(screen.getByRole("region", { name: "Delivery" })).toHaveTextContent(/Off: needs delivery %/);
+  expect(screen.getByText(/sectors → 5 signal lists →/)).toBeInTheDocument();
   const change = screen.getByRole("region", { name: "% Change" });
   expect(change).toHaveTextContent(`BULLS ${A.conds[0].bulls.length}`);
   expect(within(change).getByRole("button", { name: A.conds[0].bTop[0].st.sym })).toBeInTheDocument();
@@ -61,6 +61,7 @@ test("shows the read line, sectors, seven conditions with delivery off, tunnels 
   expect(bulls).toHaveLength(Math.min(14, A.strongB.length));
   expect(bulls[0]).toHaveAccessibleName(A.strongB[0].sym);
   expect(bulls[0]).toHaveTextContent(`${A.mem[A.strongB[0].sym].bull.size}/${A.nAvail}`);
+  expect(bulls[0]).toHaveTextContent(A.strongB[0].sector);   // the sector is shown in full under the name
   expect(within(screen.getByRole("list", { name: "Names with checks down" })).getAllByRole("listitem")).toHaveLength(Math.min(14, A.strongS.length));
   expect(screen.getByRole("region", { name: "Market breadth" })).toHaveTextContent("Sensex 30");
   expect(screen.getByText(/rule: top 10 per condition/)).toBeInTheDocument();
@@ -80,18 +81,15 @@ test("the segment filter narrows the board and is remembered", async () => {
   expect(breadth.getAllByTitle(/^\d+ up, \d+ flat, \d+ down$/)[0]).toHaveAttribute("title", "12 up, 0 flat, 18 down");   // B8: one rule, unchanged = exactly equal to yesterday's close
   expect(breadth.queryByText("Mid cap")).not.toBeInTheDocument();
   expect(screen.getByRole("region", { name: "What the board sees" })).toHaveTextContent("Viewing Sensex 30:");
-  expect(screen.getByRole("region", { name: "Signal log" })).toHaveTextContent("view switched to Sensex 30");
   expect(JSON.parse(localStorage.getItem("samatryx-board-filter"))).toEqual({ segment: "sx", cap: "all" });
 });
 
-test("who moves the index switches between NIFTY and SENSEX", async () => {
+test("OI build-up, Delivery, Who moves the index and the Signal log are not on the page (21 Dec 2026 review)", async () => {
   await renderPage();
-  const panel = screen.getByRole("region", { name: "Who moves the index" });
-  expect(panel).toHaveTextContent("▲ PUSHING UP");
-  expect(panel).toHaveTextContent(/pts/);
-  expect(within(panel).getByRole("button", { name: "NIFTY" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(within(panel).getByRole("button", { name: "SENSEX" }));
-  expect(panel).toHaveTextContent("No SENSEX stock weights yet");
+  ["OI Build-up", "Delivery", "Who moves the index", "Signal log"].forEach(name =>
+    expect(screen.queryByRole("region", { name })).not.toBeInTheDocument());
+  expect(screen.queryByText(/OI build-up applies/)).not.toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "The day" })).toBeInTheDocument();
 });
 
 test("clicking a strong name opens its stock card", async () => {
