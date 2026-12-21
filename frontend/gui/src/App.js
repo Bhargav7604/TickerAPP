@@ -329,7 +329,7 @@ class App extends Component {
 
     } else if (json.type === "PlanRequired") {
       // C2: the plan has ended. Stay signed in and open the plans page instead of signing out.
-      if (!this.state.planRequired) this.setState({ planRequired: true });
+      if (!this.state.planRequired) { this.stopMarketData(); this.setState({ planRequired: true }); }
       return json
 
     } else {
@@ -376,6 +376,13 @@ class App extends Component {
     this.stopAccountSync?.();
     this.stopAccountSync = startAccountSync(this.request, user.username, snapshot);
     this.setState({ accountReady: true });
+    // Live data starts once the terminal opens: on the plan and WhatsApp steps the server would refuse it (402).
+    if (!user.planRequired && !user.community?.required) this.startDashboardData();
+  }
+
+  // The plan step or the WhatsApp step has finished: the terminal opens and its live data starts.
+  openTerminal = () => {
+    this.setState({ planRequired: false, accountView: false, community: NO_COMMUNITY });
     this.startDashboardData();
   }
 
@@ -390,10 +397,13 @@ class App extends Component {
   handleHashChange = () => this.setState({ legalPage: legalPageFromHash() });
 
   // A coupon was applied (plan step, or Plans in the terminal): the terminal opens, after the WhatsApp step if it has one.
-  handleCoupon = reply => this.setState({ planRequired: false, accountView: false, community: reply?.community || NO_COMMUNITY,
-    accessUntilText: reply?.accessUntilText || "" });
+  handleCoupon = reply => {
+    const community = reply?.community || NO_COMMUNITY;
+    this.setState({ planRequired: false, accountView: false, community, accessUntilText: reply?.accessUntilText || "" });
+    if (!community.required) this.startDashboardData();
+  }
 
-  handleCommunityDone = () => this.setState({ community: NO_COMMUNITY });
+  handleCommunityDone = () => this.openTerminal();
 
   componentWillUnmount = () => {
     window.removeEventListener("hashchange", this.handleHashChange);
@@ -591,7 +601,11 @@ class App extends Component {
       // The same check carries the feature switches (A1), so a switch change reaches open screens within seconds.
       Promise.resolve(this.request("current-user/", "GET", null, true, false)).then(json => {
         setSwitches(json?.switches);
-        if (json?.type === "success" && Boolean(json.planRequired) !== this.state.planRequired) this.setState({ planRequired: Boolean(json.planRequired) });
+        if (json?.type === "success" && Boolean(json.planRequired) !== this.state.planRequired) {
+          if (json.planRequired) { this.stopMarketData(); this.setState({ planRequired: true }); }
+          else if (!this.state.community.required) this.openTerminal();   // paid or renewed from another device
+          else this.setState({ planRequired: false });
+        }
       }).catch(() => {});
     }, AUTH_CHECK_INTERVAL_MS);
   }
@@ -1213,7 +1227,7 @@ class App extends Component {
 
     } else if (this.state.planRequired && !this.state.accountView) {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading…</div>}>
-        <ChoosePlan api={this.accountApi} email={this.state.email} onPaid={() => this.setState({ planRequired: false })} onCoupon={this.handleCoupon}
+        <ChoosePlan api={this.accountApi} email={this.state.email} onPaid={this.openTerminal} onCoupon={this.handleCoupon}
           onAccount={() => { window.location.hash = "settings"; this.setState({ accountView: true }); }} onLogout={this.handleLogout} />
       </Suspense>;
 
@@ -1221,7 +1235,7 @@ class App extends Component {
       page = <MainPage
         showGuide
         planRequired={this.state.planRequired}
-        onPlanChange={() => this.setState({ planRequired: false })}
+        onPlanChange={this.openTerminal}
         onCoupon={this.handleCoupon}
         request={this.request}
         URL={this.URL}

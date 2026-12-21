@@ -313,7 +313,15 @@ class JoinWithCouponTests(ApiCase):
         reply = self.post("/api/plans/coupon/", {"code": "no group"}, headers).json()
         self.assertEqual(reply["community"], {"required": False, "link": ""})
 
+    def test_launch_plans_come_with_the_release(self):
+        # Migration 0045: ₹1,999 a month, or ₹1,500 a month for 12 months, both excluding GST.
+        cards = self.client.get("/api/plans/public/").json()["plans"]
+        self.assertEqual([(card["name"], card["monthlyPrice"], card["months"], card["price"], card["periodDays"], card["ribbon"]) for card in cards],
+                         [("Monthly", 1999.0, 1, 2358.82, 30, ""), ("12 months", 1500.0, 12, 21240.0, 365, "Best value")])
+        self.assertEqual(cards[1]["features"][0], "Everything in Monthly")
+
     def test_pricing_cards_from_admin_with_gst_worked_out(self):
+        Plan.objects.all().delete()                                                   # the launch plans from migration 0045
         Plan.objects.create(name="Go Annual", monthly_price="999.00", months=12, features="Market mood\n\nOI analysis \n", ribbon="Best value")
         Plan.objects.create(name="Hidden", price="1.00", active=False)
         cards = self.client.get("/api/plans/public/").json()["plans"]                # no sign-in needed

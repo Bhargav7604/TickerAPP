@@ -9,8 +9,10 @@ test("C2: with payments off the plans show and the pay button stays off", async 
   render(<Plans api={{ plans: jest.fn(async () => page(false)) }} />);
   expect(await screen.findByText("Online payment opens soon. If you have a coupon, you can start now.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Payment opens soon" })).toBeDisabled();
-  expect(screen.getByText("₹499.00")).toBeInTheDocument();
-  expect(screen.getByText("for 30 days, including GST")).toBeInTheDocument();
+  const card = screen.getByRole("article", { name: "Monthly plan" });
+  expect(card).toHaveTextContent("₹499.00");
+  expect(card).toHaveTextContent("for 30 days");
+  expect(card).toHaveTextContent("Including GST");
 });
 
 test("pricing cards show the monthly price excluding GST, the months, the features and the ribbon", async () => {
@@ -18,13 +20,30 @@ test("pricing cards show the monthly price excluding GST, the months, the featur
     features: ["Live option chain", "Price alerts"], ribbon: "Best value" };
   render(<Plans api={{ plans: jest.fn(async () => ({ ...page(true), plans: [plan] })) }} />);
   const card = await screen.findByRole("article", { name: "Annual plan" });
-  expect(card).toHaveTextContent("₹999/ Month");
-  expect(card).toHaveTextContent("(Excluding GST)");
+  expect(card).toHaveTextContent("₹999");
+  expect(card).toHaveTextContent("/ month");
+  expect(card).toHaveTextContent("Excluding GST");
   expect(card).toHaveTextContent("For 12 Months");
   expect(card).toHaveTextContent("Live option chain");
   expect(card).toHaveTextContent("Best value");
   expect(card).toHaveTextContent("₹14,145.84 charged every 12 months, including GST.");
   expect(screen.getByRole("button", { name: "Subscribe" })).toBeEnabled();
+});
+
+test("the 12-month card says what it saves against the monthly price (₹1,999 against ₹1,500 a month)", async () => {
+  const plans = [
+    { id: 1, name: "Monthly", price: 2358.82, periodDays: 30, description: "", monthlyPrice: 1999, months: 1, features: [], ribbon: "" },
+    { id: 2, name: "12 months", price: 21240, periodDays: 365, description: "", monthlyPrice: 1500, months: 12, features: [], ribbon: "Best value" },
+  ];
+  render(<Plans api={{ plans: jest.fn(async () => ({ ...page(false), plans })) }} />);
+  const yearly = await screen.findByRole("article", { name: "12 months plan" });
+  expect(yearly).toHaveTextContent("₹1,500");
+  expect(yearly).toHaveTextContent("Save ₹5,988 a year");
+  expect(yearly).toHaveTextContent("₹21,240.00 charged every 12 months, including GST.");
+  const monthly = screen.getByRole("article", { name: "Monthly plan" });
+  expect(monthly).toHaveTextContent("₹1,999");
+  expect(monthly).not.toHaveTextContent("Save");
+  expect(monthly).toHaveTextContent("₹2,358.82 charged every month, including GST.");
 });
 
 test("a coupon code is sent once and its reply reaches the app", async () => {

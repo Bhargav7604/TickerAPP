@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { GlassCard, PageHeader, PageShell } from "../ui/Glass";
 import { formatDate } from "../dates";
-import { CouponBox, PlanGrid, pillButton } from "./pricing";
+import { CouponBox, PlanGrid } from "./pricing";
 
 const inr = value => `₹${Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -45,10 +45,8 @@ export default function Plans({ api, planRequired, onPaid, onCoupon, newAccount 
     <Box sx={{ mb: 3 }}>
       <PlanGrid plans={data?.plans || []}
         empty={data ? <Typography color="text.secondary" sx={{ textAlign: "center", py: 2 }}>Plans will be announced soon.</Typography> : null}
-        action={plan => <Button variant="contained" sx={pillButton} disabled={!data.payments}
-          onClick={async () => { const reply = await act(() => api.subscribe(plan.id)); if (reply) onPaid?.(); }}>
-          {data.payments ? "Subscribe" : "Payment opens soon"}
-        </Button>} />
+        action={plan => ({ label: data.payments ? "Subscribe" : "Payment opens soon", disabled: !data.payments,
+          onClick: async () => { const reply = await act(() => api.subscribe(plan.id)); if (reply) onPaid?.(); } })} />
     </Box>
     {api?.coupon && <Box sx={{ mb: 3 }}>
       <CouponBox api={api} onApplied={reply => { setMessage(reply.message); onCoupon?.(reply); }} />

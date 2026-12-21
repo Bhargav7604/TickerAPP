@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "@mui/material";
 import { ArrowRight, Bell, ChartCandlestick, ChevronLeft, ChevronRight, Gauge, Layers, MessageCircle, ShieldCheck, Sparkles, Users } from "lucide-react";
 import logoOnDark from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
 import { NavyArea } from "../theme";
 import { LegalFooter } from "./legal";
-import { PlanGrid, pillButton } from "./pricing";
+import { PlanGrid } from "./pricing";
 import "./landing.css";
 
 // 21 Dec 2026: the page visitors see before signing in. A 3D hero with a live-looking (drawn, not real) chart, motion
@@ -231,6 +230,286 @@ const STEPS = [
 
 const MARQUEE = ["NIFTY", "BANKNIFTY", "SENSEX", "Option chain", "Straddles", "Money flow", "Index stocks", "Live charts", "Price alerts", "Session phases", "Put–call ratio", "VWAP"];
 
+
+/* ---------- animated counters ---------- */
+function CountUp({ to, suffix = "" }) {
+  const ref = useRef(null);
+  const [shown, setShown] = useState(to);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver !== "function" || reducedMotion()) return undefined;
+    let frame = 0;
+    setShown(0);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      const start = performance.now();
+      const step = time => {
+        const progress = Math.min(1, (time - start) / 1300);
+        setShown(Math.round(to * (1 - (1 - progress) ** 3)));
+        if (progress < 1) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    }, { threshold: 0.5 });
+    observer.observe(node);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [to]);
+  return <span ref={ref}><span aria-hidden="true">{shown}{suffix}</span><span className="lp-sr">{to}{suffix}</span></span>;
+}
+
+const STATS = [[3, "", "indices: NIFTY, BANKNIFTY, SENSEX"], [13, "", "checks behind every market light"], [8, "", "candle sizes, 1 minute to 1 day"], [3, " min", "between open interest updates"]];
+
+/** Cards that lean towards the pointer, with a soft light where it points. */
+const tilt = (strength = 8) => ({
+  onPointerMove: event => {
+    if (reducedMotion()) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width;
+    const y = (event.clientY - box.top) / box.height;
+    event.currentTarget.style.setProperty("--ry", `${(x - 0.5) * strength}deg`);
+    event.currentTarget.style.setProperty("--rx", `${(0.5 - y) * strength}deg`);
+    event.currentTarget.style.setProperty("--mx", `${x * 100}%`);
+    event.currentTarget.style.setProperty("--my", `${y * 100}%`);
+  },
+  onPointerLeave: event => { event.currentTarget.style.removeProperty("--ry"); event.currentTarget.style.removeProperty("--rx"); },
+});
+
+/* ---------- "How to use Samatryx": a 3D presentation, one slide per tool ---------- */
+function MockDashboard() {
+  return <div className="mk mk-dash">
+    <div className="mk-panel mk-gauge-box">
+      <small>Market mood</small>
+      <svg viewBox="0 0 120 70" className="mk-gauge" aria-hidden="true">
+        <path d="M10 62 A50 50 0 0 1 110 62" className="mk-arc" />
+        <path d="M10 62 A50 50 0 0 1 110 62" className="mk-arc-fill" />
+        <line x1="60" y1="62" x2="60" y2="22" className="mk-needle" />
+        <circle cx="60" cy="62" r="5" fill="#F2F5FA" />
+      </svg>
+      <b>Neutral / range</b>
+    </div>
+    <div className="mk-panel">
+      <small>Sector heatmap</small>
+      <div className="mk-heat">{["+1.2", "+0.8", "−0.4", "+2.1", "−1.1", "+0.3", "+0.9", "−0.2", "+1.6"].map((value, index) =>
+        <i key={index} className={value.startsWith("−") ? "dn" : "up"} style={{ "--i": index }}>{value}%</i>)}</div>
+    </div>
+  </div>;
+}
+
+function MockIndices() {
+  const levels = [["R3", 26310], ["R2", 26220], ["R1", 26140], ["P", 26017], ["S1", 25935], ["S2", 25860], ["S3", 25770]];
+  return <div className="mk mk-idx">
+    <div className="mk-panel mk-light-box">
+      <small>NIFTY · market light</small>
+      <div className="mk-light"><i /><i /><i className="on" /></div>
+      <b className="lp-green">Signals mostly agree</b>
+      <span className="mk-spot lp-mono">NIFTY 26,105.90</span>
+      <span className="mk-fut lp-mono">NIFTY FUT DEC 26,180.00</span>
+    </div>
+    <div className="mk-panel mk-ladder">
+      <small>Daily levels</small>
+      {levels.map(([name, value], index) => <div key={name} className={`mk-lvl${name === "P" ? " p" : ""}`} style={{ "--i": index }}><span>{name}</span><span className="lp-mono">{value.toLocaleString("en-IN")}</span></div>)}
+      <div className="mk-marker"><span>Between S1 and R1</span></div>
+    </div>
+  </div>;
+}
+
+function MockOptions() {
+  const rows = [[25900, 38, 82], [25950, 46, 64], [26000, 72, 95], [26050, 58, 51], [26100, 88, 40], [26150, 64, 28], [26200, 96, 22]];
+  return <div className="mk mk-oi">
+    <div className="mk-panel">
+      <small>Open interest by strike · NIFTY 29 Dec</small>
+      <div className="mk-oi-rows">{rows.map(([strike, call, put], index) => <div key={strike} className="mk-oi-row" style={{ "--i": index }}>
+        <span className="mk-bar call" style={{ "--w": `${call}%` }} /><b className="lp-mono">{strike}</b><span className="mk-bar put" style={{ "--w": `${put}%` }} />
+      </div>)}</div>
+      <div className="mk-legend"><span><i className="call" />Call OI</span><span><i className="put" />Put OI</span><span className="lp-mono">PCR 1.08 · 10:42 IST</span></div>
+    </div>
+  </div>;
+}
+
+function MockStraddle() {
+  return <div className="mk mk-str">
+    <div className="mk-panel">
+      <small>NIFTY 26100 straddle · call + put premium</small>
+      <svg viewBox="0 0 300 140" className="mk-line-chart" aria-hidden="true">
+        {[28, 56, 84, 112].map(y => <line key={y} x1="0" x2="300" y1={y} y2={y} className="mk-grid" />)}
+        <line x1="0" x2="300" y1="58" y2="58" className="mk-alert-line" />
+        <polyline className="mk-draw" points="0,30 25,36 50,44 75,40 100,52 125,57 150,66 175,62 200,74 225,80 250,77 275,88 300,94" />
+      </svg>
+      <div className="mk-chip-row"><span className="mk-chip on">Alert at 182.50</span><span className="mk-chip">Crossed 11:05 IST</span></div>
+    </div>
+  </div>;
+}
+
+function MockScanner() {
+  const stocks = [["RELIANCE", 12, "Energy"], ["HDFCBANK", 11, "Financial services"], ["INFY", 12, "IT"], ["LT", 10, "Construction"]];
+  return <div className="mk mk-scan">
+    <div className="mk-panel">
+      <small>Scanner · Up</small>
+      {stocks.map(([name, count, sector], row) => <div key={name} className="mk-scan-row">
+        <b>{name}</b>
+        <span className="mk-dots">{Array.from({ length: 13 }, (_, index) => <i key={index} className={index < count ? "on" : undefined} style={{ "--i": row * 3 + index }} />)}</span>
+        <span className="mk-count">{count} of 13 checks up</span>
+        <span className="mk-sector">{sector}</span>
+      </div>)}
+    </div>
+  </div>;
+}
+
+function MockCharts() {
+  const candles = [[60, 78, 52, 84], [78, 70, 64, 86], [70, 88, 66, 92], [88, 84, 78, 96], [84, 100, 80, 104], [100, 94, 88, 106], [94, 110, 90, 114], [110, 104, 98, 116], [104, 120, 100, 124], [120, 126, 114, 132]];
+  const y = value => 140 - value;
+  return <div className="mk mk-chart">
+    <div className="mk-panel">
+      <div className="mk-toolbar">{["1m", "5m", "15m", "1h", "1D"].map(size => <span key={size} className={size === "15m" ? "on" : undefined}>{size}</span>)}<span className="mk-tool">SMA 20</span><span className="mk-tool">RSI</span><span className="mk-tool">VWAP</span></div>
+      <svg viewBox="0 0 300 130" className="mk-candles" aria-hidden="true">
+        <line x1="0" x2="300" y1={y(92)} y2={y(92)} className="mk-hline" />
+        {candles.map(([open, close, low, high], index) => {
+          const x = 18 + index * 28;
+          const rising = close >= open;
+          return <g key={index} className={rising ? "up" : "dn"} style={{ "--i": index }}>
+            <line x1={x} x2={x} y1={y(high)} y2={y(low)} />
+            <rect x={x - 7} width="14" y={y(Math.max(open, close))} height={Math.max(3, Math.abs(close - open))} rx="2" />
+          </g>;
+        })}
+        <polyline className="mk-draw mk-sma" points={candles.map(([, close], index) => `${18 + index * 28},${y(close - 6)}`).join(" ")} />
+      </svg>
+    </div>
+  </div>;
+}
+
+function MockAlerts() {
+  return <div className="mk mk-alerts">
+    <div className="mk-panel">
+      <small>My rules</small>
+      <div className="mk-rule"><span>Risk per trade</span><b className="lp-mono">1%</b><i style={{ "--w": "34%" }} /></div>
+      <div className="mk-rule"><span>Monthly loss limit</span><b className="lp-mono">₹15,000</b><i style={{ "--w": "58%" }} /></div>
+    </div>
+    <div className="mk-notes">
+      <div className="mk-note" style={{ "--i": 0 }}><b>Price alert · App · Telegram · Email</b>NIFTY spot crossed yesterday's high of 26,100. Price 26,104 at 10:42 IST.</div>
+      <div className="mk-note" style={{ "--i": 1 }}><b>Price alert</b>BANKNIFTY spot crossed your level of 59,500. Price 59,512 at 11:18 IST.</div>
+    </div>
+  </div>;
+}
+
+export const TOUR = [
+  { page: "Dashboard", title: "Start with the whole market", shows: "Market mood, global cues and sector heatmaps on one screen.", Mock: MockDashboard,
+    steps: ["Open Dashboard once the market opens at 09:15 IST.", "Read Market mood: breadth, VIX, put–call ratio and sector money in one score.", "Click a sector in the heatmap to see which stocks are moving it."] },
+  { page: "Indices", title: "One light for each index", shows: "NIFTY, BANKNIFTY and SENSEX with the spot price, the futures, the day's levels and the market light.", Mock: MockIndices,
+    steps: ["Open Indices and pick an index.", "Read the light: Signals mostly agree, Mixed signals or High-risk conditions.", "See where the price sits against the day's levels, such as “Between S1 and R1”."] },
+  { page: "Options", title: "See where the open interest is", shows: "The option chain with open interest by strike, recorded every 3 minutes, and the put–call ratio for one expiry.", Mock: MockOptions,
+    steps: ["Open Options and choose the index and the expiry.", "Find the strikes with the most call and put open interest.", "Watch how open interest and the put–call ratio change through the day."] },
+  { page: "Straddles", title: "Follow the combined premium", shows: "A strike's call plus put premium through the day, with your own level marked on the chart.", Mock: MockStraddle,
+    steps: ["Open Options, then Straddles.", "Pick a strike to see its call plus put premium over the day.", "Save a straddle level to get an alert when it is crossed."] },
+  { page: "Scanner", title: "13 checks on every stock", shows: "Stocks where most of the 13 checks point the same way, up or down, with their sector and update time.", Mock: MockScanner,
+    steps: ["Open Scanner and choose Up or Down.", "Read the count: “12 of 13 checks up” means most checks agree.", "Open a stock to see its card, levels and chart."] },
+  { page: "Charts", title: "Live charts with real tools", shows: "Candles from 1 minute to 1 day with moving averages, Bollinger Bands, RSI and VWAP, on any chart and full screen.", Mock: MockCharts,
+    steps: ["Open Charts and pick a chart, or open it full screen.", "Choose the candle size and add the indicators you use.", "Draw your own horizontal lines and save a picture of the chart."] },
+  { page: "My Trading & alerts", title: "Your rules, your alerts", shows: "Plan trades against your own limits, and get plain-fact price alerts in the app, on Telegram and by email.", Mock: MockAlerts,
+    steps: ["In My Trading, set your risk per trade and your monthly loss limit.", "Plan a trade against those limits: you always type your own stop.", "In Settings, switch on alerts for yesterday's high and low, or your own levels."] },
+];
+const TOUR_SECONDS = 7;
+
+function Tour() {
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const stage = useRef(null);
+  useEffect(() => {
+    if (paused || reducedMotion() || isTestBrowser()) return undefined;
+    const timer = setTimeout(() => setActive(old => (old + 1) % TOUR.length), TOUR_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [active, paused]);
+  const slide = TOUR[active];
+  const { Mock } = slide;
+  return <div className="lp-tour" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+    onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+    <div className="lp-tour-tabs" role="tablist" aria-label="Samatryx tools">
+      {TOUR.map((item, index) => <button type="button" role="tab" key={item.page} id={`tour-tab-${index}`} aria-selected={index === active}
+        aria-controls="tour-panel" className={`lp-tour-tab${index === active ? " is-on" : ""}`} onClick={() => setActive(index)}>
+        <span className="lp-mono">{String(index + 1).padStart(2, "0")}</span>{item.page}
+        {index === active && !paused && <i key={active} className="lp-tour-bar" style={{ animationDuration: `${TOUR_SECONDS}s` }} />}
+      </button>)}
+    </div>
+    <div className="lp-tour-body" id="tour-panel" role="tabpanel" aria-labelledby={`tour-tab-${active}`}>
+      <div className="lp-tour-text" key={`t-${active}`}>
+        <span className="lp-kicker">{slide.page}</span>
+        <h3>{slide.title}</h3>
+        <p className="lp-tour-shows">{slide.shows}</p>
+        <ol className="lp-tour-steps">{slide.steps.map((step, index) => <li key={step} style={{ "--i": index }}><b>{index + 1}</b>{step}</li>)}</ol>
+      </div>
+      <div className="lp-tour-stage" ref={stage} {...tilt(10)}>
+        <div className="lp-tour-screen" key={`s-${active}`}>
+          <div className="lp-tour-chrome"><i /><i /><i /><span>Samatryx Terminal · {slide.page}</span><span className="lp-tag">Illustration</span></div>
+          <Mock />
+        </div>
+        <div className="lp-tour-shadow" aria-hidden="true" />
+      </div>
+    </div>
+  </div>;
+}
+
+/* ---------- 3D phone that turns as the page scrolls ---------- */
+function PhoneShowcase() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || reducedMotion() || isTestBrowser()) return undefined;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const box = node.getBoundingClientRect();
+      const progress = Math.max(0, Math.min(1, 1 - (box.top + box.height / 2) / (window.innerHeight + box.height / 2)));
+      node.style.setProperty("--turn", `${-32 + progress * 64}deg`);
+      node.style.setProperty("--lift", `${(0.5 - Math.abs(progress - 0.5)) * 30}px`);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); };
+  }, []);
+  return <div className="lp-phone-wrap" ref={ref} aria-hidden="true">
+    <div className="lp-phone">
+      <div className="lp-phone-screen">
+        <div className="lp-phone-notch" />
+        <div className="lp-phone-head"><img src={logoOnDark} alt="" /><span className="lp-live" /></div>
+        {[["NIFTY", "26,105.90", "+0.42%", true], ["BANKNIFTY", "59,512.35", "+0.18%", true], ["SENSEX", "85,640.12", "−0.07%", false]].map(([name, price, change, up]) =>
+          <div className="lp-phone-card" key={name}><span>{name}</span><b className="lp-mono">{price}</b><em className={up ? "lp-green" : "lp-red"}>{change}</em></div>)}
+        <div className="lp-phone-light"><i className="on-g" /><span>Signals mostly agree</span></div>
+        <div className="lp-phone-chart">NIFTY · 5 minutes
+          <svg viewBox="0 0 200 60" className="lp-phone-spark">
+            <defs><linearGradient id="lp-spark-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#E8590C" stopOpacity="0.35" /><stop offset="1" stopColor="#E8590C" stopOpacity="0" /></linearGradient></defs>
+            <polygon className="lp-phone-area" points="0,44 20,40 40,46 60,34 80,36 100,26 120,30 140,20 160,24 180,14 200,16 200,60 0,60" />
+            <polyline points="0,44 20,40 40,46 60,34 80,36 100,26 120,30 140,20 160,24 180,14 200,16" />
+          </svg>
+        </div>
+        <div className="lp-phone-chart">Open interest · calls and puts
+          <div className="lp-phone-oi">{[[62, "c"], [80, ""], [45, "c"], [92, ""]].map(([width, kind], index) => <span key={index} className={kind} style={{ "--w": `${width}%`, "--i": index }} />)}</div>
+        </div>
+      </div>
+    </div>
+    <div className="lp-phone-pop lp-phone-pop-a"><b>Price alert</b>NIFTY crossed yesterday's high</div>
+    <div className="lp-phone-pop lp-phone-pop-b"><b>Session</b>Last 45 minutes: fast price moves are common</div>
+  </div>;
+}
+
+/** The thin bar at the top that fills as the page scrolls, and the hero scene leaning back as it scrolls away. */
+function useScrollMotion(root) {
+  useEffect(() => {
+    const node = root.current;
+    if (!node || isTestBrowser()) return undefined;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      node.style.setProperty("--progress", max > 0 ? String(window.scrollY / max) : "0");
+      if (!reducedMotion()) node.style.setProperty("--hero", String(Math.min(1, window.scrollY / 700)));
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(frame); };
+  }, [root]);
+}
+
 /** Sections fade up as they scroll into view. */
 function useReveal() {
   useEffect(() => {
@@ -246,7 +525,9 @@ function useReveal() {
 
 export default function Landing({ request }) {
   const [plans, setPlans] = useState(null);
+  const root = useRef(null);
   useReveal();
+  useScrollMotion(root);
   useEffect(() => {
     let alive = true;
     Promise.resolve(request?.("plans/public/", "GET", null, false, false, true)).then(reply => {
@@ -255,11 +536,12 @@ export default function Landing({ request }) {
     return () => { alive = false; };
   }, [request]);
 
-  return <div className="lp">
+  return <div className="lp" ref={root}>
+    <div className="lp-progress" aria-hidden="true" />
     <nav className="lp-nav" aria-label="Main">
       <a href="#home" aria-label="Samatryx Terminal home"><img src={logoOnDark} alt="Samatryx Terminal" /></a>
       <div className="lp-nav-links">
-        {[["features", "Features"], ["posters", "Highlights"], ["how", "How it works"], ["pricing", "Pricing"]].map(([id, label]) =>
+        {[["tour", "How to use"], ["features", "Features"], ["posters", "Highlights"], ["how", "Joining"], ["pricing", "Pricing"]].map(([id, label]) =>
           <button type="button" key={id} onClick={() => scrollToId(id)}>{label}</button>)}
       </div>
       <div className="lp-nav-end">
@@ -278,6 +560,9 @@ export default function Landing({ request }) {
           <button type="button" className="lp-btn lp-btn-ghost" onClick={() => scrollToId("pricing")}>See pricing</button>
         </div>
         <p className="lp-note"><ShieldCheck size={16} aria-hidden="true" />A market-data and analytics tool. Not investment advice.</p>
+        <dl className="lp-stats">
+          {STATS.map(([value, suffix, label]) => <div key={label}><dt><CountUp to={value} suffix={suffix} /></dt><dd>{label}</dd></div>)}
+        </dl>
       </div>
       <HeroStage />
     </header>
@@ -285,6 +570,15 @@ export default function Landing({ request }) {
     <div className="lp-marquee" aria-hidden="true">
       <div className="lp-marquee-track">{[...MARQUEE, ...MARQUEE].map((item, index) => <span key={`${item}${index}`}>{item}</span>)}</div>
     </div>
+
+    <section id="tour" className="lp-section lp-reveal" aria-labelledby="tour-title">
+      <div className="lp-center">
+        <span className="lp-kicker">How to use Samatryx</span>
+        <h2 id="tour-title" className="lp-h2">Every tool, explained in three steps</h2>
+        <p className="lp-sub">Pick a tool to see what it shows and how to use it. The tour moves on by itself; hover to stop it.</p>
+      </div>
+      <Tour />
+    </section>
 
     <section id="posters" className="lp-section lp-center lp-reveal" aria-labelledby="posters-title">
       <span className="lp-kicker">Highlights</span>
@@ -298,10 +592,24 @@ export default function Landing({ request }) {
       <h2 id="features-title" className="lp-h2">Everything on one screen</h2>
       <p className="lp-sub">Live data from the exchanges, worked out the same way on every page, on the web and on your phone.</p>
       <div className="lp-grid">
-        {FEATURES.map(([Icon, title, text]) => <article className="lp-card" key={title}>
+        {FEATURES.map(([Icon, title, text]) => <article className="lp-card" key={title} {...tilt(9)}>
           <div className="lp-ic"><Icon size={22} aria-hidden="true" /></div><h3>{title}</h3><p>{text}</p>
         </article>)}
       </div>
+    </section>
+
+    <section className="lp-section lp-reveal lp-phone-section" aria-labelledby="phone-title">
+      <div>
+        <span className="lp-kicker">Web and phone</span>
+        <h2 id="phone-title" className="lp-h2">The same terminal in your pocket</h2>
+        <p className="lp-sub">Open Samatryx in your phone's browser and add it to your home screen. Your watchlists, settings and alerts follow you from one device to the other.</p>
+        <ul className="lp-ticks">
+          <li>Index cards, market lights and the option chain sized for a phone</li>
+          <li>Price alerts in the app, on Telegram and by email</li>
+          <li>Light and dark themes</li>
+        </ul>
+      </div>
+      <PhoneShowcase />
     </section>
 
     <section id="how" className="lp-section lp-reveal" aria-labelledby="how-title">
@@ -320,7 +628,7 @@ export default function Landing({ request }) {
         {plans === null ? <p className="lp-sub" role="status">Loading plans…</p>
           : <NavyArea><PlanGrid plans={plans}
             empty={<div className="lp-empty"><strong>Plans coming soon</strong>Sign up now and you will see the plans, or use a coupon, as soon as you confirm your email.</div>}
-            action={() => <Button href="#signup" variant="contained" sx={pillButton}>Get started</Button>} /></NavyArea>}
+            action={() => ({ label: "Get started", href: "#signup" })} /></NavyArea>}
       </div>
     </section>
 
