@@ -69,8 +69,10 @@ def send_code(email, purpose, user=None):
     OneTimeCode.objects.create(email=email.lower(), purpose=purpose, code_hash=make_password(code),
                                expires_at=timezone.now() + dt.timedelta(minutes=CODE_MINUTES))
     what = "verify your email" if purpose == "signup" else "reset your password"
-    if send_email(email, f"Your Samatryx Terminal code to {what} is {code}. It works for {CODE_MINUTES} minutes. "
-                         "If you did not ask for it, ignore this email."):
+    text = (f"Your Samatryx Terminal code to {what} is:\n\n    {code}\n\nIt works for {CODE_MINUTES} minutes. "
+            "Do not share it with anyone; Samatryx Terminal will never ask you for it.\n\n"
+            "If you did not ask for this code, you can ignore this email.\n\nSamatryx Terminal")
+    if send_email(email, text, subject=f"{code} is your Samatryx Terminal code"):
         return True
     from django.conf import settings
     if settings.DEBUG and getattr(settings, "PRINT_EMAILS_TO_CONSOLE", False):   # local trial runs only (dev settings)

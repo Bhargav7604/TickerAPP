@@ -60,7 +60,7 @@ class SMTPSettingsAdminForm(forms.ModelForm):
         model = models.SMTPSettings
         fields = "__all__"
         help_texts = {
-            "enabled": "Turn on to let user lot swing alerts send email.",
+            "enabled": "Turn on to send sign-up and password codes, price alerts and website emails. Use Send a test email below to check it.",
             "host": "Gmail SMTP host is prefilled.",
             "port": "Gmail TLS port is 587.",
             "username": "Your Gmail address, for example name@gmail.com.",
@@ -84,6 +84,11 @@ class SMTPSettingsAdminForm(forms.ModelForm):
 
         if not cleaned_data.get("from_email") and cleaned_data.get("username"):
             cleaned_data["from_email"] = cleaned_data["username"]
+        if "gmail" in (cleaned_data.get("host") or "") and cleaned_data.get("password"):
+            # Google shows App Passwords as four groups of four letters; the spaces must not be sent.
+            cleaned_data["password"] = cleaned_data["password"].replace(" ", "")
+        if self.instance.pk and not cleaned_data.get("password"):
+            cleaned_data["password"] = self.instance.password   # an empty box keeps the saved password
 
         return cleaned_data
 
@@ -176,6 +181,20 @@ class TickerUserAdmin(admin.ModelAdmin):
         return obj.valid_until is None or obj.valid_until >= timezone.now().date()
 
 
+def smtp_hint(exc):
+    name = type(exc).__name__
+    if name == "SMTPAuthenticationError":
+        return ("The email account refused the sign-in. For Gmail: turn on 2-Step Verification, create an App Password "
+                "(Google Account, Security, App passwords) and paste the 16 letters as the password.")
+    if name in ("SMTPServerDisconnected", "SSLError", "SMTPNotSupportedError"):
+        return "Check the security settings: Gmail needs port 587 with TLS on and SSL off (or port 465 with SSL on)."
+    if name in ("TimeoutError", "socket.timeout", "ConnectionRefusedError", "gaierror", "OSError"):
+        return "The mail server could not be reached. Check the host and port, and that the server allows outgoing mail."
+    if name == "SMTPSenderRefused":
+        return "The From address is not allowed for this account. Leave From email blank or use the same address as Username."
+    return ""
+
+
 @admin.register(models.SMTPSettings)
 class SMTPSettingsAdmin(admin.ModelAdmin):
     form = SMTPSettingsAdminForm
@@ -190,11 +209,32 @@ class SMTPSettingsAdmin(admin.ModelAdmin):
         }),
     )
 
+    actions = ("send_test_email",)
+
     def has_add_permission(self, request):
         if models.SMTPSettings.objects.exists():
             return False
 
         return super().has_add_permission(request)
+
+    @admin.action(description="Send a test email to me")
+    def send_test_email(self, request, queryset):
+        """Sends one email with the chosen settings to the signed-in admin's address and says exactly what went wrong."""
+        from django.contrib import messages
+        from .price_alerts import deliver_email
+        to = request.user.email
+        smtp = queryset.first()
+        if not to:
+            self.message_user(request, "Add an email address to your admin user first (Users, your name, Email address).", messages.ERROR)
+            return
+        try:
+            deliver_email(smtp, to, "Samatryx Terminal test email",
+                          "This test email shows that sign-up codes, password codes and alerts can be sent.")
+        except Exception as exc:
+            self.message_user(request, f"Not sent: {type(exc).__name__}: {str(exc)[:200]}. {smtp_hint(exc)}", messages.ERROR)
+            return
+        note = "" if smtp.enabled else " The setting is still off: tick Enabled and save, or codes will not be sent."
+        self.message_user(request, f"Test email sent to {to}. Check the inbox and the spam folder.{note}", messages.SUCCESS)
 
     def get_changeform_initial_data(self, request):
         return {

@@ -25,8 +25,8 @@ class Mailbox:
     def __init__(self):
         self.sent = []
 
-    def __call__(self, address, text):
-        self.sent.append((address, text))
+    def __call__(self, address, text, subject="Samatryx Terminal alert"):
+        self.sent.append((address, text, subject))
         return True
 
     def last_code(self):
@@ -333,3 +333,49 @@ class JoinWithCouponTests(ApiCase):
     def test_admin_made_accounts_keep_their_old_expiry_message(self):
         self.make_user("staff", valid_until=dt.date(2026, 1, 1))
         self.assertEqual(self.login("staff")["message"], "User validity expired. Contact admin.")
+
+
+class CodeEmailTests(TestCase):
+    """21 Dec 2026: sign-up codes were not arriving because no SMTP setting was turned on; the email itself is now
+    easy to spot, and the admin can send a test email that says what went wrong."""
+
+    def test_the_code_email_has_the_code_in_its_subject_and_a_clear_sender(self):
+        from django.core import mail
+        from backend.accounts import send_code
+        from backend.models import SMTPSettings
+        SMTPSettings.objects.create(enabled=True, username="sender@example.test", password="x", from_email="sender@example.test")
+        with patch("django.core.mail.get_connection", return_value=mail.get_connection("django.core.mail.backends.locmem.EmailBackend")):
+            self.assertTrue(send_code("asha@example.test", "signup"))
+        message = mail.outbox[-1]
+        code = re.search(r"\b(\d{6})\b", message.body).group(1)
+        self.assertEqual(message.subject, f"{code} is your Samatryx Terminal code")
+        self.assertEqual(message.from_email, "Samatryx Terminal <sender@example.test>")
+        self.assertEqual(message.to, ["asha@example.test"])
+        self.assertIn("works for", message.body)
+
+    def test_without_an_smtp_setting_the_code_is_not_sent_and_the_log_says_why(self):
+        from backend.accounts import send_code
+        with patch("backend.price_alerts.log") as log, self.settings(PRINT_EMAILS_TO_CONSOLE=False):
+            self.assertFalse(send_code("asha@example.test", "signup"))
+        self.assertIn("no SMTP setting is turned on", log.call_args[0][0])
+
+    def test_admin_test_button_reports_the_smtp_error_and_gmail_spaces_are_removed(self):
+        import smtplib
+        from backend.models import SMTPSettings
+        from django.contrib.auth import get_user_model
+        admin = get_user_model().objects.create_superuser("boss", "boss@example.test", GOOD_PASSWORD)
+        self.client.force_login(admin)
+        self.client.post("/admin/backend/smtpsettings/add/", {"enabled": "on", "host": "smtp.gmail.com", "port": 587,
+                                                               "username": "sender@gmail.com", "password": "abcd efgh ijkl mnop",
+                                                               "from_email": "", "use_tls": "on"})
+        row = SMTPSettings.objects.get()
+        self.assertEqual((row.password, row.from_email), ("abcdefghijklmnop", "sender@gmail.com"))
+        refused = smtplib.SMTPAuthenticationError(535, b"Username and Password not accepted")
+        with patch("backend.price_alerts.deliver_email", side_effect=refused):
+            page = self.client.post("/admin/backend/smtpsettings/", {"action": "send_test_email", "_selected_action": [row.pk]}, follow=True)
+        self.assertContains(page, "SMTPAuthenticationError")
+        self.assertContains(page, "App Password")
+        with patch("backend.price_alerts.deliver_email") as deliver:
+            page = self.client.post("/admin/backend/smtpsettings/", {"action": "send_test_email", "_selected_action": [row.pk]}, follow=True)
+        self.assertEqual(deliver.call_args[0][1], "boss@example.test")
+        self.assertContains(page, "Test email sent to boss@example.test")

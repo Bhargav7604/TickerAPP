@@ -99,19 +99,28 @@ def send_telegram(chat_id, text):
         return False
 
 
-def send_email(address, text):
+def deliver_email(smtp, address, subject, text):
+    """Send one plain-text email with these SMTP settings; raises the SMTP error (used by the admin's test button)."""
     from django.core.mail import EmailMessage, get_connection
+    connection = get_connection(host=smtp.host, port=smtp.port, username=smtp.username or None, password=smtp.password or None,
+                                use_tls=smtp.use_tls, use_ssl=smtp.use_ssl, timeout=20)
+    sender = smtp.from_email or smtp.username
+    EmailMessage(subject, text, f"Samatryx Terminal <{sender}>", [address], connection=connection).send(fail_silently=False)
+
+
+def send_email(address, text, subject="Samatryx Terminal alert"):
+    """Sign-up and password codes, alerts and newsletter emails all go through the one SMTP setting in admin."""
     from .views import get_enabled_smtp_settings
     smtp = get_enabled_smtp_settings()
     if not smtp or not address or not (smtp.from_email or smtp.username):
+        if address:
+            log("Email not sent: no SMTP setting is turned on in admin (SMTP Settings).", "ERROR")
         return False
     try:
-        connection = get_connection(host=smtp.host, port=smtp.port, username=smtp.username or None, password=smtp.password or None,
-                                    use_tls=smtp.use_tls, use_ssl=smtp.use_ssl)
-        EmailMessage("Samatryx Terminal alert", text, smtp.from_email or smtp.username, [address], connection=connection).send(fail_silently=False)
+        deliver_email(smtp, address, subject, text)
         return True
     except Exception as exc:
-        log(f"Alert email not delivered ({type(exc).__name__}).", "ERROR")
+        log(f"Email not delivered ({type(exc).__name__}: {str(exc)[:160]}).", "ERROR")
         return False
 
 
