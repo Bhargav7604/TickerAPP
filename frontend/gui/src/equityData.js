@@ -1,4 +1,5 @@
 import { withArrow } from "./trend";
+import { MONTHS, formatDate } from "./dates";
 
 export const EQUITY_COLUMNS = [
   { id: "ltp", label: "LTP" }, { id: "changePct", label: "Change %" },
@@ -35,8 +36,8 @@ export function reconcileEquityQuotes(previous, incoming, now = Date.now() / 100
   }));
 }
 
-export const expiryLabel = contract => new Date(contract.expiry + "T12:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-export const contractLabel = (contract, includeDay = false) => `${new Date(contract.expiry + "T12:00:00").toLocaleDateString("en-GB", { month: "short", ...(includeDay ? { day: "2-digit" } : {}) }).toUpperCase()} ${contract.kind === "FUT" ? "FUT" : `${formatLots(contract.strike)} ${contract.kind}`}`;
+export const expiryLabel = contract => formatDate(contract.expiry);
+export const contractLabel = (contract, includeDay = false) => `${includeDay ? `${Number(contract.expiry.slice(8, 10))} ` : ""}${MONTHS[Number(contract.expiry.slice(5, 7)) - 1].toUpperCase()} ${contract.kind === "FUT" ? "FUT" : `${formatLots(contract.strike)} ${contract.kind}`}`;
 
 export function futuresForMonth(contracts, month) {
   const grouped = new Map();

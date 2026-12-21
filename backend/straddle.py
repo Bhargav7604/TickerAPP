@@ -33,7 +33,7 @@ from .views import protected
 # (line, offset): the call sits `offset` strikes above ATM and the put `offset` strikes below.
 LINES = (("ITM1", -1), ("ATM", 0)) + tuple((f"OTM{n}", n) for n in range(1, 8))
 LIVE_STRIKES_EACH_SIDE = 9   # OTM 7 needs seven strikes either side of ATM, and ATM can sit a strike away from spot
-TABLE_STRIKES_EACH_SIDE = 5
+TABLE_STRIKES_EACH_SIDE = 15   # B12: the strike table opens at ATM with 15 strikes on each side
 EXPIRIES_SHOWN = 3
 CLOSE_WINDOW = dt.timedelta(minutes=30)   # NSE settles F&O closing prices on the last half hour's trades
 SERIES_TTL = 600
@@ -247,7 +247,9 @@ def live_point(index_key, expiry):
         # since a second request straight after would land in the shared cache's cooldown.
         names = every
     else:
-        chosen = set(select_strikes([strike for strike, _ in every.values()], spot, each_side=LIVE_STRIKES_EACH_SIDE))
+        # The page quotes enough strikes for the ±15 table; the three-minute recorder keeps its own narrower set.
+        chosen = set(select_strikes([strike for strike, _ in every.values()], spot,
+                                    each_side=max(LIVE_STRIKES_EACH_SIDE, TABLE_STRIKES_EACH_SIDE)))
         names = {key: item for key, item in every.items() if item[0] in chosen}
     entries = cached_broker_result(QUOTE_CACHE_ID, session, [spot_key, *names], LIVE_QUOTE_TTL, live_quote_fetcher(client))
     prices, ois, averages = {}, {}, {}

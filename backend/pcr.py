@@ -10,6 +10,7 @@ All three come from one saved whole-chain record (OptionChainTotal), so every pa
 import datetime as dt
 
 from .market_contracts import MARKET_TZ
+from .dates import date_text
 
 NOT_AVAILABLE = "Not available"
 LABELS = {"all": "PCR (all strikes)", "atm": "PCR (ATM ±2)", "change": "PCR (change in OI)"}
@@ -82,7 +83,7 @@ def reading_set(index_key, expiry, at=None):
     total = rows.order_by("-bucket_time").first()
     previous = previous_close(index_key, expiry, total.bucket_time.date()) if total else None
     found = values(total, previous)
-    return {"expiry": expiry.isoformat(), "expiryText": f"{expiry.day} {expiry:%b %Y}",
+    return {"expiry": expiry.isoformat(), "expiryText": date_text(expiry),
             "time": epoch(total.bucket_time) if total else None, "clock": f"{total.bucket_time:%H:%M}" if total else None,
             "items": [{"key": key, "label": label, "value": found[key], "text": f"{found[key]:.2f}" if found[key] is not None else NOT_AVAILABLE}
                       for key, label in LABELS.items()]}

@@ -3,13 +3,13 @@ import { Box } from "@mui/material";
 import { CandlestickSeries, ColorType, createChart } from "lightweight-charts";
 import { useTheme } from "../theme";
 import { CHART, MONO } from "../ui/brand";
+import { formatDateIst } from "../dates";
 
 export const STEP_SECONDS = { minute: 60, "5minute": 300, "15minute": 900, "60minute": 3600, day: 86400 };
 const VISIBLE_BARS = 120;
 
-const timeText = (time, interval) => new Date(Number(time) * 1000).toLocaleString("en-GB", interval === "day"
-  ? { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" }
-  : { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
+const timeText = (time, interval) => interval === "day" ? formatDateIst(Number(time), false)
+  : new Date(Number(time) * 1000).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
 
 /** A live price folded into the candles: the current candle grows, or the next one starts. null when it does not apply. */
 export function applyTick(candles, price, tradedAt, interval) {

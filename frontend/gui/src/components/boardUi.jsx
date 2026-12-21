@@ -3,6 +3,7 @@ import { Box, Chip, MenuItem, Paper, TextField, Typography } from "@mui/material
 import { alpha } from "@mui/material/styles";
 import { CAPS, SEGMENTS, fpc } from "../boardData";
 import { mono } from "../ui/Glass";
+import { formatDate } from "../dates";
 
 export const UP = "success.main";
 export const DOWN = "error.main";
@@ -30,7 +31,7 @@ export function useBoardFilters() {
 
 export function StatusChip({ snapshot, error }) {
   const status = error ? "offline" : snapshot?.status || "waiting";
-  const label = { live: "LIVE", closed: snapshot?.session ? `CLOSED · ${new Date(`${snapshot.session}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}` : "CLOSED",
+  const label = { live: "LIVE", closed: snapshot?.session ? `CLOSED · ${formatDate(snapshot.session, false)}` : "CLOSED",
     stale: "PAUSED", waiting: "WAITING", offline: "OFFLINE" }[status] || status.toUpperCase();
   const color = status === "live" ? "success" : status === "closed" ? "default" : "warning";
   return <Chip size="small" color={color} variant={status === "live" ? "filled" : "outlined"} label={label}

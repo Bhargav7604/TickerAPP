@@ -60,7 +60,7 @@ test("shows the live OI summary, chart and trending rows for the first recorded 
   const table = screen.getByRole("table", { name: "Trending OI by time" });
   expect(within(table).getAllByRole("row")).toHaveLength(3);
   expect(within(table).getByText("DHB 22,600.00")).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: /03 Nov 2026 \(no data yet\)/ })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: /3 Nov 2026 \(no data yet\)/ })).toBeInTheDocument();
 });
 
 test("changing interval or index requests fresh data", async () => {

@@ -1,3 +1,5 @@
+import { formatDateIst } from "./dates";
+
 export function makeTraderApi(request) {
   async function call(route, method = "GET", body = null, signal) {
     const result = await request(`trader/${route}`, method, body, true, false, true, signal);
@@ -22,4 +24,4 @@ export function makeTraderApi(request) {
 export const rupees = value => Number.isFinite(value) ? `${value < 0 ? "-" : ""}₹${Math.abs(Math.round(value)).toLocaleString("en-IN")}` : "--";
 export const price = value => Number.isFinite(value) ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "--";
 export const clockOf = seconds => new Date(seconds * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-export const dateOf = seconds => new Date(seconds * 1000).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
+export const dateOf = seconds => formatDateIst(seconds, false);

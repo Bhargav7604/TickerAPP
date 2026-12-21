@@ -16,6 +16,7 @@ import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 import { indexOn, useSwitches } from "../switches";
 import { spotPrice, spotTime } from "../spot";
 import { useAlertRules } from "./priceAlerts";
+import { formatDate, formatWeekdayDate } from "../dates";
 
 const LIVE_MS = 5000;
 const IDLE_MS = 60000;
@@ -34,8 +35,8 @@ const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN", { 
 const strikeText = value => Number.isFinite(value) ? value.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "--";
 const signed = value => `${value > 0 ? "+" : value < 0 ? "−" : ""}${money(Math.abs(value))}`;
 const pct = value => Number.isFinite(value) ? `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}%` : "--";
-const dateText = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }) : "";
-const shortDate = iso => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) : "";
+const dateText = iso => iso ? formatWeekdayDate(iso) : "";
+const shortDate = iso => iso ? formatDate(iso, false) : "";
 const last = values => { for (let i = (values || []).length - 1; i >= 0; i -= 1) if (Number.isFinite(values[i])) return values[i]; return null; };
 
 function readPrefs() {

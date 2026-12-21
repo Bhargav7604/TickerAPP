@@ -4,11 +4,12 @@ import { X } from "lucide-react";
 import { CHART_INTERVALS, formatPrice, formatLots } from "../equityData";
 import { useTheme } from "../theme";
 import { CHART, MONO } from "../ui/brand";
+import { formatDateIst, formatWeekdayDate } from "../dates";
 
 const IST = { timeZone: "Asia/Kolkata" };
 const timeLabel = time => new Date(Number(time) * 1000).toLocaleTimeString("en-GB", { ...IST, hour: "2-digit", minute: "2-digit" });
-const dayLabel = time => new Date(Number(time) * 1000).toLocaleDateString("en-GB", { ...IST, day: "2-digit", month: "short" });
-const sessionLabel = iso => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+const dayLabel = time => formatDateIst(Number(time), false);
+const sessionLabel = iso => formatWeekdayDate(iso, false);
 const todayIso = () => new Intl.DateTimeFormat("en-CA", IST).format(new Date());
 
 /** One contract's candles. The chart is built once per contract, interval and series type; refreshed candles update

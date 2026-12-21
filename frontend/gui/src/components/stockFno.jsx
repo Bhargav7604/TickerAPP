@@ -5,6 +5,7 @@ import { BoardMessage, BuildTag, NameButton, Panel, Pct, StatusChip, UP, DOWN } 
 import StockDrawer from "./stockDrawer";
 import { mono } from "../ui/Glass";
 import { withArrow } from "../trend";
+import { formatWeekdayDate } from "../dates";
 
 const QUADRANTS = [
   ["LB", "Long build-up", "price ▲ OI ▲ · fresh buying", UP],
@@ -12,7 +13,7 @@ const QUADRANTS = [
   ["SB", "Short build-up", "price ▼ OI ▲ · fresh selling", DOWN],
   ["LU", "Long unwinding", "price ▼ OI ▼ · longs exiting", DOWN],
 ];
-const dateLabel = iso => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+const dateLabel = iso => formatWeekdayDate(iso, false);
 
 /** Stock futures sorted into the four build-up boxes, and the index expiry calendar. */
 export default function StockFno({ api }) {

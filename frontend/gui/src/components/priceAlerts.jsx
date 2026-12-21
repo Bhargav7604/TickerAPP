@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Box, Button, Divider, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import { X } from "lucide-react";
+import { formatDateIst } from "../dates";
 
 const LEVEL_KINDS = [
   ["price_level", "My price levels", "Alert when the index spot crosses this level."],
@@ -87,7 +88,7 @@ export function SentAlerts({ api }) {
   const { data, error } = useAlertRules(api);
   if (error) return <p className="desk-error" role="alert">{error}</p>;
   if (!data) return <p role="status">Loading alerts…</p>;
-  const time = seconds => new Date(seconds * 1000).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const time = seconds => `${formatDateIst(seconds)}, ${new Date(seconds * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}`;
   return <section className="desk-card"><h2>Alerts</h2>
     {!data.alerts.length && <p className="desk-muted">No alerts sent yet. Set yesterday's high or low, price levels or straddle levels in Settings.</p>}
     <ul className="desk-alerts">{data.alerts.map(alert => <li key={alert.id}>

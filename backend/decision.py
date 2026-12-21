@@ -23,6 +23,7 @@ from .models import MarketNote, MarketSnapshot
 from .oi_analysis import chain_payload, trend_payload, years_to_expiry
 from .risk import expiry_close_level, option_cost
 from .views import protected
+from .dates import date_text, weekday_date_text
 
 LABELS = {"nifty": "NIFTY", "banknifty": "BANKNIFTY", "sensex": "SENSEX"}
 STRIKE_STEPS = {"nifty": 50, "banknifty": 100, "sensex": 100}
@@ -183,7 +184,7 @@ def expected_range(key, chain, expiry, now):
     move = spot * iv / 100 * math.sqrt(years)
     step = STRIKE_STEPS[key]
     low, high = math.floor((spot - move) / step) * step, math.ceil((spot + move) / step) * step
-    when = "today's close" if expiry == now.date() else f"expiry on {expiry:%d %b}"
+    when = "today's close" if expiry == now.date() else f"expiry on {date_text(expiry)}"
     below = [row for row in chain["rows"] if row["strike"] <= spot and row.get("put")]
     above = [row for row in chain["rows"] if row["strike"] >= spot and row.get("call")]
     support = max(below, key=lambda row: row["put"]["oi"])["strike"] if below else None
@@ -221,7 +222,7 @@ def expiry_calendar(today):
         expiries = sorted(date for date in frame[frame["name"].eq(name)]["expiry"].dt.date.unique() if date >= today)[:3]
         calendar[key] = [{
             "date": date.isoformat(),
-            "label": "Today" if date == today else "Tomorrow" if date == today + dt.timedelta(days=1) else f"{date:%a %d %b}",
+            "label": "Today" if date == today else "Tomorrow" if date == today + dt.timedelta(days=1) else weekday_date_text(date, year=False),
             "thisWeek": date.isocalendar()[:2] == today.isocalendar()[:2],
         } for date in expiries]
     return calendar
@@ -240,7 +241,7 @@ def futures_label(key, expiry):
 
 
 def short_date(day):
-    return f"{day.day} {day:%b}"
+    return date_text(day, year=False)
 
 
 def options_expiry(expiries, today):
@@ -356,7 +357,8 @@ def must_know(now, cards, calendar, notes, banned):
     late = [card for card in cards if card["late"]]
     if late:
         last = max((card["asOf"] for card in late if card["asOf"]), default=None)
-        when = dt.datetime.fromtimestamp(last, MARKET_TZ).strftime("%d %b, %H:%M") if last else "unknown"
+        moment = dt.datetime.fromtimestamp(last, MARKET_TZ) if last else None
+        when = f"{date_text(moment)}, {moment:%H:%M}" if moment else "unknown"
         items.append({"level": "danger", "text": f"Our data is late (last update {when} IST). Numbers may be old, so please don't rely on them."})
     if is_open and now.time() < OPENING_CAUTION_END:
         items.append({"level": "warning", "text": "First 15 minutes of the day: prices jump around. Many traders wait."})

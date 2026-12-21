@@ -97,7 +97,7 @@ class RangeAndOptionsTests(TestCase):
         self.assertEqual(result["iv"], 15.0)
         self.assertEqual((result["low"], result["high"]), (22150, 23100))  # 22610 ± 443 (15% IV, 6.2 days)
         self.assertEqual((result["support"], result["resistance"]), (22500, 22800))
-        self.assertIn("until expiry on 03 Nov", result["text"])
+        self.assertIn("until expiry on 3 Nov 2026", result["text"])   # B12: one date format
 
     def test_no_range_after_expiry_or_without_iv(self):
         self.assertIsNone(expected_range("nifty", self.chain(), dt.date(2026, 10, 27), at(10, 0)))

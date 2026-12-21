@@ -12,6 +12,7 @@ import {
 import { indexOn, useSwitches } from "../switches";
 import { spotPrice, spotTime } from "../spot";
 import { PCR_LABELS, pcrNote, pcrText, ratioText } from "../pcr";
+import { formatDate } from "../dates";
 
 const TREND_REFRESH_MS = 30000;
 const LIVE_REFRESH_MS = 3000;
@@ -141,7 +142,7 @@ function ChainSummary({ chain, indexLabel }) {
   return <section className="oi-stats oi-chain-stats" aria-label="Option chain summary">
     <Stat label={chain.spot ? `Spot · ${spotTime(chain.spot)}` : "Spot"} value={chain.spot ? spotPrice(chain.spot) : formatPrice(chain.underlying)} tone="oi-spot-value" />
     <Stat label="ATM" value={chain.atm?.toLocaleString("en-IN") ?? "--"} />
-    <Stat label="Expiry" value={chain.expiry ? new Date(chain.expiry + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "--"} />
+    <Stat label="Expiry" value={chain.expiry ? formatDate(chain.expiry) : "--"} />
     {["all", "atm", "change"].map(key => <Stat key={key} label={PCR_LABELS[key]} value={pcrText(chain.pcrs, key)} note={pcrNote(chain.pcrs)} />)}
     <Stat label="Max pain" value={chain.maxPain?.toLocaleString("en-IN") ?? "--"} />
     <Stat label="ATM IV" value={Number.isFinite(chain.atmIv) ? `${chain.atmIv}%` : "--"} />
@@ -260,7 +261,7 @@ function OiAnalysis({ api, boardApi }) {
         </label>
         <label>Expiry
           <select value={expiry} onChange={event => setExpiry(event.target.value)} aria-label="Expiry">
-            {meta.expiries.map((value, position) => <option key={value} value={value}>{position === 0 ? "nearest · " : ""}{new Date(value + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}{meta.recorded.includes(value) ? "" : " (no data yet)"}</option>)}
+            {meta.expiries.map((value, position) => <option key={value} value={value}>{position === 0 ? "nearest · " : ""}{formatDate(value)}{meta.recorded.includes(value) ? "" : " (no data yet)"}</option>)}
           </select>
         </label>
         {tab === "trend" && <>

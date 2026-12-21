@@ -236,7 +236,7 @@ class OIApiTests(TestCase):
             new = self.client.get(f"/api/oi/chain/?index={index}&expiry=2026-10-27", **self.headers)
             self.assertEqual((new.status_code, new.json()["rows"]), (200, []))
         bad_range = self.client.get("/api/oi/chain/?index=nifty&expiry=2026-10-27&range=some", **self.headers)
-        self.assertEqual(bad_range.json()["message"], "Choose ATM ±12 or the whole chain.")
+        self.assertEqual(bad_range.json()["message"], "Choose ATM ±15 or the whole chain.")
         empty = self.client.get("/api/oi/trend/?index=sensex&expiry=2026-10-27&interval=15&strikes=7", **self.headers)
         self.assertEqual((empty.json()["type"], empty.json()["rows"]), ("success", []))
 

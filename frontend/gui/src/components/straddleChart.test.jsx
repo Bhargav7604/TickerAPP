@@ -73,7 +73,7 @@ test("stats, three expiries and the strike table with ATM and the lowest straddl
   // The closing half hour has not started at 11:20.
   expect(stats).toHaveTextContent("starts 15:15–15:45");
   fireEvent.mouseDown(within(panel).getByRole("combobox", { name: "NIFTY expiry" }));
-  expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["Tue, 24 Nov 2026", "Tue, 01 Dec 2026", "Tue, 08 Dec 2026"]);
+  expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(["Tue 24 Nov 2026", "Tue 1 Dec 2026", "Tue 8 Dec 2026"]);
   fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
   const table = within(panel).getByRole("table", { name: "NIFTY strikes" });
   const header = [...table.querySelectorAll("th")].map(cell => cell.textContent);

@@ -41,7 +41,9 @@ function Checklist({ checklist }) {
 }
 
 function PlanTab({ api, overview, onSaved }) {
-  const [form, setForm] = useState({ index: "nifty", instrument: "CE", side: "buy", lots: 1, expiry: "", strike: "", entry: "", stop: "", emotion: "calm", symbol: "", lotSize: "" });
+  // B12: the strike box starts at the current ATM strike of the chosen index.
+  const atmOf = index => (overview.atmStrikes?.[index] ?? "") === "" ? "" : String(overview.atmStrikes[index]);
+  const [form, setForm] = useState({ index: "nifty", instrument: "CE", side: "buy", lots: 1, expiry: "", strike: atmOf("nifty"), entry: "", stop: "", emotion: "calm", symbol: "", lotSize: "" });
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(null);
@@ -67,7 +69,7 @@ function PlanTab({ api, overview, onSaved }) {
   const money = overview.practice ? (practice ? "practice money" : "real money") : "";
   return <div className="desk-plan">
     <form className="desk-card desk-form" onSubmit={check} aria-label="Plan a trade">
-      <label>Market<select value={form.index} onChange={event => update("index", event.target.value)}>{INDEXES.filter(([key]) => key === "stock" || key === form.index || indexOn(key, switches)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Market<select value={form.index} onChange={event => { const index = event.target.value; update("index", index); update("strike", atmOf(index)); }}>{INDEXES.filter(([key]) => key === "stock" || key === form.index || indexOn(key, switches)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       {form.index === "stock" ? <>
         <label>Contract symbol<input value={form.symbol} onChange={event => update("symbol", event.target.value)} placeholder="e.g. RELIANCE26NOVFUT" /></label>
         <label>Lot size<input type="number" min="1" value={form.lotSize} onChange={event => update("lotSize", event.target.value)} placeholder="from your broker" /></label>

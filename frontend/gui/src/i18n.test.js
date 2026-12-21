@@ -3,7 +3,7 @@ import { ADVICE_REPLY, answerQuestion } from "./components/home";
 
 const card = { key: "nifty", label: "NIFTY", price: 22540.5, direction: { label: "Going up" }, bigPlayers: { label: "Futures positions rising as price falls" },
   trap: { message: "Careful. This rise may not last. Don't chase it." }, light: { label: "High-risk conditions" },
-  range: { text: "NIFTY will most likely stay between 22,150 and 23,100 until expiry on 03 Nov (about a 2 in 3 chance)." } };
+  range: { text: "NIFTY will most likely stay between 22,150 and 23,100 until expiry on 3 Nov 2026 (about a 2 in 3 chance)." } };
 
 test("A5: English only until translations of the new wording are approved", () => {
   expect(ENGLISH_ONLY).toBe(true);

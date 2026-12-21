@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Box, ButtonBase, Chip, Collapse, Paper, Stack, Typography } from "@mui/material";
 import { mono } from "../ui/Glass";
 import { withArrow } from "../trend";
+import { formatDate } from "../dates";
 
 const LIVE_MS = 5000;
 const CLOSED_MS = 60000;
@@ -22,7 +23,7 @@ export function weightsNote(data, now = new Date()) {
   if (at && !Number.isNaN(at.getTime()) && istDay(at) === istDay(now)) {
     return ` · weights updated ${at.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" })}`;
   }
-  return data?.weightsOn ? ` · weights from ${new Date(data.weightsOn + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}` : "";
+  return data?.weightsOn ? ` · weights from ${formatDate(data.weightsOn, false)}` : "";
 }
 
 /** A stock's NIFTY points next to its own price move, so points are never read as rupees. */

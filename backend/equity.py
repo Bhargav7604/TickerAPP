@@ -21,7 +21,9 @@ from .models import KiteSettings
 from .views import protected
 
 IST = ZoneInfo("Asia/Kolkata")
-MAX_CONTRACTS = 50
+MAX_CONTRACTS = 64   # B12: an ATM ±15 option page is 62 contracts (31 strikes, CE and PE), plus the selected one
+OPTION_STRIKES_EACH_SIDE = 15   # B12: option lists open at ATM with 15 strikes on each side
+OPTION_PAGE = 49
 CONTRACT_LOOKUP_LIMIT = 200  # one contracts call resolves every saved watchlist (10 lists of up to 50, deduplicated)
 # Chart interval -> (Kite interval, seconds a fetched chart stays fresh)
 CHART_INTERVALS = {"1": ("minute", 30), "5": ("5minute", 60), "15": ("15minute", 120), "day": ("day", 900)}
@@ -148,6 +150,11 @@ def option_contracts(rows, params, index_options=False):
     rows = rows[rows["expiry"].dt.strftime("%Y-%m-%d").eq(expiry)]
     strikes = sorted(float(value) for value in rows["strike"].unique())
     strike = params.get("strike", "")
+    atm = option_atm(underlying, strikes, index_options)
+    if strike == "" and atm is not None:
+        centre = strikes.index(atm)
+        window = strikes[max(0, centre - OPTION_STRIKES_EACH_SIDE):centre + OPTION_STRIKES_EACH_SIDE + 1]
+        rows = rows[rows["strike"].isin(window)]
     if strike != "":
         strike = float(strike)
         if strike not in strikes:
@@ -162,10 +169,31 @@ def option_contracts(rows, params, index_options=False):
     if page < 0 or page > 10000:
         raise ValueError("Invalid options page.")
     rows = rows.sort_values(["strike", "instrument_type"])
-    return JsonResponse({"type": "success", "contracts": contract_records(rows.iloc[page * 49:(page + 1) * 49]),
-                         "total": len(rows), "asOf": market_today().isoformat(),
+    size = max(OPTION_PAGE, len(rows)) if strike == "" and atm is not None else OPTION_PAGE   # the ATM window is one page
+    return JsonResponse({"type": "success", "contracts": contract_records(rows.iloc[page * size:(page + 1) * size]),
+                         "total": len(rows), "pageSize": size, "asOf": market_today().isoformat(),
                          "filters": {"indices" if index_options else "stocks": stocks, "expiries": expiries, "strikes": strikes,
-                                     "underlying": underlying, "expiry": expiry, "strike": strike}})
+                                     "underlying": underlying, "expiry": expiry, "strike": strike, "atm": atm,
+                                     "eachSide": OPTION_STRIKES_EACH_SIDE if atm is not None else None}})
+
+
+def option_atm(underlying, strikes, index_options):
+    """B12: the listed strike nearest the underlying's spot (index spot from the shared price store, a stock's last price from
+    the shared board snapshot), or None when no price is known yet; the list then starts from the lowest strike as before."""
+    if not strikes or not underlying:
+        return None
+    try:
+        if index_options:
+            entry = price_store.spot(underlying.lower())
+            spot = entry["price"] if entry else None
+        else:
+            from .breadth import snapshot_rows
+            spot = (snapshot_rows()[0].get(underlying) or {}).get("ltp")
+    except Exception:
+        spot = None
+    if not spot:
+        return None
+    return min(strikes, key=lambda strike: abs(strike - spot))
 
 
 @never_cache

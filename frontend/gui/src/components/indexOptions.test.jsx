@@ -75,7 +75,7 @@ test("mobile index row opens the matching depth and chart in a sheet", async () 
 test("index labels distinguish weekly expiries and BFO preferences stay opt-in", () => {
   const first = { expiry: "2030-10-01", kind: "CE", strike: 22500 };
   const second = { ...first, expiry: "2030-10-08" };
-  expect(contractLabel(first, true)).toBe("01 OCT 22,500 CE");
+  expect(contractLabel(first, true)).toBe("1 OCT 22,500 CE");
   expect(contractLabel(first, true)).not.toBe(contractLabel(second, true));
   expect(contractLabel(first)).toBe(contractLabel(second));
   localStorage.setItem("prefs", JSON.stringify({ lists: [{ id: "a", name: "a", ids: ["NFO:NIFTYCE", "BFO:SENSEXCE", "NSE:CASH"] }] }));

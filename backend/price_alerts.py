@@ -16,6 +16,7 @@ from .logger import log
 from .market_calendar import equity_open
 from .market_contracts import MARKET_TZ
 from .oi_recorder import OPTION_INDEXES
+from .dates import date_text   # B12's one date format: "30 Dec 2026"
 
 ALERT_INDEXES = ("nifty", "banknifty", "finnifty", "midcpnifty", "sensex")
 MAX_RULES = 30
@@ -29,9 +30,6 @@ def number(value):
     return text[:-3] if text.endswith(".00") else text
 
 
-def date_text(day):
-    """B12's one date format: "30 Dec 2026"."""
-    return f"{day.day} {day:%b %Y}"
 
 
 def message(kind, index_key, level, price, at, expiry=None):

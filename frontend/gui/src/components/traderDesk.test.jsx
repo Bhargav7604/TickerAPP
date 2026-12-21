@@ -9,7 +9,7 @@ const overview = (overrides = {}) => ({
   coolingOff: { active: false }, checkin: { done: true, ok: true, text: "You are calm and rested." },
   dangerTimes: { times: [], now: null }, emotionCost: { text: "This month no losses were tagged." }, lessons: { lessons: [], totalSaved: 0 },
   monthPnl: 0, openTrades: [], recentTrades: [], optionCost: null, expiryLevels: {}, cards: [],
-  calendar: { nifty: [{ date: "2026-11-03", label: "Tue 03 Nov" }], banknifty: [], sensex: [] },
+  calendar: { nifty: [{ date: "2026-11-03", label: "Tue 3 Nov" }], banknifty: [], sensex: [] },
   disclaimer: "Samatryx Terminal describes the market. It does not give buy or sell advice.", ...overrides,
 });
 
@@ -19,7 +19,7 @@ const plan = {
     { name: "Risk per trade", ok: false, text: "At your stop this trade could lose ₹7,020 (3.5% of your money). Your limit is 1% (₹2,000)." },
     { name: "Monthly loss limit", ok: true, text: "Lost this month: ₹0 of your ₹10,000 limit." }] },
   sizing: { lots: 1, text: "Up to 1 lot. If the stop is hit you lose about ₹2,340 (1% of your money).", warning: "3 lots could lose ₹7,020, which is 3.5% of your money.", stop: 84 },
-  breakEven: { text: "NIFTY must rise 120 points (0.5%) before expiry on 03 Nov to make money. Chance about 22%." },
+  breakEven: { text: "NIFTY must rise 120 points (0.5%) before expiry on 3 Nov 2026 to make money. Chance about 22%." },
   timeLoss: "This option loses about ₹117 every hour for your 3 lots, even if the market doesn't move.",
   whatIf: [{ label: "If the market falls 1%", pnl: -5000 }, { label: "If option prices drop after the news", pnl: -1200 }],
 };
@@ -149,4 +149,11 @@ test("B6: before the official close the expiry report says so and shows no closi
   await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Expiry report" })); });
   expect(screen.getByRole("status")).toHaveTextContent("Live: report comes after market close");
   expect(screen.queryByText("What happened")).not.toBeInTheDocument();
+});
+
+test("B12: the plan's strike box starts at the current ATM strike of the chosen index", async () => {
+  await renderDesk(makeApi(overview({ atmStrikes: { nifty: 22600, banknifty: 48500 } })));
+  expect(screen.getByLabelText("Strike")).toHaveValue(22600);
+  fireEvent.change(screen.getByLabelText("Market"), { target: { value: "banknifty" } });
+  expect(screen.getByLabelText("Strike")).toHaveValue(48500);
 });

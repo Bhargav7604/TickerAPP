@@ -6,6 +6,7 @@ import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import SectorContribution from "./sectorContribution";
 import { withArrow } from "../trend";
 import { PCR_LABELS, pcrNote, pcrText } from "../pcr";
+import { formatDate, formatDateIst } from "../dates";
 
 const REFRESH_MS = 30000;
 const LIGHTS = ["red", "yellow", "green"];
@@ -23,10 +24,10 @@ const clock = seconds => seconds ? new Date(seconds * 1000).toLocaleTimeString("
 function spotLine(card, lang) {
   if (card.late) return `${t("Data is late · last update", lang)} ${day(card.asOf)} ${clock(card.asOf)}`;
   if (card.spot?.clock) return `${card.live ? t("Live", lang) : t("Updated", lang)} · ${card.spot.clock} IST`;
-  if (card.spot?.closeDate) return `Close · ${new Date(card.spot.closeDate + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  if (card.spot?.closeDate) return `Close · ${formatDate(card.spot.closeDate)}`;
   return card.live ? `${t("Live", lang)} · ${clock(card.asOf)} IST` : `${t("Updated", lang)} ${clock(card.asOf)} IST`;
 }
-const day = seconds => new Date(seconds * 1000).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
+const day = seconds => formatDateIst(seconds, false);
 
 const signed = value => withArrow(value, `${value > 0 ? "+" : ""}${whole(value)}`, 0);
 const sameDay = (ms, now) => new Date(ms).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }) === new Date(now).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" });
@@ -111,7 +112,7 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
         <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
           <Typography variant="h2" component="h2" sx={{ fontSize: "1.05rem" }}>{card.label}</Typography>
           {expiry && <Chip size="small" color={expiry.isToday ? "error" : "default"} variant={expiry.isToday ? "filled" : "outlined"}
-            label={expiry.text || (expiry.isToday ? t("Expires today", lang) : `${t("Expiry", lang)} ${new Date(expiry.date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`)} />}
+            label={expiry.text || (expiry.isToday ? t("Expires today", lang) : `${t("Expiry", lang)} ${formatDate(expiry.date, false)}`)} />}
         </Stack>
       </Box>
       <Box sx={{ textAlign: "right", flex: "none" }}>

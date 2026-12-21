@@ -24,7 +24,7 @@ INTERVALS = (3, 6, 15, 30, 60)
 STRIKE_WINDOWS = (5, 7, 10, 15)
 DEFAULT_CHANGE_WINDOW = 15  # minutes; the chain's short-term OI change, recorded OI being three minutes apart
 LIVE_QUOTE_TTL = 3
-LIVE_STRIKES_EACH_SIDE = 12   # "ATM ±12": 25 strikes on screen
+LIVE_STRIKES_EACH_SIDE = 15   # B12: option lists open at ATM with 15 strikes on each side (31 on screen)
 STRIKE_RANGES = ("atm", "all")
 FULL_CHAIN_TTL = 60           # far strikes only feed max pain, so their OI is refreshed once a minute
 OI_CACHE_TTL = 240            # recordings land every 3 minutes; cached results are keyed by the newest one anyway
@@ -186,7 +186,7 @@ def baselines(index_key, expiry, day, buckets, items):
 def parse_strike_range(request):
     strike_range = request.GET.get("range", "atm")
     if strike_range not in STRIKE_RANGES:
-        raise ValueError("Choose ATM ±12 or the whole chain.")
+        raise ValueError("Choose ATM ±15 or the whole chain.")
     return strike_range
 
 

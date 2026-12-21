@@ -8,6 +8,7 @@ import MarketColumnSelector from "./marketColumnSelector";
 import { alertLotThreshold, describeAlertThresholds } from "../alertThresholds";
 import { withArrow } from "../trend";
 import { getSwitches } from "../switches";
+import { formatDate, formatDateIst } from "../dates";
 
 const INDEX_LABELS = {
   nifty: "Nifty",
@@ -291,11 +292,7 @@ class Dashboard extends Component {
       return value;
     }
 
-    return date.toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric"
-    });
+    return formatDate(date);
   }
 
   formatMarketTime = minutes => {
@@ -459,9 +456,7 @@ class Dashboard extends Component {
     const contractMonth = this.props.settings.contractMonth || "current";
     const heartbeat = this.props.snapshotHeartbeat || {};
     const latest = heartbeat.latestSnapshotTime;
-    const sessionDate = new Date(this.props.marketTime || Date.now()).toLocaleDateString("en-GB", {
-      timeZone: MARKET_TIME_ZONE, day: "2-digit", month: "short", year: "numeric"
-    });
+    const sessionDate = formatDateIst((this.props.marketTime || Date.now()) / 1000);
     const statusColor = { live: "success", delayed: "warning", stale: "error" }[heartbeat.status] || "default";
     return (
       <Stack component="section" className="scan-command-bar" direction={{ xs: "column", md: "row" }} spacing={1.25}

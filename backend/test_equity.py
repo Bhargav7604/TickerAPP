@@ -93,6 +93,18 @@ class EquityTests(TestCase):
             self.assertEqual(len(first["filters"]["strikes"]), 40)
             self.assertFalse({row["id"] for row in first["contracts"]} & {row["id"] for row in second["contracts"]})
 
+    def test_option_list_opens_at_atm_with_15_strikes_on_each_side(self):
+        # B12: with the stock's last price known, the list is ATM ±15 (31 strikes, CE and PE) on one page.
+        template = equity_frame().iloc[2].to_dict()
+        rows = [{**template, "strike": strike, "tradingsymbol": f"RELIANCE{strike}{kind}", "instrument_type": kind}
+                for strike in range(1000, 1400, 10) for kind in ("CE", "PE")]
+        with patch("backend.equity.get_master_contract", return_value=pd.DataFrame(rows)), \
+                patch("backend.breadth.snapshot_rows", return_value=({"RELIANCE": {"ltp": 1253.4}}, {})):
+            data = self.client.get("/api/equity/contracts/", {"kind": "options"}, **self.headers).json()
+        strikes = sorted({row["strike"] for row in data["contracts"]})
+        self.assertEqual((data["filters"]["atm"], data["filters"]["eachSide"], data["total"], data["pageSize"]), (1250.0, 15, 60, 60))   # 1390 is the top listed strike
+        self.assertEqual((strikes[0], strikes[-1], len(strikes), len(data["filters"]["strikes"])), (1100.0, 1400.0 - 10, 30, 40))
+
     def test_empty_options_catalogue_has_empty_selectors(self):
         with patch("backend.equity.get_master_contract", return_value=equity_frame().iloc[0:0]):
             response = self.client.get("/api/equity/contracts/", {"kind": "options"}, **self.headers)

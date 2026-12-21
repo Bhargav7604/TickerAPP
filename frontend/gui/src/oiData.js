@@ -60,7 +60,7 @@ export const shortOi = value => {
 };
 
 export const signedShortOi = value => finite(value) ? withArrow(value, `${value > 0 ? "+" : ""}${shortOi(value)}`, 0) : "--";
-export const STRIKE_RANGES = [["atm", "ATM ±12"], ["all", "Whole chain"]];
+export const STRIKE_RANGES = [["atm", "ATM ±15"], ["all", "Whole chain"]];
 const RANGE_KEY = "utraders-oi-strike-range";
 export const readStrikeRange = () => { try { return localStorage.getItem(RANGE_KEY) === "all" ? "all" : "atm"; } catch { return "atm"; } };
 export const saveStrikeRange = range => { try { localStorage.setItem(RANGE_KEY, range); } catch { /* storage unavailable */ } };

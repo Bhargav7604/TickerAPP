@@ -9,6 +9,7 @@ import { EQUITY_COLUMNS, DEFAULT_EQUITY_COLUMNS, batches, contractLabel, directi
 import "../equity.css";
 import "../equityTerminal.css";
 import { spotText } from "../spot";
+import { formatDateIst } from "../dates";
 
 
 const priceCell = (id, value) => id === "changePct" ? formatChange(value) : id.endsWith("Lots") ? formatLots(value) : formatPrice(value);
@@ -231,6 +232,8 @@ function Equity({ api, username, indexOptions = false }) {
     return view === "futures" ? futuresForMonth(catalogue, month) : activeList.ids.map(id => byId.get(id)).filter(Boolean);
   }, [view, catalogue, month, activeList.ids, byId, optionsReady, optionResult.contracts]);
   const rowCount = view === "options" ? optionResult.total : rows.length;
+  // B12: the server sends the option page size; an ATM ±15 option list is one page.
+  const pageSize = view === "options" ? optionResult.pageSize || 49 : 49;
   const pageRows = useMemo(() => view === "options" ? rows : rows.slice(page * 49, page * 49 + 49), [view, rows, page]);
   const visibleRows = useMemo(() => {
     if (!sort) return pageRows;
@@ -249,8 +252,8 @@ function Equity({ api, username, indexOptions = false }) {
   useEffect(() => { setPage(0); setSort(null); setSelectedId(null); }, [view, month, prefs.activeList, optionFilters]);
   useEffect(() => { setSelectedId(null); }, [page]);
   useEffect(() => {
-    if (view !== "options" || optionsReady) setPage(previous => Math.min(previous, Math.max(0, Math.ceil(rowCount / 49) - 1)));
-  }, [rowCount, view, optionsReady]);
+    if (view !== "options" || optionsReady) setPage(previous => Math.min(previous, Math.max(0, Math.ceil(rowCount / pageSize) - 1)));
+  }, [rowCount, pageSize, view, optionsReady]);
   useEffect(() => {
     if (!requestedKey) { setQuotes({}); setStatus(""); return undefined; }
     const abort = new AbortController();
@@ -337,7 +340,7 @@ function Equity({ api, username, indexOptions = false }) {
     <div className="eq-command">
     <div className="eq-heading"><h1>{title}</h1><span className="eq-state">{api.preview ? "Sample data" : indexOptions ? "NSE + BSE options" : "NSE derivatives"}</span>
       {spot && <span className="eq-state eq-spot" aria-label="NIFTY spot">{spotText("NIFTY", spot)}</span>}
-      <time>{new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })}</time>
+      <time>{formatDateIst(Date.now() / 1000)}</time>
       <span className="eq-readonly">Read-only</span>
     </div>
     <div className={`eq-toolbar${indexOptions ? " eq-toolbar-index" : ""}`}>
@@ -413,7 +416,7 @@ function Equity({ api, username, indexOptions = false }) {
         </DndContext>
         {!visibleRows.length && <div className="eq-empty" role="status">{view === "options" ? !optionsReady ? `Loading ${indexOptions ? "index" : "stock"} options...` : optionError ? "Options unavailable." : "No options match these filters." : loading ? "Loading contracts..." : indexOptions ? "No contracts in this watchlist." : "No contracts in this view. Search to add a stock future or option."}</div>}
         <footer className="eq-table-footer"><span>{view === "options" && !optionsReady ? "Loading..." : `${rowCount} contract${rowCount === 1 ? "" : "s"}`}{sort ? " / Sorted" : ""}</span>
-          {rowCount > 49 && <div><button className="eq-icon" aria-label="Previous contracts" disabled={!page || (view === "options" && !optionsReady)} onClick={() => setPage(value => value - 1)}><ChevronLeft size={18} /></button><span>{page + 1} / {Math.ceil(rowCount / 49)}</span><button className="eq-icon" aria-label="Next contracts" disabled={(page + 1) * 49 >= rowCount || (view === "options" && !optionsReady)} onClick={() => setPage(value => value + 1)}><ChevronRight size={18} /></button></div>}
+          {rowCount > pageSize && <div><button className="eq-icon" aria-label="Previous contracts" disabled={!page || (view === "options" && !optionsReady)} onClick={() => setPage(value => value - 1)}><ChevronLeft size={18} /></button><span>{page + 1} / {Math.ceil(rowCount / pageSize)}</span><button className="eq-icon" aria-label="Next contracts" disabled={(page + 1) * pageSize >= rowCount || (view === "options" && !optionsReady)} onClick={() => setPage(value => value + 1)}><ChevronRight size={18} /></button></div>}
           <span>{api.preview ? "Sample quotes" : "Quotes refresh every 4 sec"}</span>
         </footer>
       </section>

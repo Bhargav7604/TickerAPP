@@ -6,7 +6,7 @@ import { BuildTag, DOWN, NameButton, Panel, Pct, StatusChip, UP } from "./boardU
 import StockDrawer from "./stockDrawer";
 import { PageShell, StickyHead, mono } from "../ui/Glass";
 import { upcomingHolidays } from "../holidayData";
-import { formatDate } from "../dates";
+import { formatDate, formatWeekdayDate } from "../dates";
 
 const WATCH_KEY = "utraders-board-watch";
 const DEFAULT_WATCH = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN"];
@@ -58,7 +58,7 @@ export function charges({ buy, sell, qty, brokerage, sttBuy, sttSell, exch, stam
 
 const todayIso = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now()));
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5);
-const dayLabel = iso => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
+const dayLabel = iso => formatWeekdayDate(iso, false);
 
 function Field({ id, label, value, onChange, ...props }) {
   return <TextField id={id} label={label} size="small" value={value} onChange={event => onChange(event.target.value)}

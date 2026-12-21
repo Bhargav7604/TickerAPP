@@ -3,6 +3,7 @@ import { Box, ButtonBase, Paper, Table, TableBody, TableCell, TableContainer, Ta
 import { Columns3, LayoutGrid, Rows3 } from "lucide-react";
 import { selectedMarketColumns } from "../marketColumns";
 import { mono } from "../ui/Glass";
+import { MONTHS } from "../dates";
 
 export const MARKET_LAYOUTS = [["cards", "Cards", LayoutGrid], ["rows", "Rows", Rows3], ["columns", "Columns", Columns3]];
 const INDICES = ["nifty", "banknifty", "sensex"];
@@ -37,7 +38,7 @@ function readIndex(dashboard, key) {
   return {
     key,
     // B2: these rows are futures, so they carry the full contract name ("NIFTY FUT DEC"), never the bare index name.
-    contract: key.toUpperCase() + " FUT" + (expiry ? " " + new Date(expiry + "T00:00:00").toLocaleDateString("en-GB", { month: "short" }).toUpperCase() : ""),
+    contract: key.toUpperCase() + " FUT" + (expiry ? " " + MONTHS[Number(expiry.slice(5, 7)) - 1].toUpperCase() : ""),
     title: dashboard.getCurrentSymbol(key) + " | Expiry " + dashboard.formatExpiry(expiry),
     price: dashboard.formatValue(offline ? null : data.cmp),
     changeText: `${dashboard.formatSignedValue(change)} (${dashboard.formatSignedBare(live(data.pctChange))}%)`,

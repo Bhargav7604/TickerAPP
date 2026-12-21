@@ -14,10 +14,11 @@ from .decision import decision_payload, india_vix
 from .equity import broker, catalogue
 from .market_contracts import CONTRACT_NAMES, MARKET_TZ, get_master_contract, resolve_contracts
 from .models import Alert, CheckIn, PriceAlertEvent, PriceAlertRule, Trade, TraderProfile
-from .oi_analysis import chain_payload, years_to_expiry
+from .oi_analysis import atm_strike, chain_payload, years_to_expiry
 from .risk import (break_even_odds, expiry_close_level, option_cost, position_size, protect_profit,
                    seller_alarm, stock_expiry_warning, what_if)
 from .views import protected
+from .dates import date_text
 
 INSTRUMENTS = ("FUT", "CE", "PE")
 OWN_STOP = "Enter your own stop price"  # A4: the stop is always the user's own; the app never suggests one.
@@ -183,7 +184,7 @@ def plan_for(user, profile, trade, payload, now):
     result["whatIf"] = what_if(trade, spot, years, iv)
     label = card["label"] if card else trade["symbol"]
     if trade["instrument"] != "FUT":
-        when = "3:30 pm today" if trade["expiry"] == now.date() else f"expiry on {trade['expiry']:%d %b}"
+        when = "3:30 pm today" if trade["expiry"] == now.date() else f"expiry on {date_text(trade['expiry'])}"
         if trade["side"] == "buy":
             result["breakEven"] = break_even_odds(spot, trade["strike"], trade["entry"], trade["instrument"], years, iv, label, when)
         else:
@@ -239,11 +240,13 @@ def overview(request):
                                                    current or trade.entry, now.date())
         open_trades.append(item)
     ok, mind_text, checkin = coach.mind_status(user, now)
-    expiry_levels = {}
+    expiry_levels, atm_strikes = {}, {}
     for card in payload["cards"]:
         if card["expiry"]:
             chain = chain_payload(card["key"], dt.date.fromisoformat(card["expiry"]["date"]))
             expiry_levels[card["key"]] = expiry_close_level(chain.get("rows", []), chain.get("underlying"))
+            # B12: the plan's strike box starts at the current ATM strike (nearest listed strike to spot).
+            atm_strikes[card["key"]] = atm_strike([row["strike"] for row in chain.get("rows", [])], chain.get("underlying"))
     return JsonResponse({
         "type": "success", "profile": profile_payload(profile), "practice": coach.practice_on(),
         "licence": coach.licence(user, profile, now) if coach.practice_on() else None,
@@ -251,7 +254,7 @@ def overview(request):
         "dangerTimes": coach.danger_times(user, now), "emotionCost": coach.emotion_cost(user, now), "lessons": coach.plan_lessons(user),
         "monthPnl": round(coach.month_real_pnl(user, now)), "openTrades": open_trades,
         "recentTrades": [coach.trade_payload(trade) for trade in coach.user_trades(user).filter(exit__isnull=False)[:30]],
-        "optionCost": option_cost(india_vix()), "expiryLevels": expiry_levels,
+        "optionCost": option_cost(india_vix()), "expiryLevels": expiry_levels, "atmStrikes": atm_strikes,
         "cards": [{key: card[key] for key in ("key", "label", "price", "light", "expiry")} for card in payload["cards"]],
         "calendar": payload["calendar"], "disclaimer": payload["disclaimer"],
     })

@@ -121,7 +121,7 @@ function Mood({ mood, flat, missing = 0, pcrs }) {
     <Typography sx={{ mt: 1.5, fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "text.secondary" }}>What moves the score</Typography>
     <DriverBars parts={mood.parts} />
     {pcrs && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>NIFTY PCR (all strikes): {pcrNote(pcrs)}</Typography>}
-    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>Global cues are shown alongside; their moves are not scored because TradingView's widget does not share its numbers. GIFT Nifty is not available in the free widget.</Typography>
+    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>Global cues are shown alongside; their moves are not scored. GIFT Nifty is not available in the free widget.</Typography>
   </>;
 }
 

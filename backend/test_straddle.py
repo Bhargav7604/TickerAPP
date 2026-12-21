@@ -142,8 +142,8 @@ class LivePointTests(TestCase):
                 patch("backend.straddle.catalogue", return_value=self.frame), patch("backend.straddle.live_spot", return_value=25602.5):
             current = straddle.live_point("nifty", EXPIRY)
         self.assertEqual(current["atm"], 25600.0)
-        # The index plus calls and puts from ATM-9 (25150) to the top listed strike (26000, eight above ATM).
-        self.assertEqual(len(asked), 1 + 2 * 18)
+        # B12: the index plus calls and puts for the ±15 strike table; here that is every listed strike (25000 to 26000).
+        self.assertEqual(len(asked), 1 + 2 * 21)
 
     def test_no_zerodha_session_means_no_live_point(self):
         with patch("backend.straddle.broker", return_value=(None, None)):
@@ -212,12 +212,12 @@ class MinuteSeriesTests(TestCase):
         self.assertEqual((current["atm"], current["ce"], current["pe"]), (25500.0, 96.0, 100.0))
         otm1 = next(row for row in current["rows"] if row["key"] == "OTM1")
         self.assertEqual((otm1["ceStrike"], otm1["peStrike"], otm1["total"]), (25550.0, 25450.0, 115.0))
-        # The strike table comes from the latest OI snapshot: ATM ±5, with ATM and the cheapest straddle flagged.
+        # The strike table comes from the latest OI snapshot: ATM ±15 (B12; here every listed strike), ATM and the cheapest flagged.
         table = payload["table"]
-        self.assertEqual([row["strike"] for row in table], [25250.0 + 50 * n for n in range(11)])
+        self.assertEqual([row["strike"] for row in table], STRIKES)
         self.assertEqual([row["strike"] for row in table if row["atm"]], [25500.0])
         self.assertEqual([row["strike"] for row in table if row["lowest"]], [25500.0])
-        self.assertEqual(table[5]["ceOi"], 1000)
+        self.assertEqual(table[10]["ceOi"], 1000)
         self.assertEqual(payload["closeWindow"], {"from": int(self.at(15, 0).timestamp()), "to": int(self.at(15, 30).timestamp())})
 
     def test_new_minutes_rebuild_the_cached_series(self):

@@ -17,3 +17,12 @@ export function formatDateIst(seconds, withYear = true) {
   const iso = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(seconds * 1000));
   return formatDate(iso, withYear);
 }
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** "2026-11-03" -> "Tue 3 Nov 2026" (withYear false -> "Tue 3 Nov"). */
+export function formatWeekdayDate(iso, withYear = true) {
+  const text = formatDate(iso, withYear);
+  if (!text) return "";
+  const [year, month, day] = iso.slice(0, 10).split("-").map(Number);
+  return `${WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${text}`;
+}

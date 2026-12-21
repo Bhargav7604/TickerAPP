@@ -12,6 +12,7 @@ import { mono, Segmented } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { CHART, LINE_COLORS, MONO } from "../ui/brand";
 import { useSwitches } from "../switches";
+import { formatDate } from "../dates";
 
 const OVERVIEW_MS = 3000;
 const HISTORY_MS = 60000;
@@ -23,7 +24,7 @@ const LOTS = LINE_COLORS.orange;
 const flashUp = keyframes`from { background-color: var(--ui-selected); color: var(--ui-green); } to { background-color: transparent; }`;
 const flashDown = keyframes`from { background-color: var(--ui-selected); color: var(--ui-red); } to { background-color: transparent; }`;
 const istTime = seconds => new Date(seconds * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-const dayLabel = iso => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+const dayLabel = iso => formatDate(iso, false);
 // International prices from TradingView's quote widget (the same embed the Market page uses).
 export const INTERNATIONAL = [
   { name: "Energy", symbols: [["TVC:UKOIL", "Brent crude"], ["TVC:USOIL", "WTI crude"], ["CAPITALCOM:NATURALGAS", "Natural gas"]] },
