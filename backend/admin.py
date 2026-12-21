@@ -400,3 +400,13 @@ class PriceAlertEventAdmin(admin.ModelAdmin):
     list_display = ("created_at", "user", "message", "telegram_sent", "email_sent")
     list_filter = ("day",)
     readonly_fields = ("user", "key", "day", "message", "price", "created_at", "telegram_sent", "email_sent")
+
+
+@admin.register(models.ChargeRate)
+class ChargeRateAdmin(admin.ModelAdmin):
+    """Instructions v1.0, B10: the one table of charge rates. Add a new row with its start date when a rate changes;
+    keep the old row so earlier dates stay correct. Tools uses the rows in force today."""
+
+    list_display = ("exchange", "segment", "charge", "rate", "basis", "start_date", "source_url")
+    list_filter = ("exchange", "segment", "charge")
+    ordering = ("exchange", "segment", "charge", "-start_date")

@@ -588,3 +588,28 @@ class RequestThrottle(models.Model):
     count = models.PositiveIntegerField(default=0)
     window_start = models.DateTimeField()
     blocked_until = models.DateTimeField(blank=True, null=True)
+
+
+class ChargeRate(models.Model):
+    """Instructions v1.0, B10: every trading charge rate in one admin table, each with the date it starts and its official
+    source. The Tools charges calculator uses the rates in force on the day (GET /api/charges/)."""
+
+    SEGMENTS = [("eqi", "Equity intraday"), ("eqd", "Equity delivery"), ("fut", "Futures"), ("opt", "Options (premium)")]
+    CHARGES = [("stt_buy", "STT on buy"), ("stt_sell", "STT on sell"), ("exchange", "Exchange transaction charge"),
+               ("stamp", "Stamp duty (buy)"), ("sebi", "SEBI turnover fee"), ("gst", "GST")]
+
+    exchange = models.CharField(max_length=8, default="NSE")
+    segment = models.CharField(max_length=4, choices=SEGMENTS)
+    charge = models.CharField(max_length=12, choices=CHARGES)
+    rate = models.DecimalField(max_digits=12, decimal_places=6)
+    basis = models.CharField(max_length=80, help_text='What the rate applies to, e.g. "% of sell value", "₹ per crore of turnover".')
+    start_date = models.DateField(help_text="The first day this rate applies.")
+    source_url = models.URLField(max_length=500, help_text="The official page or circular the rate comes from.")
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["exchange", "segment", "charge", "-start_date"]
+        constraints = [models.UniqueConstraint(fields=["exchange", "segment", "charge", "start_date"], name="charge_rate_once_per_start")]
+
+    def __str__(self):
+        return f"{self.exchange} {self.get_segment_display()} {self.get_charge_display()} {self.rate} from {self.start_date}"

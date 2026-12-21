@@ -14,10 +14,18 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
+// B10: the rates come from the admin table through /api/charges/ (values here are only test values).
+const source = (charge, rate, basis) => ({ charge, rate, basis, from: "2026-04-01", source: "https://example.test/circular", note: "" });
+const segment = (name, rates) => ({ name, rates, sources: [source("STT on sell", rates.sttSell, "% of sell value")] });
+export const CHARGE_RATES = { type: "success", asOf: "2026-11-14", exchange: "NSE", segments: {
+  eqi: segment("Equity intraday", { sttBuy: 0, sttSell: 0.025, exch: 0.00297, stamp: 0.003, sebi: 10, gst: 18 }),
+  opt: segment("Options (premium)", { sttBuy: 0, sttSell: 0.15, exch: 0.03503, stamp: 0.003, sebi: 10, gst: 18 }),
+} };
+
 function makeApi() {
   const snapshot = makeBoardSnapshot();
   return { snapshot: jest.fn(async () => snapshot), scanner: jest.fn(async bars => makeScanner(bars, snapshot)),
-    candles: jest.fn(async () => ({ candles: [], message: "" })) };
+    candles: jest.fn(async () => ({ candles: [], message: "" })), charges: jest.fn(async () => CHARGE_RATES) };
 }
 
 async function renderPage(api = makeApi()) {
@@ -56,6 +64,9 @@ test("position size, charges and pivots render from the inputs", async () => {
   fireEvent.change(screen.getByLabelText("Segment"), { target: { value: "opt" } });
   expect(screen.getByLabelText("STT sell %")).toHaveValue("0.15");
   expect(rupees(result(container, "Total charges"))).not.toBe(intraday);
+  const sources = screen.getByRole("list", { name: "Rate sources" });
+  expect(sources).toHaveTextContent("STT on sell: 0.15 (% of sell value), from 1 Apr 2026");
+  expect(within(sources).getByRole("link", { name: "source" })).toHaveAttribute("href", "https://example.test/circular");
 
   const pivots = container.querySelector('[data-results="Classic pivots"]');
   expect(within(pivots).getByText("23,986.7")).toBeInTheDocument();
@@ -102,4 +113,12 @@ test("the watchlist adds known symbols, rejects others and remembers changes", a
   expect(within(list).getByRole("button", { name: "WIPRO" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Remove SBIN" }));
   expect(JSON.parse(localStorage.getItem("utraders-board-watch"))).toEqual(["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "WIPRO"]);
+});
+
+test("B10: the charges calculator uses only the admin rates and says so when they are missing", async () => {
+  const api = makeApi();
+  api.charges.mockRejectedValue(new Error("Charge rates are not set up yet. Add them in admin under Charge rates."));
+  const { container } = await renderPage(api);
+  expect(screen.getByText("Charge rates are not set up yet. Add them in admin under Charge rates.")).toBeInTheDocument();
+  expect(result(container, "Total charges")).toBeUndefined();
 });

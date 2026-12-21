@@ -6,16 +6,10 @@ import { BuildTag, DOWN, NameButton, Panel, Pct, StatusChip, UP } from "./boardU
 import StockDrawer from "./stockDrawer";
 import { PageShell, StickyHead, mono } from "../ui/Glass";
 import { upcomingHolidays } from "../holidayData";
+import { formatDate } from "../dates";
 
 const WATCH_KEY = "utraders-board-watch";
 const DEFAULT_WATCH = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN"];
-// STT as per Budget 2026 (from 1 Apr 2026); exchange and stamp are NSE defaults.
-export const RATES = {
-  eqi: { name: "Equity intraday", stt: [0, 0.025], stamp: 0.003, exch: 0.00297 },
-  eqd: { name: "Equity delivery", stt: [0.1, 0.1], stamp: 0.015, exch: 0.00297 },
-  fut: { name: "Futures", stt: [0, 0.05], stamp: 0.002, exch: 0.00173 },
-  opt: { name: "Options (premium)", stt: [0, 0.15], stamp: 0.003, exch: 0.03503 },
-};
 const RISK_FREE = 0.065;
 
 /** Numbers as typed: commas allowed, anything else is 0. */
@@ -112,18 +106,46 @@ function PositionSize() {
   </Panel>;
 }
 
-const ratesFor = segment => ({ sttBuy: String(RATES[segment].stt[0]), sttSell: String(RATES[segment].stt[1]),
-  stamp: String(RATES[segment].stamp), exch: String(RATES[segment].exch) });
+// B10: every rate comes from the admin charge table (GET /api/charges/), never from code.
+const RATE_KEYS = ["sttBuy", "sttSell", "exch", "stamp", "sebi", "gst"];
+const ratesFor = (segments, segment) => Object.fromEntries(RATE_KEYS.map(key => [key, String(segments?.[segment]?.rates?.[key] ?? "")]));
 
-function Charges() {
-  const [form, setForm] = useState({ segment: "eqi", buy: "1000", sell: "1010", qty: "100", brokerage: "20", sebi: "10", gst: "18", ...ratesFor("eqi") });
+export function useChargeRates(api) {
+  const [state, setState] = useState({ segments: null, error: "" });
+  useEffect(() => {
+    if (!api?.charges) { setState({ segments: null, error: "Charge rates are not available right now." }); return undefined; }
+    const controller = new AbortController();
+    api.charges(controller.signal)
+      .then(data => setState({ segments: data.segments || null, error: "" }))
+      .catch(error => { if (!controller.signal.aborted) setState({ segments: null, error: error.message || "Charge rates are not available right now." }); });
+    return () => controller.abort();
+  }, [api]);
+  return state;
+}
+
+function Charges({ api }) {
+  const { segments, error } = useChargeRates(api);
+  const [form, setForm] = useState({ segment: "eqi", buy: "1000", sell: "1010", qty: "100", brokerage: "20", ...ratesFor(null, "eqi") });
+  useEffect(() => {
+    if (!segments) return;
+    setForm(previous => {
+      const segment = segments[previous.segment] ? previous.segment : Object.keys(segments)[0];
+      return { ...previous, segment, ...ratesFor(segments, segment) };
+    });
+  }, [segments]);
   const set = key => value => setForm(previous => ({ ...previous, [key]: value }));
-  const result = charges(Object.fromEntries(["buy", "sell", "qty", "brokerage", "sttBuy", "sttSell", "exch", "stamp", "sebi", "gst"].map(key => [key, num(form[key])])));
+  if (!segments) {
+    return <Panel title="Brokerage & charges" note="true cost of a trade">
+      <Typography role="status" variant="body2" color="text.secondary">{error || "Loading charge rates..."}</Typography>
+    </Panel>;
+  }
+  const result = charges(Object.fromEntries(["buy", "sell", "qty", "brokerage", ...RATE_KEYS].map(key => [key, num(form[key])])));
+  const sources = segments[form.segment]?.sources || [];
   return <Panel title="Brokerage & charges" note="true cost of a trade">
     <Box sx={formGrid}>
       <TextField select id="ch-segment" label="Segment" size="small" value={form.segment} SelectProps={{ native: true }}
-        onChange={event => setForm(previous => ({ ...previous, segment: event.target.value, ...ratesFor(event.target.value) }))}>
-        {Object.entries(RATES).map(([key, rate]) => <option key={key} value={key}>{rate.name}</option>)}
+        onChange={event => setForm(previous => ({ ...previous, segment: event.target.value, ...ratesFor(segments, event.target.value) }))}>
+        {Object.entries(segments).map(([key, rate]) => <option key={key} value={key}>{rate.name}</option>)}
       </TextField>
       <Field id="ch-buy" label="Buy price" value={form.buy} onChange={set("buy")} />
       <Field id="ch-sell" label="Sell price" value={form.sell} onChange={set("sell")} />
@@ -140,9 +162,11 @@ function Charges() {
         <Field id="ch-sebi" label="SEBI ₹/crore" value={form.sebi} onChange={set("sebi")} />
         <Field id="ch-gst" label="GST %" value={form.gst} onChange={set("gst")} />
       </Box>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-        STT as per Budget 2026 (from 1 Apr 2026): futures 0.05% sell, options 0.15% sell premium. Exchange and stamp rates are NSE defaults — check your contract note.
-      </Typography>
+      <Box component="ul" aria-label="Rate sources" sx={{ m: 0, mt: 1, pl: 2, fontSize: 12, color: "text.secondary" }}>
+        {sources.map(item => <li key={item.charge}>
+          {item.charge}: {item.rate} ({item.basis}), from {formatDate(item.from)} · <Link href={item.source} target="_blank" rel="noopener noreferrer">source</Link>
+        </li>)}
+      </Box>
     </Box>
     <Results label="Charges result" rows={[
       ["Turnover", inr(result.turnover)], ["Brokerage", inr(result.brokerage)], ["STT", inr(result.stt)], ["Exchange txn", inr(result.exchange)],
@@ -322,7 +346,7 @@ export default function Tools({ api }) {
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Calculators for sizing, costs, levels and option prices, the expiry calendar and your watchlist.</Typography>
     <Box sx={{ display: "grid", gap: 1.5, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
       <PositionSize />
-      <Charges />
+      <Charges api={api} />
       <Pivots nifty={nifty} />
       <OptionPrice nifty={nifty} niftyDays={niftyDays} />
       <Calendar snapshot={snapshot} />
