@@ -110,9 +110,7 @@ export function makeScanner(bars = 3, snapshot = makeBoardSnapshot()) {
       macd: [bias > 0 ? 0.42 : -0.31], orb: [+(prev * 1.004).toFixed(2), +(prev * 0.996).toFixed(2)], cpr: [+(prev * 0.998).toFixed(2), +(prev * 1.002).toFixed(2)],
       pdhl: [+(prev * 1.012).toFixed(2), +(prev * 0.988).toFixed(2)], vol: [+(1 + rand() * 2).toFixed(2)], oi: ["LB", 4.2], rs: [+((ltp - prev) / prev * 100 - 0.33).toFixed(2)],
       dr: [Math.round(rand() * 100)], sec: ["acc"] };
-    const stop = bias > 0 ? +(ltp * 0.994).toFixed(2) : bias < 0 ? +(ltp * 1.006).toFixed(2) : null;
-    const target = stop ? +(ltp + 2 * (ltp - stop)).toFixed(2) : null;
-    return [sym, sides, details, stop, target];
+    return [sym, sides, details];
   });
   return { type: "success", asOf: snapshot.asOf, minute: snapshot.minute, bars, indicators: INDICATORS.map(([id]) => id), core: ["vwap", "st", "ema"], rows, message: "" };
 }

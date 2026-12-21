@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Box, Drawer, IconButton, Typography } from "@mui/material";
 import { X } from "lucide-react";
 import LiveChart from "./liveChart";
-import { BUILD, CONDS, INDICATORS, analyse, contributions, crore, fp, fpc, isNum, pctOf, signedCrore, stockLevels } from "../boardData";
+import { BUILD, CONDS, INDICATORS, analyse, checksText, contributions, crore, fp, fpc, isNum, pctOf, signedCrore, stockLevels } from "../boardData";
 import { BuildTag, DOWN, UP, toneColor } from "./boardUi";
 import { mono } from "../ui/Glass";
 
@@ -115,12 +115,7 @@ export default function StockDrawer({ sym, snapshot, scan = {}, analysis, api, o
             <Box component="span" sx={{ ...mono, textAlign: "right", color: "text.secondary" }}>{check?.text || "—"}</Box>
           </Box>;
         })}
-        {q.side ? <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 1, mt: 1 }}>
-          <Row label="Bias" value={`${q.side > 0 ? "Long" : "Short"} ${q.side > 0 ? q.bull : q.bear}/${q.avail}`} color={q.side > 0 ? UP : DOWN} />
-          <Row label="Entry (now)" value={fp(st.ltp)} />
-          <Row label="Stop-loss" value={fp(q.stop)} color={DOWN} />
-          <Row label="Target 1:2" value={fp(q.target)} color={UP} />
-        </Box> : <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Indicators are split — no intraday bias.</Typography>}
+        {q.side ? <Typography sx={{ mt: 1, fontSize: 13, fontWeight: 800, color: q.side > 0 ? UP : DOWN }}>{checksText(q)}</Typography> : <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>Indicators are split — no intraday bias.</Typography>}
       </>}
       <Typography variant="body2" sx={{ mt: 2, p: 1.25, borderRadius: 2, bgcolor: "action.hover" }}>
         <b>What this means:</b> {build.read} {isNum(vwapGap) ? (vwapGap >= 0 ? "Price is above today's VWAP, so the average buyer today is in profit." : "Price is below today's VWAP, so the average buyer today is losing.") : ""}

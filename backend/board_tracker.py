@@ -10,7 +10,7 @@ import time
 
 from django.utils import timezone
 
-from .board_signals import (CORE, INDICATORS, SESSION_MINUTES, finite, indicators, pct, sector_flow, trade_plan)
+from .board_signals import (CORE, INDICATORS, SESSION_MINUTES, finite, indicators, pct, sector_flow)
 from .board_universe import previous_candle, previous_oi, universe
 from .live_cache import publish_feed
 from .market_contracts import MARKET_TZ
@@ -411,7 +411,7 @@ class BoardTracker:
         return True
 
     def scanner(self, now=None):
-        """The 13 checks and a trade plan for every stock, on 1, 3 and 5-minute bars."""
+        """The 13 checks for every stock, on 1, 3 and 5-minute bars. No entry, stop, target or risk (instructions v1.0, A3)."""
         now = now or dt.datetime.now(MARKET_TZ)
         stats = self.stats()
         with self.lock:
@@ -428,11 +428,10 @@ class BoardTracker:
         for size in SCANNER_IDS:
             out = []
             for row in rows:
-                checks, trend = indicators(row, bars.get(row["sym"], []), size, minute, nifty_change, tags)
-                plan = trade_plan(row["ltp"], checks, trend)
+                checks, _ = indicators(row, bars.get(row["sym"], []), size, minute, nifty_change, tags)
                 out.append([row["sym"], "".join("+" if key in checks and checks[key][0] > 0 else "-" if key in checks and checks[key][0] < 0
                                                  else "0" if key in checks else "." for key in INDICATORS),
-                            {key: checks[key][1:] for key in checks}, plan["stop"], plan["target"]])
+                            {key: checks[key][1:] for key in checks}])
             results[size] = {"asOf": int(time.time()), "minute": minute, "bars": size, "indicators": list(INDICATORS),
                              "core": list(CORE), "rows": out}
         return results, sectors

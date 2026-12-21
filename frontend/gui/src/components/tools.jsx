@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Button, IconButton, Link, TextField, Typography } from "@mui/material";
 import { X } from "lucide-react";
-import { fp, isNum, levelsOf, useBoard } from "../boardData";
+import { checksText, fp, isNum, levelsOf, useBoard } from "../boardData";
 import { BuildTag, DOWN, NameButton, Panel, Pct, StatusChip, UP } from "./boardUi";
 import StockDrawer from "./stockDrawer";
 import { PageShell, StickyHead, mono } from "../ui/Glass";
@@ -299,7 +299,7 @@ function Watchlist({ snapshot, scan, onPick }) {
             <BuildTag code={st.b} />
             <Box component="span" sx={{ color: q?.side > 0 ? UP : q?.side < 0 ? DOWN : "text.secondary", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
               title={st.sector}>
-              {q?.side ? `${q.side > 0 ? "▲ long" : "▼ short"} ${q.side > 0 ? q.bull : q.bear}/${q.avail}` : st.sector}
+              {q?.side ? `${q.side > 0 ? "▲" : "▼"} ${checksText(q)}` : st.sector}
             </Box>
           </> : <Box component="span" sx={{ gridColumn: "2 / 6", color: "text.secondary" }}>{snapshot ? "not in data" : "loading…"}</Box>}
           <IconButton size="small" aria-label={`Remove ${sym}`} title="Remove" onClick={() => save(list.filter(item => item !== sym))}><X size={15} /></IconButton>

@@ -203,27 +203,3 @@ def indicators(stock, minute_bars, size, now_minute, nifty_change, sector_tags):
     if tag:
         out["sec"] = [1 if tag[1] >= 15 else -1 if tag[1] <= -15 else 0, tag[0]]
     return out, trend
-
-
-def trade_plan(ltp, checks, trend):
-    """Bias, stop and a 1:2 target in the file's rules: stop at Supertrend or VWAP, kept between 0.3% and 2% away."""
-    bull = sum(1 for value in checks.values() if value[0] > 0)
-    bear = sum(1 for value in checks.values() if value[0] < 0)
-    side = 1 if bull > bear else -1 if bear > bull else 0
-    stop = target = None
-    vwap = None
-    if "vwap" in checks:
-        vwap = ltp / (1 + checks["vwap"][1] / 100)
-    atr = trend[2] if trend else ltp * 0.004
-    if side > 0:
-        options = [value for value in (trend[1] if trend and trend[0] > 0 else None, vwap if vwap and vwap < ltp else None) if value]
-        stop = max(options) if options else ltp - 1.5 * atr
-        stop = min(max(stop, ltp * 0.98), ltp * 0.997)
-    elif side < 0:
-        options = [value for value in (trend[1] if trend and trend[0] < 0 else None, vwap if vwap and vwap > ltp else None) if value]
-        stop = min(options) if options else ltp + 1.5 * atr
-        stop = max(min(stop, ltp * 1.02), ltp * 1.003)
-    if stop is not None:
-        target = ltp + 2 * (ltp - stop)
-    return {"bull": bull, "bear": bear, "avail": len(checks), "side": side,
-            "stop": round(stop, 2) if stop is not None else None, "target": round(target, 2) if target is not None else None}

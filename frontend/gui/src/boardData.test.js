@@ -104,6 +104,6 @@ test("scanner rows decode into checks and setups follow the agreement rules", ()
     expect(["vwap", "st", "ema"].every(id => q.checks[id].side === side)).toBe(true);
     expect((side > 0 ? q.bull : q.bear) / q.avail).toBeGreaterThanOrEqual(0.7);
   });
-  expect(scanSetups(data.stocks, scan, { minPct: 70, side: "long" }).every(o => o.side === 1)).toBe(true);
+  expect(scanSetups(data.stocks, scan, { minPct: 70, side: "up" }).every(o => o.side === 1)).toBe(true);
   expect(scanSetups(data.stocks, scan, { minPct: 90 }).length).toBeLessThanOrEqual(setups.length);
 });

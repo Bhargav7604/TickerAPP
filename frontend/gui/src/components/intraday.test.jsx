@@ -51,25 +51,35 @@ test("missing previous-day levels say when they will appear", async () => {
   expect(within(screen.getByRole("region", { name: "SENSEX" })).getByText("Levels appear after the daily stats load.")).toBeInTheDocument();
 });
 
-test("the scanner lists setups, refetches on a new bar size and remembers its settings", async () => {
+test("the scanner lists stocks, refetches on a new bar size and remembers its settings", async () => {
   const { api } = await renderPage();
   expect(api.scanner).toHaveBeenCalledWith(3, expect.anything());
-  const table = screen.getByRole("table", { name: "Intraday setups" });
+  const table = screen.getByRole("table", { name: "Intraday scanner" });
+  // A3: only name, last price, change %, sector, the 13 dots, "N of M checks up/down" and the update time.
+  expect(within(table).getAllByRole("columnheader").map(th => th.textContent)).toEqual(["Name", "Last price", "Chg %", "Sector", "13 indicators", "Checks", "Updated"]);
+  expect(within(table).queryByText(/Entry|Stop|Target|Risk|Score|LONG|SHORT/)).not.toBeInTheDocument();
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows.length).toBeGreaterThan(0);
-  expect(within(rows[0]).getByText(/▲ LONG|▼ SHORT/)).toBeInTheDocument();
+  expect(within(rows[0]).getByText(/^\d+ of \d+ checks (up|down)$/)).toBeInTheDocument();
   expect(rows[0].querySelectorAll("i")).toHaveLength(13);
-  expect(screen.getByText(/\d+ long · \d+ short setups · 3-min bars · All \(NIFTY 500 \+ F&O\)/)).toBeInTheDocument();
-  expect(table.querySelectorAll('[data-setup="short"]').length).toBeGreaterThan(0);
+  expect(screen.getByText(/\d+ up · \d+ down · 3-min bars · All \(NIFTY 500 \+ F&O\)/)).toBeInTheDocument();
+  expect(table.querySelectorAll('[data-side="down"]').length).toBeGreaterThan(0);
 
-  await act(async () => { fireEvent.change(screen.getByLabelText("Side"), { target: { value: "long" } }); });
-  expect(table.querySelectorAll('[data-setup="short"]')).toHaveLength(0);
-  expect(table.querySelectorAll('[data-setup="long"]').length).toBeGreaterThan(0);
+  expect(within(screen.getByLabelText("Side")).getAllByRole("option").map(o => o.textContent)).toEqual(["Up + down", "Up only", "Down only"]);
+  await act(async () => { fireEvent.change(screen.getByLabelText("Side"), { target: { value: "up" } }); });
+  expect(table.querySelectorAll('[data-side="down"]')).toHaveLength(0);
+  expect(table.querySelectorAll('[data-side="up"]').length).toBeGreaterThan(0);
 
   await act(async () => { fireEvent.change(screen.getByLabelText("Bars"), { target: { value: "5" } }); });
   expect(api.scanner).toHaveBeenLastCalledWith(5, expect.anything());
   expect(screen.getByText(/5-min bars/)).toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem("utraders-scanner"))).toEqual({ side: "long", minPct: 80, bars: 5, volume: false, liquidOnly: true });
+  expect(JSON.parse(localStorage.getItem("utraders-scanner"))).toEqual({ side: "up", minPct: 80, bars: 5, volume: false, liquidOnly: true });
+});
+
+test("a saved Long choice from before the rename opens as Up", async () => {
+  localStorage.setItem("utraders-scanner", JSON.stringify({ side: "long" }));
+  await renderPage();
+  expect(screen.getByLabelText("Side")).toHaveValue("up");
 });
 
 test("a stricter agreement level never shows more setups", async () => {

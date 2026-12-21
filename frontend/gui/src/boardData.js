@@ -341,7 +341,7 @@ export function indicatorText(id, side, detail = []) {
 /** {sym: checks} from the scanner response: each check is {side, text}. */
 export function decodeScanner(data) {
   const out = {};
-  (data?.rows || []).forEach(([sym, sides, details, stop, target]) => {
+  (data?.rows || []).forEach(([sym, sides, details]) => {
     const checks = {};
     INDICATORS.forEach(([id], i) => {
       const mark = sides[i];
@@ -351,15 +351,17 @@ export function decodeScanner(data) {
     });
     const values = Object.values(checks);
     const bull = values.filter(c => c.side > 0).length, bear = values.filter(c => c.side < 0).length;
-    out[sym] = { checks, bull, bear, avail: values.length, side: bull > bear ? 1 : bear > bull ? -1 : 0, stop, target,
-      rsi: details?.rsi?.[0] ?? NaN };
+    out[sym] = { checks, bull, bear, avail: values.length, side: bull > bear ? 1 : bear > bull ? -1 : 0, rsi: details?.rsi?.[0] ?? NaN };
   });
   return out;
 }
 
 export const liquid = st => st.fno || st.avgVol * st.ltp / 1e7 >= 25 || st.value / 1e7 >= 25;
 
-/** Long and short setups in the file's rules: the core three agree, enough of all 13 agree, few disagree. */
+/** "12 of 13 checks up": how many of the available checks point the stock's way. */
+export const checksText = (q, side = q?.side) => q && side ? `${side > 0 ? q.bull : q.bear} of ${q.avail} checks ${side > 0 ? "up" : "down"}` : "";
+
+/** Up and down stocks in the file's rules: the core three agree, enough of all 13 agree, few disagree. */
 export function scanSetups(stocks, scan, { side = "both", minPct = 80, volume = false, liquidOnly = true } = {}) {
   const out = [];
   stocks.forEach(st => {
@@ -368,10 +370,10 @@ export function scanSetups(stocks, scan, { side = "both", minPct = 80, volume = 
     const core = dir => CORE.every(id => !q.checks[id] || q.checks[id].side === dir) && CORE.some(id => q.checks[id]);
     const volumeOk = dir => !volume || q.checks.vol?.side === dir;
     const allowed = minPct >= 80 ? 1 : 2;
-    const longOk = q.bull / q.avail * 100 >= minPct && q.bear <= allowed && core(1) && volumeOk(1);
-    const shortOk = q.bear / q.avail * 100 >= minPct && q.bull <= allowed && core(-1) && volumeOk(-1);
-    if (longOk && side !== "short") out.push({ st, q, side: 1 });
-    else if (shortOk && side !== "long") out.push({ st, q, side: -1 });
+    const upOk = q.bull / q.avail * 100 >= minPct && q.bear <= allowed && core(1) && volumeOk(1);
+    const downOk = q.bear / q.avail * 100 >= minPct && q.bull <= allowed && core(-1) && volumeOk(-1);
+    if (upOk && side !== "down") out.push({ st, q, side: 1 });
+    else if (downOk && side !== "up") out.push({ st, q, side: -1 });
   });
   const share = o => (o.side > 0 ? o.q.bull : o.q.bear) / o.q.avail;
   return out.sort((a, b) => share(b) - share(a) || Math.abs(b.st.pc) - Math.abs(a.st.pc));

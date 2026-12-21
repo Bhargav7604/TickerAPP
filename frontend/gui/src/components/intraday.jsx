@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Checkbox, FormControlLabel, TextField, Typography } from "@mui/material";
-import { INDICATORS, TIME_ZONES, cprRead, fp, fpc, inView, isNum, levelsOf, minuteClock, scanSetups, segmentLabel, sessionMinute,
+import { INDICATORS, TIME_ZONES, checksText, cprRead, fp, fpc, inView, isNum, levelsOf, minuteClock, scanSetups, segmentLabel, sessionMinute,
   useBoard } from "../boardData";
 import { BoardMessage, DOWN, Dots, FilterBar, NameButton, Panel, Pct, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
@@ -16,7 +16,8 @@ function readSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
     return {
-      side: ["both", "long", "short"].includes(saved.side) ? saved.side : DEFAULTS.side,
+      // Saved "long"/"short" choices from before the Up/Down rename (A3) carry over.
+      side: ["both", "up", "down"].includes(saved.side) ? saved.side : { long: "up", short: "down" }[saved.side] || DEFAULTS.side,
       minPct: [60, 70, 80, 90].includes(saved.minPct) ? saved.minPct : DEFAULTS.minPct,
       bars: [1, 3, 5].includes(saved.bars) ? saved.bars : DEFAULTS.bars,
       volume: typeof saved.volume === "boolean" ? saved.volume : DEFAULTS.volume,
@@ -110,33 +111,28 @@ function Choice({ id, label, value, onChange, options, width = 150 }) {
 const cell = { px: 1, py: 0.6, borderBottom: 1, borderColor: "divider", whiteSpace: "nowrap", fontSize: 12.5 };
 const num = { ...cell, ...mono, textAlign: "right" };
 
-function ScannerTable({ setups, onPick }) {
+function ScannerTable({ setups, onPick, asOf }) {
   if (!setups.length) {
     return <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
       No stock passes the filter right now. Lower the agreement level or switch off "liquid only".
     </Typography>;
   }
-  const head = ["Name", "Setup", "13 indicators", "Score", "Chg", "RSI", "Entry", "Stop", "Target", "Risk", "Sector"];
+  // A3: name, last price, change %, sector, the 13 dots, "12 of 13 checks up" and the update time. Nothing else.
+  const head = [["Name"], ["Last price", true], ["Chg %", true], ["Sector"], ["13 indicators"], ["Checks"], ["Updated", true]];
+  const updated = isNum(asOf) ? minuteClock(asOf) : "—";
   return <Box sx={{ overflowX: "auto", maxWidth: "100%" }}>
-    <Box component="table" aria-label="Intraday setups" sx={{ width: "100%", minWidth: 1040, borderCollapse: "collapse" }}>
-      <thead><tr>{head.map((label, i) => <Box component="th" key={label} scope="col"
-        sx={{ ...cell, fontSize: 11, color: "text.secondary", fontWeight: 700, textTransform: "uppercase", textAlign: i >= 3 && i <= 9 ? "right" : "left" }}>{label}</Box>)}</tr></thead>
-      <tbody>{setups.slice(0, SHOWN).map(({ st, q, side }) => {
-        const risk = isNum(q.stop) ? Math.abs(st.ltp - q.stop) / st.ltp * 100 : NaN;
-        return <tr key={st.sym} data-setup={side > 0 ? "long" : "short"}>
-          <Box component="td" sx={cell}><NameButton st={st} onPick={onPick} badges /></Box>
-          <Box component="td" sx={{ ...cell, fontWeight: 800, color: side > 0 ? UP : DOWN }}>{side > 0 ? "▲ LONG" : "▼ SHORT"}</Box>
-          <Box component="td" sx={cell}><Dots checks={q.checks} ids={INDICATORS} /></Box>
-          <Box component="td" sx={num}><b>{side > 0 ? q.bull : q.bear}</b>/{q.avail}</Box>
-          <Box component="td" sx={num}><Pct value={st.pc} /></Box>
-          <Box component="td" sx={num}>{isNum(q.rsi) ? q.rsi.toFixed(0) : "—"}</Box>
-          <Box component="td" sx={num}>{fp(st.ltp)}</Box>
-          <Box component="td" sx={{ ...num, color: DOWN }}>{fp(q.stop)}</Box>
-          <Box component="td" sx={{ ...num, color: UP }}>{fp(q.target)}</Box>
-          <Box component="td" sx={{ ...num, color: "text.secondary" }}>{isNum(risk) ? `${risk.toFixed(2)}%` : "—"}</Box>
-          <Box component="td" sx={{ ...cell, color: "text.secondary", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis" }}>{st.sector}</Box>
-        </tr>;
-      })}</tbody>
+    <Box component="table" aria-label="Intraday scanner" sx={{ width: "100%", minWidth: 880, borderCollapse: "collapse" }}>
+      <thead><tr>{head.map(([label, right]) => <Box component="th" key={label} scope="col"
+        sx={{ ...cell, fontSize: 11, color: "text.secondary", fontWeight: 700, textTransform: "uppercase", textAlign: right ? "right" : "left" }}>{label}</Box>)}</tr></thead>
+      <tbody>{setups.slice(0, SHOWN).map(({ st, q, side }) => <tr key={st.sym} data-side={side > 0 ? "up" : "down"}>
+        <Box component="td" sx={cell}><NameButton st={st} onPick={onPick} badges /></Box>
+        <Box component="td" sx={num}>{fp(st.ltp)}</Box>
+        <Box component="td" sx={num}><Pct value={st.pc} /></Box>
+        <Box component="td" sx={{ ...cell, color: "text.secondary", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis" }}>{st.sector}</Box>
+        <Box component="td" sx={cell}><Dots checks={q.checks} ids={INDICATORS} /></Box>
+        <Box component="td" sx={{ ...cell, fontWeight: 800, color: side > 0 ? UP : DOWN }}>{checksText(q, side)}</Box>
+        <Box component="td" sx={{ ...num, color: "text.secondary" }}>{updated}</Box>
+      </tr>)}</tbody>
     </Box>
     {setups.length > SHOWN && <Typography color="text.secondary" sx={{ py: 1, textAlign: "center", fontSize: 12.5 }}>+{setups.length - SHOWN} more</Typography>}
   </Box>;
@@ -164,7 +160,7 @@ export default function Intraday({ api }) {
     return { setups: all.filter(o => visible.has(o.st.sym)), view: inside };
   }, [stocks, scan, settings, filter]);
 
-  const longs = setups.filter(o => o.side > 0).length;
+  const ups = setups.filter(o => o.side > 0).length;
   const minute = snapshot?.minute;
   const warning = snapshot?.status === "live" && isNum(minute)
     ? minute < 15 ? "Opening range still forming (till 09:30) — signals are early."
@@ -188,10 +184,10 @@ export default function Intraday({ api }) {
       {levels.map(ix => <LevelCard key={ix.key} ix={ix} />)}
     </Box>
     <Panel title="Intraday scanner" titleColor="info.main"
-      note={`${longs} long · ${setups.length - longs} short setups · ${settings.bars}-min bars · ${segmentLabel(filter.segment, filter.cap)}`}>
+      note={`${ups} up · ${setups.length - ups} down · ${settings.bars}-min bars · ${segmentLabel(filter.segment, filter.cap)}`}>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.25, alignItems: "center", mb: 1 }}>
         <Choice id="scan-side" label="Side" value={settings.side} onChange={side => change({ side })}
-          options={[["both", "Long + short"], ["long", "Long only"], ["short", "Short only"]]} />
+          options={[["both", "Up + down"], ["up", "Up only"], ["down", "Down only"]]} />
         <Choice id="scan-min" label="Indicators agreeing ≥" value={settings.minPct} onChange={value => change({ minPct: Number(value) })}
           options={[[60, "60%"], [70, "70%"], [80, "80%"], [90, "90%"]]} width={170} />
         <Choice id="scan-bars" label="Bars" value={settings.bars} onChange={value => change({ bars: Number(value) })}
@@ -206,13 +202,12 @@ export default function Intraday({ api }) {
         bgcolor: theme => `${theme.palette.warning.main}1f` }}>{warning}</Typography>}
       {!started && scanMeta?.message
         ? <Typography role="status" color="text.secondary" sx={{ py: 3, textAlign: "center" }}>{scanMeta.message}</Typography>
-        : <ScannerTable setups={setups} onPick={setPick} />}
+        : <ScannerTable setups={setups} onPick={setPick} asOf={scanMeta?.minute} />}
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.25, lineHeight: 1.6 }}>
         Indicators, left to right: VWAP · EMA 9/21 · Supertrend (10,3) · RSI 14 · MACD · Opening-range breakout · CPR · Previous-day high/low ·
         Volume pace · OI build-up · Relative strength vs Nifty · Position in day range · Sector money flow. Green = bullish, red = bearish,
-        grey = neutral, dashed = not enough data yet. A long needs VWAP, Supertrend and EMA all bullish (the core three), the chosen share of
-        all 13 bullish, and at most 1 bearish at 80%+ (2 below that); shorts mirror it. Stop = Supertrend or VWAP, whichever is nearer
-        (kept between 0.3% and 2% away); target = 2 × risk. Information only, not a recommendation.
+        grey = neutral, dashed = not enough data yet. An up stock needs VWAP, Supertrend and EMA all bullish (the core three), the chosen share of
+        all 13 bullish, and at most 1 bearish at 80%+ (2 below that); down stocks mirror it. Information only, not a recommendation.
       </Typography>
     </Panel>
     <StockDrawer sym={pick} snapshot={snapshot} scan={scan} api={api} onClose={() => setPick(null)} />

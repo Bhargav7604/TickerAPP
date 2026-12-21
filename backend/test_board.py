@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from .board_jobs import maintain_board
-from .board_signals import ema, group_bars, indicators, rsi, sector_flow, supertrend, trade_plan
+from .board_signals import ema, group_bars, indicators, rsi, sector_flow, supertrend
 from .board_tracker import SCANNER_IDS, SNAPSHOT_ID, BoardTracker, minute_of
 from .board_universe import build_universe, previous_candle, previous_oi, refresh_universe_stats, summarise_candles
 from .live_feed import SharedMarketFeed
@@ -80,20 +80,16 @@ class SignalTests(TestCase):
         self.assertEqual(group_bars([(0, 1, 2, 0.5, 1.5, 10, 0), (1, 1.5, 3, 1, 2, 5, 0), (3, 2, 2.5, 1.8, 2.2, 1, 0)], 3),
                          [[1, 3, 0.5, 2], [2, 2.5, 1.8, 2.2]])
 
-    def test_a_steady_rise_reads_long_with_a_bounded_stop(self):
+    def test_a_steady_rise_reads_up_on_every_check(self):
         bars = [(m, 100 + m * 0.1, 100.15 + m * 0.1, 99.95 + m * 0.1, 100.1 + m * 0.1, 1000, 0) for m in range(90)]
         stock = {"ltp": 109.1, "prev": 100, "high": 109.2, "low": 99.95, "vwap": 104.5, "prevH": 101, "prevL": 98, "volume": 90000,
                  "avgVol": 50000, "oi": 1100, "prevOi": 1000, "sector": "IT"}
-        checks, trend = indicators(stock, bars, 1, 89, 0.4, {"IT": ("acc", 20)})
+        checks, _ = indicators(stock, bars, 1, 89, 0.4, {"IT": ("acc", 20)})
         three_minute, _ = indicators(stock, bars, 3, 89, 0.4, {"IT": ("acc", 20)})
         self.assertNotIn("macd", three_minute)  # 30 three-minute bars; MACD needs 35
         self.assertEqual(set(checks), {"vwap", "ema", "st", "rsi", "macd", "orb", "cpr", "pdhl", "vol", "oi", "rs", "dr", "sec"})
         self.assertTrue(all(value[0] == 1 for value in checks.values()), checks)
         self.assertEqual(checks["oi"][1], "LB")
-        plan = trade_plan(stock["ltp"], checks, trend)
-        self.assertEqual((plan["side"], plan["bull"], plan["avail"]), (1, 13, 13))
-        self.assertTrue(109.1 * 0.98 <= plan["stop"] <= 109.1 * 0.997)
-        self.assertAlmostEqual(plan["target"], 109.1 + 2 * (109.1 - plan["stop"]), places=1)
         # Before 09:30 the opening range is not set yet.
         early, _ = indicators(stock, bars[:10], 1, 9, 0.4, {})
         self.assertNotIn("orb", early)
@@ -246,8 +242,11 @@ class TrackerTests(TestCase):
         snapshot = LiveMarketFeed.objects.get(pk=SNAPSHOT_ID).payload
         self.assertEqual(snapshot["rows"][0][0], "RELIANCE")
         scanner = LiveMarketFeed.objects.get(pk=SCANNER_IDS[3]).payload
-        symbol, sides, details, stop, target = scanner["rows"][0]
+        # A3: a row is only the name, the 13 checks and their details: no entry, stop, target or risk.
+        self.assertEqual(len(scanner["rows"][0]), 3)
+        symbol, sides, details = scanner["rows"][0]
         self.assertEqual((symbol, len(sides), scanner["bars"]), ("RELIANCE", 13, 3))
+        self.assertFalse({"entry", "stop", "target", "risk"} & set(details))
         self.assertEqual(sides[0], "+")  # above VWAP
         self.assertIn("vwap", details)
         self.assertEqual(self.tracker.extras["sectorFlow"][0]["sector"], "Oil & Gas")
