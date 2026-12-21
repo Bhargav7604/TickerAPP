@@ -12,11 +12,11 @@ jest.mock("./commodityDetails", () => ({ __esModule: true, default: ({ api }) =>
 jest.mock("./indexStocks", () => ({ __esModule: true, default: ({ api }) => <h1>Index Stocks / {api.name}</h1> }));
 jest.mock("./settings", () => ({ __esModule: true, default: () => <h1>Settings</h1> }));
 jest.mock("./equity", () => ({ __esModule: true, default: ({ indexOptions, api, straddleApi }) => <><h1>{indexOptions ? "Index Options" : "Equity"} / {api.name}</h1>{straddleApi && <p>Straddles tab</p>}</> }));
-jest.mock("./oiAnalysis", () => ({ __esModule: true, default: ({ api }) => <h1>OI Analysis / {api.name}</h1> }));
+jest.mock("./oiAnalysis", () => ({ __esModule: true, default: ({ api, initialTab }) => <h1>OI Analysis / {api.name} / {initialTab}</h1> }));
 jest.mock("./liveDashboard", () => ({ __esModule: true, default: ({ api }) => <h1>Live Charts / {api.name}</h1> }));
 jest.mock("./marketPage", () => ({ __esModule: true, default: ({ api }) => <h1>Market / {api.name}</h1> }));
 jest.mock("./moneyFlow", () => ({ __esModule: true, default: ({ api }) => <h1>Money Flow / {api.name}</h1> }));
-jest.mock("./intraday", () => ({ __esModule: true, default: ({ api }) => <h1>Intraday / {api.name}</h1> }));
+jest.mock("./intraday", () => ({ __esModule: true, default: ({ api, part }) => <h1>Intraday / {api.name} / {part}</h1> }));
 jest.mock("./tools", () => ({ __esModule: true, default: ({ api }) => <h1>Tools / {api.name}</h1> }));
 jest.mock("./marketHolidays", () => ({ __esModule: true, default: () => <h1>Market Holidays page</h1> }));
 jest.mock("./news", () => ({ __esModule: true, default: ({ api, boardApi }) => <h1>News / {api.name} / {boardApi.name}</h1> }));
@@ -28,161 +28,151 @@ const openMenu = async () => {
   return within(await screen.findByRole("navigation", { name: "Main navigation" }));
 };
 
-test("Index Options deep link and burger menu navigation keep the APIs separate", async () => {
-  window.history.replaceState(null, "", "/#index-options");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} />);
-  expect(await screen.findByRole("heading", { name: "Index Options / indices" })).toBeInTheDocument();
-  expect(screen.queryByText("Straddles tab")).not.toBeInTheDocument();
-  let nav = await openMenu();
-  expect(nav.getByRole("button", { name: "Index Options" })).toHaveAttribute("aria-current", "page");
-  fireEvent.click(nav.getByRole("button", { name: "Equity", exact: true }));
-  expect(await screen.findByRole("heading", { name: "Equity / stocks" })).toBeInTheDocument();
-  expect(screen.queryByText("Straddles tab")).not.toBeInTheDocument();   // straddles have their own page now
-  nav = await openMenu();
-  fireEvent.click(nav.getByRole("button", { name: "Home", exact: true }));
-  expect(await screen.findByRole("heading", { name: /^Market \// })).toBeInTheDocument();
-});
+const ALL = { equityApi: { name: "stocks" }, indexOptionsApi: { name: "indices" }, boardApi: { name: "board" }, oiApi: { name: "oi" },
+  straddleApi: { name: "straddles" }, dashboardApi: { name: "charts" }, indexStocksApi: { name: "constituents" }, newsApi: { name: "feeds" } };
+const tabsOf = name => within(screen.getByRole("tablist", { name: `${name} tabs` })).getAllByRole("tab").map(tab => tab.textContent);
+const openTab = name => fireEvent.click(screen.getByRole("tab", { name }));
 
-test("the page links live in the burger menu, which closes after choosing or with Escape", async () => {
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} />);
+test("C5: the menu has the eight pages of the table, and Settings sits under the profile button", async () => {
+  render(<MainPage username="demo" {...ALL} />);
   expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
   const nav = await openMenu();
-  expect(nav.getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Home", "Index Analysis", "Money Flow", "Intraday", "Index Stocks", "Live Charts", "Straddle Chart", "Equity", "Index Options", "OI Analysis", "Tools", "Market Holidays", "News", "My Trading", "Settings"]);
-  // The pages sit in sections, each with its own heading.
-  expect(nav.getAllByRole("group").map(group => group.getAttribute("aria-label"))).toEqual(["Overview", "Analysis", "F&O", "Planning", "Account"]);
-  expect(within(nav.getByRole("group", { name: "F&O" })).getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Straddle Chart", "Equity", "Index Options", "OI Analysis"]);
-  // News sits last in Planning, after the holiday calendar.
-  expect(within(nav.getByRole("group", { name: "Planning" })).getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Tools", "Market Holidays", "News"]);
-  expect(nav.getByText("Planning")).toBeInTheDocument();
+  expect(nav.getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Dashboard", "Indices", "Scanner", "Options", "Charts", "My Trading", "Tools", "News"]);
   expect(within(screen.getByRole("dialog", { name: "Menu" })).getByText("demo")).toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole("dialog", { name: "Menu" }), { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument());
-  const again = await openMenu();
-  fireEvent.click(again.getByRole("button", { name: "Settings" }));
+  await openMenu();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "Account menu" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Settings" }));
   expect(await screen.findByRole("heading", { name: "Settings" })).toBeInTheDocument();
-  expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+  expect(window.location.hash).toBe("#settings");
+  expect(tabsOf("Settings")).toEqual(["Settings", "Plans"]);
+});
+
+test("C5: each page holds the old pages that moved into it", async () => {
+  window.history.replaceState(null, "", "/#indices");
+  render(<MainPage username="demo" {...ALL} />);
+  expect(await screen.findByRole("heading", { name: "Index dashboard" })).toBeInTheDocument();
+  expect(tabsOf("Indices")).toEqual(["Index Analysis", "Index Stocks", "Levels and session phases"]);
+  openTab("Levels and session phases");
+  expect(await screen.findByRole("heading", { name: "Intraday / board / levels" })).toBeInTheDocument();
+  expect(window.location.hash).toBe("#indices/levels");
+  fireEvent.click((await openMenu()).getByRole("button", { name: "Scanner" }));
+  expect(await screen.findByRole("heading", { name: "Money Flow / board" })).toBeInTheDocument();
+  expect(tabsOf("Scanner")).toEqual(["Money Flow", "Intraday scanner"]);
+  openTab("Intraday scanner");
+  expect(await screen.findByRole("heading", { name: "Intraday / board / scanner" })).toBeInTheDocument();
+  fireEvent.click((await openMenu()).getByRole("button", { name: "Options" }));
+  expect(await screen.findByRole("heading", { name: "OI Analysis / oi / chain" })).toBeInTheDocument();
+  expect(tabsOf("Options")).toEqual(["Option chain", "OI Analysis", "Straddle Chart", "Index Options", "Equity futures and options"]);
+  openTab("OI Analysis");
+  expect(await screen.findByRole("heading", { name: "OI Analysis / oi / trend" })).toBeInTheDocument();
+  openTab("Straddle Chart");
+  expect(await screen.findByRole("heading", { name: "Straddle Chart / straddles" })).toBeInTheDocument();
+  openTab("Index Options");
+  expect(await screen.findByRole("heading", { name: "Index Options / indices" })).toBeInTheDocument();
+  openTab("Equity futures and options");
+  expect(await screen.findByRole("heading", { name: "Equity / stocks" })).toBeInTheDocument();
+  expect(screen.queryByText("Straddles tab")).not.toBeInTheDocument();
+  fireEvent.click((await openMenu()).getByRole("button", { name: "Tools" }));
+  expect(await screen.findByRole("heading", { name: "Tools / board" })).toBeInTheDocument();
+  expect(tabsOf("Tools")).toEqual(["Calculators and watchlist", "Market Holidays"]);
+  openTab("Market Holidays");
+  expect(await screen.findByRole("heading", { name: "Market Holidays page" })).toBeInTheDocument();
+  fireEvent.click((await openMenu()).getByRole("button", { name: "Charts" }));
+  expect(await screen.findByRole("heading", { name: "Live Charts / charts" })).toBeInTheDocument();
+  fireEvent.click((await openMenu()).getByRole("button", { name: "News" }));
+  expect(await screen.findByRole("heading", { name: "News / feeds / board" })).toBeInTheDocument();
+  fireEvent.click((await openMenu()).getByRole("button", { name: "Dashboard" }));
+  expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
+});
+
+test.each([
+  ["#index-options", "Index Options / indices", "#options/index-options", "Options"],
+  ["#equity", "Equity / stocks", "#options/equity", "Options"],
+  ["#straddles", "Straddle Chart / straddles", "#options/straddle", "Options"],
+  ["#oi-analysis", "OI Analysis / oi / trend", "#options/oi", "Options"],
+  ["#money-flow", "Money Flow / board", "#scanner/money-flow", "Scanner"],
+  ["#intraday", "Intraday / board / scanner", "#scanner/intraday", "Scanner"],
+  ["#index-analysis", "Index dashboard", "#indices/analysis", "Indices"],
+  ["#index-stocks", "Index Stocks / constituents", "#indices/stocks", "Indices"],
+  ["#holidays", "Market Holidays page", "#tools/holidays", "Tools"],
+  ["#tools", "Tools / board", "#tools/calculators", "Tools"],
+  ["#charts", "Live Charts / charts", "#charts", "Charts"],
+  ["#news", "News / feeds / board", "#news", "News"],
+  ["#market", "Market / board", "#dashboard", "Dashboard"],
+  ["#index", "Market / board", "#dashboard", "Dashboard"],
+])("C5: the old link %s opens the new page", async (old, heading, address, section) => {
+  window.history.replaceState(null, "", `/${old}`);
+  render(<MainPage username="demo" {...ALL} />);
+  expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+  expect(window.location.hash).toBe(address);
+  expect((await openMenu()).getByRole("button", { name: section })).toHaveAttribute("aria-current", "page");
 });
 
 test("the burger menu can log out", async () => {
   const handleLogout = jest.fn();
-  render(<MainPage username="demo" handleLogout={handleLogout} equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} />);
+  render(<MainPage username="demo" handleLogout={handleLogout} {...ALL} />);
   await openMenu();
   fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "Account menu" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Log out" }));
   expect(handleLogout).toHaveBeenCalledTimes(1);
 });
 
-test("the menu search narrows the pages and Enter opens the first match", async () => {
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} oiApi={{ name: "oi" }} />);
+test("C5: the menu search also finds the old page names, and Enter opens the first match", async () => {
+  render(<MainPage username="demo" {...ALL} />);
   const nav = await openMenu();
   const search = within(screen.getByRole("dialog", { name: "Menu" })).getByRole("textbox", { name: "Search pages" });
   fireEvent.change(search, { target: { value: "analysis" } });
   expect(nav.getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Index Analysis", "OI Analysis"]);
-  expect(nav.getAllByRole("group").map(group => group.getAttribute("aria-label"))).toEqual(["Analysis", "F&O"]);
   fireEvent.change(search, { target: { value: "zzz" } });
   expect(nav.getByText("No page found")).toBeInTheDocument();
-  fireEvent.change(search, { target: { value: "oi analysis" } });
+  fireEvent.change(search, { target: { value: "straddle" } });
   fireEvent.keyDown(search, { key: "Enter" });
-  expect(await screen.findByRole("heading", { name: "OI Analysis / oi" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Straddle Chart / straddles" })).toBeInTheDocument();
 });
 
-test("the phone bar keeps five pages and More opens the full menu", async () => {
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} />);
+test("C4: the phone's bottom menu is Dashboard, Options, Scanner, Charts and My Trading", async () => {
+  render(<MainPage username="demo" {...ALL} />);
   const nav = within(screen.getByRole("navigation", { name: "Mobile section navigation" }));
-  expect(nav.getAllByRole("button").map(item => item.textContent)).toEqual(["Home", "Flow", "Intraday", "Straddle", "OI", "More"]);
-  fireEvent.click(nav.getByRole("button", { name: "Flow", exact: true }));
+  expect(nav.getAllByRole("button").map(item => item.textContent)).toEqual(["Dashboard", "Options", "Scanner", "Charts", "My Trading"]);
+  fireEvent.click(nav.getByRole("button", { name: "Scanner" }));
   expect(await screen.findByRole("heading", { name: "Money Flow / board" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#money-flow");
-  fireEvent.click(nav.getByRole("button", { name: "More pages" }));
-  const menu = within(await screen.findByRole("navigation", { name: "Main navigation" }));
-  fireEvent.click(menu.getByRole("button", { name: "Index Options" }));
-  expect(await screen.findByRole("heading", { name: "Index Options / indices" })).toBeInTheDocument();
-  expect(nav.getByRole("button", { name: "More pages" })).toHaveAttribute("aria-current", "page");
+  expect(window.location.hash).toBe("#scanner/money-flow");
+  openTab("Intraday scanner");
+  expect(nav.getByRole("button", { name: "Scanner" })).toHaveAttribute("aria-current", "page");
+  fireEvent.click(nav.getByRole("button", { name: "Options" }));
+  expect(await screen.findByRole("heading", { name: "OI Analysis / oi / chain" })).toBeInTheDocument();
 });
 
-test("Home (the Market page), Intraday and Tools open from the menu and by deep link", async () => {
-  window.history.replaceState(null, "", "/#tools");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} />);
-  expect(await screen.findByRole("heading", { name: "Tools / board" })).toBeInTheDocument();
-  fireEvent.click((await openMenu()).getByRole("button", { name: "Home", exact: true }));
-  expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
-  fireEvent.click((await openMenu()).getByRole("button", { name: "Intraday" }));
-  expect(await screen.findByRole("heading", { name: "Intraday / board" })).toBeInTheDocument();
-});
-
-test("News opens by deep link with its own feed and the board for live prices", async () => {
-  window.history.replaceState(null, "", "/#news");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} newsApi={{ name: "feeds" }} />);
-  expect(await screen.findByRole("heading", { name: "News / feeds / board" })).toBeInTheDocument();
-  expect((await openMenu()).getByRole("button", { name: "News" })).toHaveAttribute("aria-current", "page");
-});
-
-test("Market Holidays opens from the menu and by deep link, in either market", async () => {
-  window.history.replaceState(null, "", "/#holidays");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} />);
-  expect(await screen.findByRole("heading", { name: "Market Holidays page" })).toBeInTheDocument();
-  expect((await openMenu()).getByRole("button", { name: "Market Holidays" })).toHaveAttribute("aria-current", "page");
-  fireEvent.click(within(screen.getByRole("dialog", { name: "Menu" })).getByRole("button", { name: "Tools" }));
-  expect(await screen.findByRole("heading", { name: "Tools / board" })).toBeInTheDocument();
-  fireEvent.click((await openMenu()).getByRole("button", { name: "Market Holidays" }));
-  expect(await screen.findByRole("heading", { name: "Market Holidays page" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#holidays");
-});
-
-test("OI Analysis is reachable from both navigations and by deep link", async () => {
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} oiApi={{ name: "oi" }} />);
-  fireEvent.click((await openMenu()).getByRole("button", { name: "OI Analysis" }));
-  expect(await screen.findByRole("heading", { name: "OI Analysis / oi" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#oi-analysis");
-  const mobile = within(screen.getByRole("navigation", { name: "Mobile section navigation" }));
-  expect(mobile.getByRole("button", { name: "OI", exact: true })).toHaveAttribute("aria-current", "page");
-});
-
-test("Index Stocks opens from the menu and from an Index Analysis card with that index chosen", async () => {
-  window.history.replaceState(null, "", "/#index-analysis");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} indexStocksApi={{ name: "constituents" }} />);
+test("Index Stocks opens from an Index Analysis card with that index chosen", async () => {
+  window.history.replaceState(null, "", "/#indices/analysis");
+  render(<MainPage username="demo" {...ALL} />);
   fireEvent.click(screen.getByRole("button", { name: "See SENSEX stocks" }));
   expect(await screen.findByRole("heading", { name: "Index Stocks / constituents" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#index-stocks");
+  expect(window.location.hash).toBe("#indices/stocks");
   expect(localStorage.getItem("samatryx-index-stocks")).toBe("sensex");
-  expect(within(screen.getByRole("navigation", { name: "Mobile section navigation" })).getByRole("button", { name: "More pages" })).toHaveAttribute("aria-current", "page");
-  expect((await openMenu()).getByRole("button", { name: "Index Stocks" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("tab", { name: "Index Stocks" })).toHaveAttribute("aria-selected", "true");
 });
 
-test("Live Charts opens from the menu and by deep link", async () => {
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} dashboardApi={{ name: "charts" }} />);
-  fireEvent.click((await openMenu()).getByRole("button", { name: "Live Charts" }));
-  expect(await screen.findByRole("heading", { name: "Live Charts / charts" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#charts");
-});
-
-test("Home is the Market page, old #market and #index links open it, and Straddle Chart is its own page", async () => {
-  window.history.replaceState(null, "", "/#market");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} straddleApi={{ name: "straddles" }} />);
+test("Dashboard refreshes itself, and Index Analysis keeps the refresh button", async () => {
+  render(<MainPage username="demo" {...ALL} handleDashboardRefresh={jest.fn()} />);
   expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: "Index dashboard" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Refresh market data" })).not.toBeInTheDocument();   // Home refreshes itself
-  let nav = await openMenu();
-  expect(nav.getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
-  fireEvent.click(nav.getByRole("button", { name: "Straddle Chart" }));
-  expect(await screen.findByRole("heading", { name: "Straddle Chart / straddles" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#straddles");
-  nav = await openMenu();
-  fireEvent.click(nav.getByRole("button", { name: "Index Analysis" }));
-  expect(await screen.findByRole("heading", { name: "Index dashboard" })).toBeInTheDocument();
-  expect(screen.getByText("Market: india")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Refresh market data" })).not.toBeInTheDocument();
   act(() => {
-    window.history.replaceState(null, "", "/#index");
+    window.history.replaceState(null, "", "/#indices/analysis");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Index dashboard" })).toBeInTheDocument();
+  expect(screen.getByText("Market: india")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Refresh market data" }).length).toBeGreaterThan(0);
 });
 
 const chooseMarket = name => fireEvent.click(within(screen.getByRole("navigation", { name: "Market" })).getByRole("button", { name }));
 
 test("the market switch at the top shows only commodity pages and remembers the choice", async () => {
   const commodityApi = { name: "mcx", decision: jest.fn(async () => ({})) };
-  const { unmount } = render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} commodityApi={commodityApi} />);
+  const { unmount } = render(<MainPage username="demo" {...ALL} commodityApi={commodityApi} />);
   expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
   chooseMarket("Commodity");
   expect(screen.getByText("Market: commodity")).toBeInTheDocument();
@@ -194,26 +184,25 @@ test("the market switch at the top shows only commodity pages and remembers the 
   expect(localStorage.getItem("samatryx-market")).toBe("commodity");
   // Only the pages that apply to commodities stay in the menu and on the phone bar.
   const commodityMenu = await openMenu();
-  expect(commodityMenu.getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Home", "Live Charts", "Tools", "Market Holidays", "News", "My Trading", "Settings"]);
-  expect(commodityMenu.getAllByRole("group").map(group => group.getAttribute("aria-label"))).toEqual(["Overview", "Analysis", "Planning", "Account"]);
+  expect(commodityMenu.getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Dashboard", "Charts", "My Trading", "Tools", "News"]);
   fireEvent.keyDown(screen.getByRole("dialog", { name: "Menu" }), { key: "Escape" });
   const phone = within(screen.getByRole("navigation", { name: "Mobile section navigation" }));
-  expect(phone.getAllByRole("button").map(item => item.textContent)).toEqual(["Home", "Charts", "Tools", "Trading", "More"]);
+  expect(phone.getAllByRole("button").map(item => item.textContent)).toEqual(["Dashboard", "Charts", "My Trading", "Tools"]);
   unmount();
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} boardApi={{ name: "board" }} commodityApi={commodityApi} />);
+  render(<MainPage username="demo" {...ALL} commodityApi={commodityApi} />);
   expect(screen.getByText("Market: commodity")).toBeInTheDocument();
   chooseMarket("Indian market");
   expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
   expect(localStorage.getItem("samatryx-market")).toBe("india");
 });
 
-test("choosing Commodity on an Indian page goes Home, and an Indian link brings the Indian market back", async () => {
-  window.history.replaceState(null, "", "/#oi-analysis");
-  render(<MainPage username="demo" equityApi={{ name: "stocks" }} indexOptionsApi={{ name: "indices" }} oiApi={{ name: "oi" }} commodityApi={{ name: "mcx", decision: jest.fn() }} />);
-  expect(await screen.findByRole("heading", { name: "OI Analysis / oi" })).toBeInTheDocument();
+test("choosing Commodity on an Indian page goes to the Dashboard, and an Indian link brings the Indian market back", async () => {
+  window.history.replaceState(null, "", "/#options/oi");
+  render(<MainPage username="demo" {...ALL} commodityApi={{ name: "mcx", decision: jest.fn() }} />);
+  expect(await screen.findByRole("heading", { name: "OI Analysis / oi / trend" })).toBeInTheDocument();
   chooseMarket("Commodity");
   expect(await screen.findByRole("heading", { name: "Commodity details / mcx" })).toBeInTheDocument();
-  expect(window.location.hash).toBe("#index");
+  expect(window.location.hash).toBe("#dashboard");
   act(() => {
     window.history.replaceState(null, "", "/#equity");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -221,4 +210,23 @@ test("choosing Commodity on an Indian page goes Home, and an Indian link brings 
   expect(await screen.findByRole("heading", { name: "Equity / stocks" })).toBeInTheDocument();
   expect(within(screen.getByRole("navigation", { name: "Market" })).getByRole("button", { name: "Indian market" })).toHaveAttribute("aria-pressed", "true");
   expect(localStorage.getItem("samatryx-market")).toBe("india");
+});
+
+test("C6: the first-time guide has five steps, Skip, and appears once", async () => {
+  localStorage.removeItem("samatryx-guide-seen");
+  const { unmount } = render(<MainPage username="demo" {...ALL} showGuide />);
+  const guide = await screen.findByRole("dialog", { name: "Traffic light" });
+  expect(within(guide).getByLabelText("Step 1 of 5")).toBeInTheDocument();
+  ["Data badge", "Options", "My limits", "Risk notice"].forEach(step => {
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("dialog", { name: step })).toBeInTheDocument();
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Risk notice/ })).not.toBeInTheDocument());
+  expect(localStorage.getItem("samatryx-guide-seen")).toBe("yes");
+  unmount();
+  render(<MainPage username="demo" {...ALL} showGuide />);
+  expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  localStorage.removeItem("samatryx-guide-seen");
 });

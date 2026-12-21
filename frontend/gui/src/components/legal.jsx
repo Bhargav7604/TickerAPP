@@ -44,7 +44,7 @@ export default function LegalPage({ page }) {
   const title = (LEGAL_PAGES.find(([key]) => key === page) || LEGAL_PAGES[0])[1];
   return <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
     <Box component="main" sx={{ flex: 1, width: "100%", maxWidth: 820, mx: "auto", px: 2, py: 4 }}>
-      <Link href="#index" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: 13, fontWeight: 700, mb: 2 }}>
+      <Link href="#dashboard" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: 13, fontWeight: 700, mb: 2 }}>
         <ArrowLeft size={15} aria-hidden="true" />Back to Samatryx Terminal
       </Link>
       <Paper component="article" aria-label={title} sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: "16px" }}>

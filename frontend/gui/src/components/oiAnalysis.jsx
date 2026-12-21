@@ -154,9 +154,9 @@ function ChainSummary({ chain, indexLabel }) {
   </section>;
 }
 
-function OiAnalysis({ api, boardApi }) {
+function OiAnalysis({ api, boardApi, initialTab = "trend" }) {
   const [index, setIndex] = useState("nifty");
-  const [tab, setTab] = useState("trend");
+  const [tab, setTab] = useState(initialTab);   // C5: Options → Option chain opens the chain tab
   const [meta, setMeta] = useState({ expiries: [], recorded: [], intervals: [3, 6, 15, 30, 60], strikeWindows: [5, 7, 10, 15] });
   const [expiry, setExpiry] = useState("");
   const [intervalMinutes, setIntervalMinutes] = useState(3);

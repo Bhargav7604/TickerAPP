@@ -272,7 +272,7 @@ function Calendar({ snapshot }) {
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
       Next year's holidays are added when NSE publishes its circular. Market hours: pre-open 09:00–09:15 · cash 09:15–15:30 · closing
       auction (F&O stocks) 15:30–15:40 · F&O 09:15–15:45, expiring contracts to 15:30 · post-close 15:50–16:00. Most brokers auto square-off intraday positions from about 15:15–15:20.{" "}
-      <Link href="#holidays" underline="hover" sx={{ fontWeight: 700 }}>All market holidays and live status</Link>
+      <Link href="#tools/holidays" underline="hover" sx={{ fontWeight: 700 }}>All market holidays and live status</Link>
     </Typography>
   </Panel>;
 }

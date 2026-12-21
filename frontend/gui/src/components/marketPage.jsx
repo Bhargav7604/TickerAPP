@@ -237,7 +237,7 @@ export default function MarketPage({ api }) {
   const mood = useMemo(() => snapshot ? moodScore(stocks, snapshot.idx, snapshot.pcr, flows) : null, [snapshot, stocks, flows]);
   const trace = sector => {
     try { sessionStorage.setItem(FLOW_SECTOR_KEY, sector); } catch { /* storage unavailable */ }
-    window.location.hash = "money-flow";
+    window.location.hash = "scanner/money-flow";
   };
   const asOf = snapshot?.asOf ? new Date(snapshot.asOf * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : null;
   return <PageShell className="market-page" maxWidth={1680}>

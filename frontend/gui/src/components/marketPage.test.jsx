@@ -67,7 +67,7 @@ test("a sector tile traces its money on the Money Flow page", async () => {
   await renderMarket();
   fireEvent.click(within(screen.getByRole("region", { name: "Sector heatmap" })).getByText("Realty").closest("button"));
   expect(sessionStorage.getItem("samatryx-flow-sector")).toBe("Realty");
-  expect(window.location.hash).toBe("#money-flow");
+  expect(window.location.hash).toBe("#scanner/money-flow");
 });
 
 test("searching or clicking a stock opens its card", async () => {

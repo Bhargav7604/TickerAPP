@@ -4,7 +4,7 @@ import { ChevronRight, LogOut, Moon, RefreshCw, Search, Settings, Sun, X } from 
 import logo from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
 import symbol from "../assets/brand/samatryx_symbol_colour-on-dark.svg";
 import { NavyArea, useTheme } from "../theme";
-import { BurgerIcon, NAV_ITEMS, OWN_REFRESH, groupNavItems } from "./navbar";
+import { BurgerIcon, NAV_ITEMS, OWN_REFRESH, groupNavItems, searchTabs, sectionOf } from "./navbar";
 
 export const RAIL_WIDTH = 72;
 const OPEN_WIDTH = 252;
@@ -39,9 +39,10 @@ function SidebarContent({ expanded, onToggle, toggleLabel, toggleIcon, onExpand,
   }, [expanded]);
 
   const words = query.trim().toLowerCase();
-  const matches = items.filter(([, label]) => label.toLowerCase().includes(words));
+  const matches = [...items.filter(([, label]) => label.toLowerCase().includes(words)), ...searchTabs(items, words)];
   const groups = groupNavItems(matches);
-  const row = ([page, label, , Icon]) => <Row key={page} icon={Icon} label={label} expanded={expanded} active={currentPage === page} onClick={() => onOpen(page)} />;
+  const section = sectionOf(currentPage);
+  const row = ([page, label, , Icon]) => <Row key={page} icon={Icon} label={label} expanded={expanded} active={section === page} onClick={() => onOpen(page)} />;
   const account = action => { setAnchor(null); action(); };
 
   return <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
@@ -69,7 +70,7 @@ function SidebarContent({ expanded, onToggle, toggleLabel, toggleIcon, onExpand,
 
     <Box component="nav" aria-label="Main navigation" sx={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column" }}>
       {groups.map(([title, rows], index) => <Box key={title} role="group" aria-label={title} sx={{ flex: "none", display: "flex", flexDirection: "column" }}>
-        {expanded
+        {expanded && groups.length > 1
           ? <Typography aria-hidden="true" sx={{ px: 3, pt: index ? 1 : 0, pb: 0.25, lineHeight: 1.6, fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "text.secondary", opacity: 0.8 }}>{title}</Typography>
           : index > 0 && <Divider aria-hidden="true" sx={{ flex: "none", my: 0.5, mx: 2.25 }} />}
         {rows.map(row)}

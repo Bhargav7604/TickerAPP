@@ -138,7 +138,8 @@ function ScannerTable({ setups, onPick, asOf }) {
   </Box>;
 }
 
-export default function Intraday({ api }) {
+// C5: Indices shows the levels and session phases (part "levels"); Scanner shows the scanner (part "scanner").
+export default function Intraday({ api, part = "all" }) {
   const [settings, setSettings] = useState(readSettings);
   const [filter, setFilter] = useBoardFilters();
   const [pick, setPick] = useState(null);
@@ -175,15 +176,18 @@ export default function Intraday({ api }) {
         <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Intraday</Typography>
         <StatusChip snapshot={snapshot} error={error} />
       </Box>
-      <FilterBar filter={filter} onChange={setFilter} shown={view.length} total={stocks.length} />
+      {part !== "levels" && <FilterBar filter={filter} onChange={setFilter} shown={view.length} total={stocks.length} />}
     </StickyHead>
-    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Session phases, today's index levels, and stocks where most indicators agree.</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{{ levels: "Session phases and today's index levels.",
+      scanner: "Stocks where most indicators agree." }[part] || "Session phases, today's index levels, and stocks where most indicators agree."}</Typography>
     <BoardMessage snapshot={snapshot} error={error} />
+    {part !== "scanner" && <>
     <IntradayClock />
     <Box sx={{ display: "grid", gap: 1.5, mb: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>
       {levels.map(ix => <LevelCard key={ix.key} ix={ix} />)}
     </Box>
-    <Panel title="Intraday scanner" titleColor="info.main"
+    </>}
+    {part !== "levels" && <Panel title="Intraday scanner" titleColor="info.main"
       note={`${ups} up · ${setups.length - ups} down · ${settings.bars}-min bars · ${segmentLabel(filter.segment, filter.cap)}`}>
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.25, alignItems: "center", mb: 1 }}>
         <Choice id="scan-side" label="Side" value={settings.side} onChange={side => change({ side })}
@@ -209,7 +213,7 @@ export default function Intraday({ api }) {
         grey = neutral, dashed = not enough data yet. An up stock needs VWAP, Supertrend and EMA all bullish (the core three), the chosen share of
         all 13 bullish, and at most 1 bearish at 80%+ (2 below that); down stocks mirror it. Information only, not a recommendation.
       </Typography>
-    </Panel>
+    </Panel>}
     <StockDrawer sym={pick} snapshot={snapshot} scan={scan} api={api} onClose={() => setPick(null)} />
   </PageShell>;
 }

@@ -1,8 +1,7 @@
 import { Component, lazy, Suspense } from "react";
 
-import { BottomNavigation, BottomNavigationAction, Box, Paper, Typography } from "@mui/material";
-import { Ellipsis } from "lucide-react";
-import Navbar, { INDIA_ONLY, mobileItemsFor, navItemsFor } from "./navbar.jsx";
+import { BottomNavigation, BottomNavigationAction, Box, Paper, Tab, Tabs, Typography } from "@mui/material";
+import Navbar, { INDIA_ONLY, SECTIONS, firstPage, mobileItemsFor, navItemsFor, pageFromPath, pagePath, sectionOf } from "./navbar.jsx";
 import { Segmented } from "../ui/Glass";
 import Sidebar, { MobileMenu } from "./sidebar.jsx";
 import Settings from "./settings.jsx";
@@ -21,17 +20,19 @@ import { MARKETS, makeCommodityApi, readMarket, saveMarket } from "../commodityD
 import { LegalFooter } from "./legal";
 import { getSwitches, subscribeSwitches } from "../switches";
 import { DataStatusProvider, StoppedGrey } from "./dataBadge";
+import Guide, { guideSeen } from "./guide";
+import { makeAccountApi } from "../accountData";
 
 // D3: pages whose numbers all come from one stream turn grey together while it is Stopped.
-const PAGE_FEEDS = { dashboard: "board", "money-flow": "board", intraday: "board", "index-stocks": "board", charts: "stream" };
+const PAGE_FEEDS = { dashboard: "board", "money-flow": "board", intraday: "board", levels: "board", "index-stocks": "board", charts: "stream" };
 
-// Old links keep working: #market and #index open Home.
-const PAGE_ALIASES = { market: "dashboard", index: "dashboard" };
+// C5: old links (#straddles, #money-flow, #index …) open the page's new place, and the address bar shows the new address.
 const pageFromHash = () => {
   const hash = window.location.hash.slice(1);
-  return PAGES.includes(hash) ? hash : PAGE_ALIASES[hash] || "dashboard";
+  const page = pageFromPath(hash);
+  if (hash && hash !== pagePath(page) && window.history?.replaceState) window.history.replaceState(null, "", `#${pagePath(page)}`);
+  return page;
 };
-const PAGES = ["index-analysis", "straddles", "news", "money-flow", "intraday", "charts", "index-stocks", "equity", "index-options", "oi-analysis", "tools", "holidays", "trading", "settings"];
 const Equity = lazy(() => import("./equity.jsx"));
 const IndexStocks = lazy(() => import("./indexStocks.jsx"));
 const LiveDashboard = lazy(() => import("./liveDashboard.jsx"));
@@ -45,6 +46,7 @@ const MarketHolidays = lazy(() => import("./marketHolidays.jsx"));
 const News = lazy(() => import("./news.jsx"));
 const CommodityDetails = lazy(() => import("./commodityDetails.jsx"));
 const StraddleChart = lazy(() => import("./straddleChart.jsx"));
+const Plans = lazy(() => import("./plans.jsx"));
 
 class MainPage extends Component {
   constructor(props) {
@@ -57,6 +59,7 @@ class MainPage extends Component {
       // A link to an Indian-market page opens the Indian market even if Commodity was chosen last time.
       market: INDIA_ONLY.includes(currentPage) || !getSwitches().mcx ? "india" : readMarket(),
       mcx: getSwitches().mcx,
+      guideOpen: Boolean(props.showGuide) && !guideSeen(),   // C6: once after sign-in, then from Settings
     }
     this.equityApi = props.equityApi || makeEquityApi(props.request);
     this.indexOptionsApi = props.indexOptionsApi || makeEquityApi(props.request, "index-options");
@@ -72,6 +75,7 @@ class MainPage extends Component {
     // Home in Commodity mode: the same page fed with MCX cards; no sector contribution or index swing alerts.
     this.commodityHomeApi = { decision: signal => this.commodityApi.decision(signal) };
     this.loadDataStatus = this.boardApi.dataStatus ? signal => this.boardApi.dataStatus(signal) : null;
+    this.accountApi = props.accountApi || (props.request ? makeAccountApi(props.request, props.URL) : null);
   }
 
   componentDidMount() {
@@ -88,8 +92,10 @@ class MainPage extends Component {
     this.setState(state => ({ currentPage, market: INDIA_ONLY.includes(currentPage) ? "india" : state.market }));
   }
 
-  changePage = page => {
-    window.location.hash = page === "dashboard" ? "index" : page;
+  // Takes a menu page (opens its first tab) or a tab.
+  changePage = target => {
+    const page = SECTIONS[target] ? firstPage(target) : target;
+    window.location.hash = pagePath(page);
     this.setState({
       currentPage: page
     });
@@ -144,10 +150,12 @@ class MainPage extends Component {
 
     } else if (this.state.currentPage === "straddles") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Straddle Chart...</div>}><StraddleChart api={this.straddleApi} alertsApi={this.traderApi} /></Suspense>;
+    } else if (this.state.currentPage === "levels") {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Levels...</div>}><Intraday api={this.boardApi} part="levels" /></Suspense>;
     } else if (this.state.currentPage === "money-flow") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Money Flow...</div>}><MoneyFlow api={this.boardApi} /></Suspense>;
     } else if (this.state.currentPage === "intraday") {
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Intraday...</div>}><Intraday api={this.boardApi} /></Suspense>;
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Intraday...</div>}><Intraday api={this.boardApi} part="scanner" /></Suspense>;
     } else if (this.state.currentPage === "tools") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Tools...</div>}><Tools api={this.boardApi} /></Suspense>;
     } else if (this.state.currentPage === "news") {
@@ -161,8 +169,9 @@ class MainPage extends Component {
     } else if (["equity", "index-options"].includes(this.state.currentPage)) {
       const indexOptions = this.state.currentPage === "index-options";
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading {indexOptions ? "Index Options" : "Equity"}...</div>}><Equity key={`${this.props.username}:${this.state.currentPage}`} username={this.props.username} indexOptions={indexOptions} api={indexOptions ? this.indexOptionsApi : this.equityApi} /></Suspense>;
-    } else if (this.state.currentPage === "oi-analysis") {
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading OI Analysis...</div>}><OiAnalysis api={this.oiApi} boardApi={this.boardApi} /></Suspense>;
+    } else if (["oi-analysis", "option-chain"].includes(this.state.currentPage)) {
+      const chain = this.state.currentPage === "option-chain";
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading OI Analysis...</div>}><OiAnalysis key={this.state.currentPage} api={this.oiApi} boardApi={this.boardApi} initialTab={chain ? "chain" : "trend"} /></Suspense>;
     } else if (this.state.currentPage === "trading") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading My trading...</div>}><TraderDesk api={this.traderApi} /></Suspense>;
     } else if (this.state.currentPage === "settings") {
@@ -171,8 +180,18 @@ class MainPage extends Component {
         settings={this.props.settings}
         handleSettingsSave={this.props.handleSettingsSave}
         handleSettingsChange={this.props.handleSettingsChange}
+        accountApi={this.accountApi}
+        onOpenGuide={() => this.setState({ guideOpen: true })}
+        onOpenPlans={() => this.changePage("plans")}
+        onDeleted={this.props.handleLogout}
       />
     }
+    // C2: plans page; after the paid date it is the only page that opens, besides Settings.
+    if (this.state.currentPage === "plans" || (this.props.planRequired && !["settings", "plans"].includes(this.state.currentPage))) {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Plans...</div>}><Plans api={this.accountApi} planRequired={this.props.planRequired} onPaid={this.props.onPlanChange} /></Suspense>;
+    }
+    const section = sectionOf(this.state.currentPage);
+    const tabs = SECTIONS[section] || [];
 
     const pageFeed = market === "india" ? PAGE_FEEDS[this.state.currentPage] : null;
     if (pageFeed) page = <StoppedGrey feed={pageFeed}>{page}</StoppedGrey>;
@@ -180,6 +199,7 @@ class MainPage extends Component {
     return (
       <DataStatusProvider load={this.loadDataStatus}>
       <Box className="has-section-nav" sx={{ display: "flex", minHeight: "100vh" }}>
+        <Guide open={this.state.guideOpen} onClose={() => this.setState({ guideOpen: false })} />
         <Sidebar username={this.props.username} handleLogout={this.props.handleLogout} changePage={this.changePage} items={items}
           currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -191,6 +211,10 @@ class MainPage extends Component {
               {market === "commodity" ? "MCX futures · 09:00–23:30/23:55 IST" : "NSE · BSE 09:15–15:30 · F&O to 15:45 IST"}
             </Typography>
           </Box>
+          {tabs.length > 1 && <Tabs value={this.state.currentPage} onChange={(_, next) => this.changePage(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
+            aria-label={`${(items.find(([id]) => id === section) || [null, "Settings"])[1]} tabs`} sx={{ px: { xs: 1, md: 2 }, minHeight: 40, "& .MuiTab-root": { minHeight: 40, textTransform: "none", fontWeight: 700 } }}>
+            {tabs.map(([id, label]) => <Tab key={id} value={id} label={label} />)}
+          </Tabs>}
           {page}
           <LegalFooter />
         </Box>
@@ -198,12 +222,10 @@ class MainPage extends Component {
           currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
         <Paper component="nav" aria-label="Mobile section navigation" elevation={0} square
           sx={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1100, display: { xs: "block", md: "none" }, pb: "env(safe-area-inset-bottom, 0px)", borderRadius: 0 }}>
-          <BottomNavigation showLabels value={mobileItems.includes(this.state.currentPage) ? this.state.currentPage : "more"}
-            onChange={(_, page) => page === "more" ? this.setState({ menuOpen: true }) : this.changePage(page)}>
-            {items.filter(([id]) => mobileItems.includes(id)).map(([id, , shortLabel, Icon]) => <BottomNavigationAction key={id} value={id} label={shortLabel} icon={<Icon size={20} />}
-              aria-current={this.state.currentPage === id ? "page" : undefined} sx={{ minWidth: 0, px: 0.5 }} />)}
-            <BottomNavigationAction value="more" label="More" icon={<Ellipsis size={20} />} aria-label="More pages"
-              aria-current={mobileItems.includes(this.state.currentPage) ? undefined : "page"} sx={{ minWidth: 0, px: 0.5 }} />
+          <BottomNavigation showLabels value={mobileItems.includes(section) ? section : false}
+            onChange={(_, next) => this.changePage(next)}>
+            {mobileItems.map(id => items.find(([item]) => item === id)).filter(Boolean).map(([id, , shortLabel, Icon]) => <BottomNavigationAction key={id} value={id} label={shortLabel} icon={<Icon size={20} />}
+              aria-current={section === id ? "page" : undefined} sx={{ minWidth: 0, px: 0.25, "& .MuiBottomNavigationAction-label": { fontSize: 11.5, whiteSpace: "nowrap" } }} />)}
           </BottomNavigation>
         </Paper>
       </Box>
