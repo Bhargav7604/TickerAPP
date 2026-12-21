@@ -18,6 +18,7 @@ import { makeBoardApi } from "../boardData";
 import { makeNewsApi } from "../newsData";
 import { makeStraddleApi } from "../straddleData";
 import { MARKETS, makeCommodityApi, readMarket, saveMarket } from "../commodityData";
+import { LegalFooter } from "./legal";
 
 // Old links keep working: #market and #index open Home.
 const PAGE_ALIASES = { market: "dashboard", index: "dashboard" };
@@ -173,6 +174,7 @@ class MainPage extends Component {
             </Typography>
           </Box>
           {page}
+          <LegalFooter />
         </Box>
         <MobileMenu open={this.state.menuOpen} onClose={() => this.setState({ menuOpen: false })} username={this.props.username} handleLogout={this.props.handleLogout} changePage={this.changePage} items={items}
           currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />

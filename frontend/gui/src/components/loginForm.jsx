@@ -4,6 +4,7 @@ import { ArrowRight, LockKeyhole, ShieldCheck, TrendingUp, TriangleAlert, UserRo
 import logo from "../assets/brand/samatryx_horizontal_colour-on-light.svg";
 import logoOnDark from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
 import { NavyArea, useTheme } from "../theme";
+import { LegalFooter } from "./legal";
 
 const PILLARS = [
   [TrendingUp, "Know the trend", "Market direction, big players and the likely range, in plain words."],
@@ -30,7 +31,8 @@ export default function LoginForm({ handleLogin }) {
   const change = event => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
   const submit = event => { event.preventDefault(); handleLogin(form); };
 
-  return <Box component="main" sx={{ minHeight: "100vh", display: "grid", placeItems: "center", px: 2, py: 4 }}>
+  return <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+  <Box component="main" sx={{ flex: 1, display: "grid", placeItems: "center", px: 2, py: 4 }}>
     <Fade in appear timeout={320}>
       <Paper component="section" aria-label="Samatryx Terminal sign-in" sx={{ width: "100%", maxWidth: 1000, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, overflow: "hidden", borderRadius: "16px" }}>
         <Box sx={{ p: { xs: 3, sm: 5 }, display: "flex", flexDirection: "column" }}>
@@ -75,5 +77,7 @@ export default function LoginForm({ handleLogin }) {
         </NavyArea>
       </Paper>
     </Fade>
+  </Box>
+  <LegalFooter sx={{ pb: 3 }} />
   </Box>;
 }

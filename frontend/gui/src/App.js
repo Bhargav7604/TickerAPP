@@ -9,6 +9,7 @@ import MainPage from "./components/mainPage.jsx";
 import LoginForm from "./components/loginForm.jsx";
 import { alertLotThreshold, describeAlertThresholds, DEFAULT_ALERT_LOT_THRESHOLDS } from "./alertThresholds";
 import MentorView from "./components/mentorView";
+import LegalPage, { legalPageFromHash } from "./components/legal";
 
 toast.configure();
 
@@ -331,6 +332,8 @@ class App extends Component {
       }
     }, HEARTBEAT_REFRESH_INTERVAL_MS);
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    // A7: the legal pages open from links in the app and on the sign-in page, so a hash change re-renders.
+    window.addEventListener("hashchange", this.handleHashChange);
 
     if (this.state.loggedIn) {
       this.startAuthCheck();
@@ -343,7 +346,10 @@ class App extends Component {
     }
   }
 
+  handleHashChange = () => this.setState({ legalPage: legalPageFromHash() });
+
   componentWillUnmount = () => {
+    window.removeEventListener("hashchange", this.handleHashChange);
     this.stopMarketData();
 
     if (this.snapshotHistoryTimer) {
@@ -1131,6 +1137,10 @@ class App extends Component {
 
     if (window.location.hash.startsWith("#mentor/")) {
       return <MentorView token={window.location.hash.slice("#mentor/".length)} />;
+    }
+    const legalPage = legalPageFromHash();
+    if (legalPage) {
+      return <LegalPage page={legalPage} />;
     }
 
     if (!this.state.loggedIn) {
