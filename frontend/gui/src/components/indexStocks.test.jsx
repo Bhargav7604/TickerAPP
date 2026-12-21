@@ -51,7 +51,7 @@ test("shows breadth, the gauge and both tables for the chosen index", async () =
   expect(within(gauge).queryByText("Top gainers")).not.toBeInTheDocument();
   expect(within(gauge).queryByRole("button", { name: /%$/ })).not.toBeInTheDocument();
   expect(gauge.querySelector(".ix-gauge-pct")).toHaveTextContent("50%");
-  expect(within(within(gauge).getByRole("list", { name: "Stocks up, unchanged and down" })).getAllByRole("listitem").map(item => item.textContent))
+  expect(within(within(gauge).getByRole("list", { name: "Stocks up, unchanged, down and not available" })).getAllByRole("listitem").map(item => item.textContent))
     .toEqual(["▲ Up350%", "Unchanged117%", "▼ Down233%", "Up ÷ down1.50"]);
 
   const gainers = screen.getByRole("region", { name: "Gainers" });

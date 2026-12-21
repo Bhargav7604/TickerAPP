@@ -1,5 +1,5 @@
 import { CONDS, MOVERS, analyse, breadthGroups, contributions, crore, decodeScanner, decodeSnapshot, flowRead, inView, levelLabel, levelsOf,
-  moodScore, readLine, scanSetups, sectorFlow, stockFrom, stockLevels } from "./boardData";
+  moodScore, moveOf, readLine, scanSetups, sectorFlow, stockFrom, stockLevels } from "./boardData";
 import { makeBoardSnapshot, makeScanner } from "./boardFixtures";
 
 const snapshot = () => decodeSnapshot(makeBoardSnapshot());
@@ -122,4 +122,16 @@ test("scanner rows decode into checks and setups follow the agreement rules", ()
   });
   expect(scanSetups(data.stocks, scan, { minPct: 70, side: "up" }).every(o => o.side === 1)).toBe(true);
   expect(scanSetups(data.stocks, scan, { minPct: 90 }).length).toBeLessThanOrEqual(setups.length);
+});
+
+test("B8: one rule everywhere; up + down + unchanged + not available = total, from one snapshot", () => {
+  const fields = ["sym", "sector", "cap", "flags", "ltp", "prev"];
+  const n50 = 4;   // FLAG_N50 bit, as the server sets it
+  const snapshot = decodeSnapshot({ fields, rows: [
+    ["A", "IT", "Large", n50, 101, 100], ["B", "IT", "Large", n50, 99, 100], ["C", "Auto", "Large", n50, 100, 100],
+    ["D", "Auto", "Large", n50, null, 100], ["E", "Power", "Mid", 0, 50.04, 50]] });
+  const nifty = breadthGroups(snapshot.stocks, snapshot.unpriced).find(group => group.label === "Nifty 50");
+  expect(nifty).toMatchObject({ up: 1, down: 1, flat: 1, na: 1, n: 4 });
+  expect(nifty.up + nifty.down + nifty.flat + nifty.na).toBe(nifty.n);
+  expect(moveOf(snapshot.bySym.E)).toBe("up");   // a 0.08% rise is up, not unchanged
 });

@@ -66,9 +66,15 @@ export function stockFrom(fields, values, paceFrac) {
   return st;
 }
 
+// B8: one rule on every page, the same as the server's: up = above yesterday's close, down = below, unchanged = equal,
+// not available = no price in the snapshot. Home, Money Flow and Index Stocks count from the same saved snapshot.
+export const moveOf = st => (!finite(st?.pc) ? "na" : st.pc > 0 ? "up" : st.pc < 0 ? "down" : "flat");
+
 export function decodeSnapshot(data) {
   const fields = data?.fields || [];
-  const stocks = (data?.rows || []).map(row => stockFrom(fields, row, data.paceFrac)).filter(st => finite(st.pc));
+  const all = (data?.rows || []).map(row => stockFrom(fields, row, data.paceFrac));
+  const stocks = all.filter(st => finite(st.pc));
+  const unpriced = all.filter(st => !finite(st.pc));   // B8: counted as "not available", never dropped from the total
   // B1: the price store's spot and time replace the board's own copy, so Home matches every other page.
   const spots = data?.spots || {};
   const indices = (data?.indices || []).map(ix => {
@@ -78,7 +84,7 @@ export function decodeSnapshot(data) {
   });
   return {
     status: data?.status || "offline", message: data?.message || "", session: data?.session || null, asOf: data?.asOf || null,
-    minute: data?.minute ?? null, paceFrac: data?.paceFrac ?? 1, stocks, indices,
+    minute: data?.minute ?? null, paceFrac: data?.paceFrac ?? 1, stocks, unpriced, indices,
     idx: Object.fromEntries(indices.map(ix => [ix.key, ix])), bySym: Object.fromEntries(stocks.map(st => [st.sym, st])),
     pcr: data?.pcr ?? null, pcrs: data?.pcrs || null, weights: data?.weights || {}, calendar: data?.calendar || [], holidays: data?.holidays || {},
   };
@@ -180,7 +186,7 @@ export function readLine(A, viewLabel, clock) {
   const count = list => Object.entries(list.reduce((acc, st) => ({ ...acc, [st.sector]: (acc[st.sector] || 0) + 1 }), {}))
     .sort((a, b) => b[1] - a[1]).map(([sector]) => sector);
   const names = list => list.length ? ` (${list.slice(0, 2).map(st => st.sym).join(", ")}${list.length > 2 ? ` +${list.length - 2}` : ""})` : "";
-  const up = A.rows.filter(st => st.pc > 0.1).length, down = A.rows.filter(st => st.pc < -0.1).length;
+  const up = A.rows.filter(st => moveOf(st) === "up").length, down = A.rows.filter(st => moveOf(st) === "down").length;
   const tape = up / (up + down || 1) > 0.65 ? "a strong bullish tape" : down / (up + down || 1) > 0.65 ? "a heavy tape" : "a two-way tape";
   const bulls = count(A.strongB), bears = count(A.strongS);
   return {
@@ -205,7 +211,7 @@ export function sectorFlow(rows) {
     o.value += (st.value || 0) / 1e7;
     if (finite(st.vwap)) { o.vw += 1; if (st.ltp > st.vwap) o.above += 1; }
     if (finite(st.oc)) { o.fno += 1; o[st.b.toLowerCase()] += 1; }
-    if (st.pc > 0.1) o.up += 1; else if (st.pc < -0.1) o.down += 1;
+    if (moveOf(st) === "up") o.up += 1; else if (moveOf(st) === "down") o.down += 1;
     if (!o.best || st.pc > o.best.pc) o.best = st;
     if (!o.worst || st.pc < o.worst.pc) o.worst = st;
   });
@@ -238,7 +244,7 @@ export function flowRead(list) {
 
 // ---- market mood ---------------------------------------------------------------------------------------------
 export function moodScore(stocks, idx, pcr, sectors) {
-  const adv = stocks.filter(st => st.pc > 0.1).length, dec = stocks.filter(st => st.pc < -0.1).length;
+  const adv = stocks.filter(st => moveOf(st) === "up").length, dec = stocks.filter(st => moveOf(st) === "down").length;
   const vix = idx.INDIAVIX;
   const inflow = sectors.filter(o => o.score >= 15).length, outflow = sectors.filter(o => o.score <= -15).length;
   const parts = [
@@ -271,14 +277,15 @@ export const MOVERS = [
     st => `${st.ltp <= st.lc ? "LOCKED" : "near"} · ${st.band}% band`],
 ];
 
-const advance = list => {
-  const up = list.filter(st => st.pc > 0.1).length, down = list.filter(st => st.pc < -0.1).length;
-  return { up, down, flat: list.length - up - down, n: list.length };
+const advance = (list, unpriced = []) => {
+  const counts = { up: 0, down: 0, flat: 0, na: unpriced.length };
+  list.forEach(st => { counts[moveOf(st)] += 1; });
+  return { ...counts, n: list.length + unpriced.length };   // up + down + unchanged + not available = total
 };
-export function breadthGroups(stocks) {
+export function breadthGroups(stocks, unpriced = []) {
   return [["All", () => true], ["Sensex 30", st => st.sx], ["Nifty 50", st => st.n50], ["Nifty 500", st => st.n500], ["F&O", st => st.fno],
     ["Cash only", st => !st.fno], ["Large cap", st => st.cap === "Large"], ["Mid cap", st => st.cap === "Mid"], ["Small cap", st => st.cap === "Small"]]
-    .map(([label, test]) => ({ label, ...advance(stocks.filter(test)) })).filter(group => group.n);
+    .map(([label, test]) => ({ label, ...advance(stocks.filter(test), unpriced.filter(test)) })).filter(group => group.n);
 }
 export function capRead(groups) {
   const large = groups.find(g => g.label === "Large cap"), small = groups.find(g => g.label === "Small cap");

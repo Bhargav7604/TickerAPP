@@ -18,7 +18,6 @@ from django.views.decorators.http import require_GET
 
 from .decision import market_open
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result
-from .index_lists import PSU_BANKS
 from .index_stocks import KEY_PREFIX, LABELS, QUOTE_TTL, compact_quote, percent, quote_batches, quote_name, rounded
 from .logger import log
 from .market_contracts import MARKET_TZ
@@ -36,24 +35,9 @@ MAX_FIT_ERROR = 5.0   # index points; a split or rebalance inside the window pus
 HISTORY_PAUSE = 0.4   # Kite allows three historical-data requests a second
 INDEX = "__index"
 
-# NSE industries grouped the way traders talk about them.
-SECTOR_GROUPS = {
-    "IT": "IT", "Auto": "Automobile", "Healthcare": "Pharma & Health", "FMCG": "FMCG", "Oil & Gas": "Energy & OMC",
-    "Metals & Mining": "Metals & Mining", "Power": "Power & Utilities", "Telecom": "Telecom & Media", "Media": "Telecom & Media",
-    "Construction Materials": "Cement & Materials", "Capital Goods": "Capital Goods & Infra", "Construction": "Capital Goods & Infra",
-    "Consumer Durables": "Consumer & Retail", "Consumer Services": "Consumer & Retail", "Chemicals": "Chemicals",
-    "Private Banks": "Banking", "PSU Banks": "Banking",
-}
-SYMBOL_GROUPS = {"ASIANPAINT": "Chemicals", "ADANIPORTS": "Capital Goods & Infra", "INDIGO": "Consumer & Retail"}
-BANKS = PSU_BANKS | {"HDFCBANK", "ICICIBANK", "AXISBANK", "KOTAKBANK", "INDUSINDBK", "FEDERALBNK", "IDFCFIRSTB", "AUBANK", "BANDHANBNK", "YESBANK"}
-
-
 def contribution_sector(member):
-    if member.symbol in SYMBOL_GROUPS:
-        return SYMBOL_GROUPS[member.symbol]
-    if member.sector == "Financial Services":
-        return "Banking" if member.symbol in BANKS or "bank" in (member.company or "").lower() else "NBFC & Finance"
-    return SECTOR_GROUPS.get(member.sector, member.sector or "Other")
+    """B8: NSE's own industry, the same list every page uses (no extra groups such as "Banking" or "NBFC & Finance")."""
+    return member.sector or "Not available"
 
 
 def solve_weights(prices, level):

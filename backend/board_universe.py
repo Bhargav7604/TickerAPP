@@ -66,7 +66,7 @@ def build_universe(frame, members, today):
         flags = (FLAG_N500 if symbol in n500 else 0) | (FLAG_FNO if future is not None else 0) \
             | (FLAG_N50 if symbol in n50 else 0) | (FLAG_SENSEX if symbol in sensex else 0)
         stocks.append({
-            "symbol": symbol, "company": company or str(row.get("name") or symbol).title(), "sector": sector or "Other",
+            "symbol": symbol, "company": company or str(row.get("name") or symbol).title(), "sector": sector or "Not available",
             "cap": "Large" if symbol in large else "Mid" if symbol in mid else "Small" if symbol in n500 else "",
             "flags": flags, "token": int(row["instrument_token"]), "quoteSymbol": row["tradingsymbol"],
             "fut": None if future is None else {"symbol": future["tradingsymbol"], "token": int(future["instrument_token"]),

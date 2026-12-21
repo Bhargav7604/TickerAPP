@@ -54,20 +54,23 @@ function arc(from, to) {
 
 // The share of the index's stocks that are up, as one large dial: green from the left, grey unchanged, red down.
 function Gauge({ breadth }) {
-  const total = breadth.up + breadth.down + breadth.flat || 1;
+  // B8: up + down + unchanged + not available = total stocks, all from the shared snapshot.
+  const missing = breadth.notAvailable || 0;
+  const total = breadth.total || breadth.up + breadth.down + breadth.flat + missing || 1;
   const upShare = breadth.up / total;
   const flatShare = breadth.flat / total;
   const percent = share => Math.round(share * 100);
   const side = breadth.up > breadth.down ? "is-up" : breadth.down > breadth.up ? "is-down" : "is-even";
   const ratio = breadth.down ? (breadth.up / breadth.down).toFixed(2) : breadth.up ? "all up" : "--";
-  const parts = [["is-up", "▲ Up", breadth.up], ["is-flat", "Unchanged", breadth.flat], ["is-down", "▼ Down", breadth.down]];
+  const parts = [["is-up", "▲ Up", breadth.up], ["is-flat", "Unchanged", breadth.flat], ["is-down", "▼ Down", breadth.down],
+    ...(missing ? [["is-missing", "Not available", missing]] : [])];
   return <div className="ix-gauge">
     <figure className="ix-gauge-dial">
-      <svg viewBox="0 0 240 146" role="img" aria-label={`Advance and decline: ${breadth.up} of ${total} stocks up, ${breadth.down} down, ${breadth.flat} unchanged`}>
+      <svg viewBox="0 0 240 146" role="img" aria-label={`Advance and decline: ${breadth.up} of ${total} stocks up, ${breadth.down} down, ${breadth.flat} unchanged${missing ? `, ${missing} not available` : ""}`}>
         <path className="ix-gauge-track" d={arc(0, 1)} />
         {breadth.up > 0 && <path className="ix-gauge-up" d={arc(0, upShare)} />}
         {breadth.flat > 0 && <path className="ix-gauge-flat" d={arc(upShare, upShare + flatShare)} />}
-        {breadth.down > 0 && <path className="ix-gauge-down" d={arc(upShare + flatShare, 1)} />}
+        {breadth.down > 0 && <path className="ix-gauge-down" d={arc(upShare + flatShare, upShare + flatShare + breadth.down / total)} />}
         <text className={`ix-gauge-pct ${side}`} x="120" y="100" textAnchor="middle">{percent(upShare)}%</text>
         <text className="ix-gauge-small" x="120" y="120" textAnchor="middle">of stocks up</text>
         <text className="ix-gauge-end" x="24" y="144" textAnchor="middle">0%</text>
@@ -75,7 +78,7 @@ function Gauge({ breadth }) {
       </svg>
       <figcaption className="sr-only">{percent(upShare)}% of stocks are up</figcaption>
     </figure>
-    <ul className="ix-gauge-legend" aria-label="Stocks up, unchanged and down">
+    <ul className="ix-gauge-legend" aria-label="Stocks up, unchanged, down and not available">
       {parts.map(([key, label, count]) => <li key={key} className={key}>
         <span>{label}</span><b>{count}</b><small>{percent(count / total)}%</small>
       </li>)}
@@ -350,10 +353,11 @@ function IndexDetails({ api, index, openRequest }) {
 
       {stocks.length > 0 && <>
         <section className="ix-breadth" aria-label="Stocks up and down">
-          <div className="ix-breadth-bar" role="img" aria-label={`${breadth.up} up, ${breadth.down} down, ${breadth.flat} unchanged`}>
+          <div className="ix-breadth-bar" role="img" aria-label={`${breadth.up} up, ${breadth.down} down, ${breadth.flat} unchanged${breadth.notAvailable ? `, ${breadth.notAvailable} not available` : ""}`}>
             {breadth.up > 0 && <span className="is-up" style={{ flexGrow: breadth.up }}>{breadth.up} up</span>}
             {breadth.flat > 0 && <span className="is-flat" style={{ flexGrow: breadth.flat }}>{breadth.flat}</span>}
             {breadth.down > 0 && <span className="is-down" style={{ flexGrow: breadth.down }}>{breadth.down} down</span>}
+            {breadth.notAvailable > 0 && <span className="is-flat" style={{ flexGrow: breadth.notAvailable }}>{breadth.notAvailable}</span>}
           </div>
           <div className="ix-breadth-meta">
             <span className="is-up">▲ {breadth.bullish} bullish</span>

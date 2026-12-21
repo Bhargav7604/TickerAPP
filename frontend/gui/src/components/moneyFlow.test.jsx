@@ -77,7 +77,7 @@ test("the segment filter narrows the board and is remembered", async () => {
   expect(sensex.leaning.bull + sensex.leaning.bear + sensex.leaning.neutral).toBe(30);
   // Breadth follows the filter too.
   const breadth = within(screen.getByRole("region", { name: "Market breadth" }));
-  expect(breadth.getAllByTitle(/^\d+ up, \d+ flat, \d+ down$/)[0]).toHaveAttribute("title", "11 up, 2 flat, 17 down");
+  expect(breadth.getAllByTitle(/^\d+ up, \d+ flat, \d+ down$/)[0]).toHaveAttribute("title", "12 up, 0 flat, 18 down");   // B8: one rule, unchanged = exactly equal to yesterday's close
   expect(breadth.queryByText("Mid cap")).not.toBeInTheDocument();
   expect(screen.getByRole("region", { name: "What the board sees" })).toHaveTextContent("Viewing Sensex 30:");
   expect(screen.getByRole("region", { name: "Signal log" })).toHaveTextContent("view switched to Sensex 30");

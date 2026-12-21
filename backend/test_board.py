@@ -112,7 +112,7 @@ class UniverseTests(TestCase):
         self.assertEqual(list(by), ["ANGELONE", "EMBASSY", "RELIANCE", "TCS"])
         self.assertEqual((by["RELIANCE"]["flags"], by["RELIANCE"]["cap"], by["RELIANCE"]["fut"]),
                          (15, "Large", {"symbol": "RELIANCE26NOVFUT", "token": 101, "lot": 500, "expiry": "2026-11-24"}))
-        self.assertEqual((by["ANGELONE"]["flags"], by["ANGELONE"]["sector"], by["ANGELONE"]["cap"]), (2, "Other", ""))
+        self.assertEqual((by["ANGELONE"]["flags"], by["ANGELONE"]["sector"], by["ANGELONE"]["cap"]), (2, "Not available", ""))   # B8: not in NSE's NIFTY 500 list
         self.assertEqual((by["EMBASSY"]["quoteSymbol"], by["EMBASSY"]["cap"], by["TCS"]["flags"]), ("EMBASSY-RR", "Small", 9))
         self.assertEqual([index["key"] for index in indices], ["NIFTY", "SENSEX", "INDIAVIX"])
 

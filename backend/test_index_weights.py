@@ -88,13 +88,12 @@ class SolveTests(TestCase):
     def test_sector_groups(self):
         def member(symbol, sector, company=""):
             return SimpleNamespace(symbol=symbol, sector=sector, company=company)
-        self.assertEqual(contribution_sector(member("HDFCBANK", "Financial Services", "HDFC Bank Ltd.")), "Banking")
-        self.assertEqual(contribution_sector(member("SBIN", "Financial Services")), "Banking")
-        self.assertEqual(contribution_sector(member("BAJFINANCE", "Financial Services", "Bajaj Finance Ltd.")), "NBFC & Finance")
-        self.assertEqual(contribution_sector(member("RELIANCE", "Oil & Gas")), "Energy & OMC")
-        self.assertEqual(contribution_sector(member("ASIANPAINT", "Consumer Durables")), "Chemicals")
-        self.assertEqual(contribution_sector(member("TITAN", "Consumer Durables")), "Consumer & Retail")
-        self.assertEqual(contribution_sector(member("LT", "Construction")), "Capital Goods & Infra")
+        # B8: NSE's own industry, the one list every page uses; no extra groups.
+        self.assertEqual(contribution_sector(member("HDFCBANK", "Financial Services", "HDFC Bank Ltd.")), "Financial Services")
+        self.assertEqual(contribution_sector(member("BAJFINANCE", "Financial Services", "Bajaj Finance Ltd.")), "Financial Services")
+        self.assertEqual(contribution_sector(member("RELIANCE", "Oil & Gas")), "Oil & Gas")
+        self.assertEqual(contribution_sector(member("ASIANPAINT", "Consumer Durables")), "Consumer Durables")
+        self.assertEqual(contribution_sector(member("ANGELONE", "")), "Not available")
 
 
 class RefreshTests(TestCase):
@@ -172,7 +171,7 @@ class ContributionTests(TestCase):
         data = self.payload()
         # HDFCBANK +10 x 2 = +20; BAJFINANCE -10 x 0.5 = -5; INFY +20 x 1.5 = +30; TCS -50 x 0.4 = -20.
         self.assertEqual([(sector["name"], sector["points"]) for sector in data["sectors"]],
-                         [("Banking", 20.0), ("IT", 10.0), ("NBFC & Finance", -5.0)])
+                         [("Financial Services", 15.0), ("IT", 10.0)])
         it = data["sectors"][1]
         self.assertEqual([(stock["symbol"], stock["points"]) for stock in it["stocks"]], [("INFY", 30.0), ("TCS", -20.0)])
         self.assertEqual((data["indexMove"], data["explained"], data["weightsOn"], data["message"]), (25.0, 25.0, "2026-11-13", ""))

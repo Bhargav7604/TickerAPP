@@ -25,6 +25,18 @@ def history(symbol="HDFCBANK", futures_symbol="HDFCBANK26NOVFUT", oi=1000):
                            candles=[["2026-10-29", 985, 995, 975, 990], ["2026-10-30", 990, 1004, 980, 1000]])
 
 
+def board_snapshot(*rows):
+    """B8: the saved board snapshot (feed 7) Index Stocks now reads its stock prices, sectors and counts from."""
+    fields = ["sym", "sector", "ltp", "prev", "open", "high", "low", "vwap", "volume"]
+    return {"fields": fields, "rows": [[row.get(field) for field in fields] for row in rows], "asOf": 1793600000, "session": SESSION}
+
+
+SNAPSHOT = board_snapshot(
+    {"sym": "HDFCBANK", "sector": "Financial Services", "ltp": 1010, "prev": 1000, "open": 1000, "high": 1020, "low": 995, "vwap": 1005, "volume": 1000},
+    {"sym": "SBIN", "sector": "Financial Services", "ltp": 780, "prev": 800, "open": 795, "high": 801, "low": 778, "vwap": 785, "volume": 50000},
+    {"sym": "PNB", "sector": "Financial Services", "ltp": 101, "prev": 100, "open": 100.5, "high": 102, "low": 99, "vwap": 100.8, "volume": 1000})
+
+
 def raw_quote(ltp, close, open_=None, high=None, low=None, vwap=None, oi=None, token=1):
     return {"last_price": ltp, "ohlc": {"close": close, "open": open_ or close, "high": high or max(ltp, close), "low": low or min(ltp, close)},
             "average_price": vwap or 0, "volume": 1000, "oi": oi, "instrument_token": token,
@@ -67,13 +79,13 @@ class StockRowTests(TestCase):
         rows = [{"changePct": pct, "state": state, "sector": sector, "symbol": symbol} for symbol, pct, state, sector in (
             ("A", 2.0, "bullish", "IT"), ("B", 1.0, "bullish", "IT"), ("C", 0.5, "choppy", "Auto"),
             ("D", 0.2, "choppy", "Auto"), ("E", -1.0, "bearish", "Metals"), ("F", 0.0, "choppy", "Metals"))]
-        summary = breadth(rows)
-        self.assertEqual((summary["up"], summary["down"], summary["flat"]), (4, 1, 1))
+        summary = breadth(rows, {"up": 4, "down": 1, "unchanged": 1, "notAvailable": 1, "total": 7})
+        self.assertEqual((summary["up"], summary["down"], summary["flat"], summary["notAvailable"], summary["total"]), (4, 1, 1, 1, 7))
         self.assertEqual((summary["mood"], summary["moodSide"], summary["bullish"], summary["choppy"]), ("One-sided rally", "up", 2, 3))
         self.assertEqual([sector["name"] for sector in sector_flow(rows)], ["IT", "Auto", "Metals"])
         self.assertEqual(sector_flow(rows)[-1]["stocks"], [{"symbol": "F", "changePct": 0.0}, {"symbol": "E", "changePct": -1.0}])
-        self.assertEqual(breadth([{"changePct": -1, "state": "bearish"}] * 3 + [{"changePct": 1, "state": "bullish"}] * 2)["mood"],
-                         "More stocks falling")
+        self.assertEqual(breadth([{"changePct": -1, "state": "bearish"}] * 3 + [{"changePct": 1, "state": "bullish"}] * 2,
+                                 {"up": 2, "down": 3, "unchanged": 0, "notAvailable": 0, "total": 5})["mood"], "More stocks falling")
 
     def test_nearest_futures_picks_the_nearest_expiry(self):
         frame = pd.DataFrame([
@@ -118,8 +130,9 @@ class PayloadTests(TestCase):
                                          futures_oi={"2026-10-30": 1000}, updated_on=NOW.date())
         self.kite = FakeKite()
 
-    def payload(self):
+    def payload(self, snapshot=SNAPSHOT):
         with patch("backend.index_stocks.broker", return_value=(self.kite, "session")), \
+                patch("backend.breadth.read_feed", return_value=(snapshot, 1)), \
                 patch("backend.index_stocks.nearest_futures", return_value={"HDFCBANK": ("HDFCBANK26NOVFUT", 21)}):
             return index_payload("banknifty", NOW)
 
@@ -128,13 +141,17 @@ class PayloadTests(TestCase):
         self.assertEqual([(row["rank"], row["symbol"]) for row in data["stocks"]], [(1, "HDFCBANK"), (2, "PNB"), (3, "SBIN")])
         self.assertEqual(data["stocks"][0]["futures"]["code"], "LB")
         self.assertEqual((data["breadth"]["up"], data["breadth"]["down"], data["breadth"]["mood"]), (2, 1, "More stocks rising"))
-        self.assertEqual((data["leading"]["name"], data["lagging"]["name"]), ("Private Banks", "PSU Banks"))
+        # B8: NSE's industry from the shared snapshot; BANK NIFTY is one industry, so there is no leading/lagging pair.
+        self.assertEqual({row["sector"] for row in data["stocks"]}, {"Financial Services"})
+        self.assertIsNone(data["leading"])
         self.assertEqual(data["spot"], {"ltp": 56500.0, "change": 500.0, "changePct": 0.89})
         self.assertEqual((data["sessionDate"], data["levelsReady"], data["missing"], data["message"]), (SESSION, 1, [], ""))
 
     def test_missing_quotes_and_offline_broker(self):
-        del self.kite.quotes["NSE:PNB"]
-        self.assertEqual(self.payload()["missing"], ["PNB"])
+        data = self.payload(board_snapshot(*[dict(zip(SNAPSHOT["fields"], row)) for row in SNAPSHOT["rows"] if row[0] != "PNB"]))
+        self.assertEqual(data["missing"], ["PNB"])
+        counts = data["breadth"]
+        self.assertEqual((counts["up"], counts["down"], counts["flat"], counts["notAvailable"], counts["total"]), (1, 1, 0, 1, 3))
         with patch("backend.index_stocks.broker", return_value=(None, None)):
             self.assertIn("not connected", index_payload("banknifty", NOW)["message"])
 
@@ -184,7 +201,7 @@ class HistoryAndListTests(TestCase):
             "Company Name,Industry,Symbol,Series,ISIN Code\nHFCL Ltd.,Telecommunication,HFCL,BE,X\nDummy HEG Ltd.,Capital Goods,DUMMYHEG,EQ,X\n", "nifty500"),
             [("HFCL", "HFCL Ltd.", "Telecom", "BE")])
         bank = dict(IndexConstituent.objects.filter(index_key="banknifty").values_list("symbol", "sector"))
-        self.assertEqual((len(bank), bank["CANBK"], bank["AXISBANK"]), (11, "PSU Banks", "Private Banks"))
+        self.assertEqual((len(bank), bank["CANBK"], bank["AXISBANK"]), (11, "Financial Services", "Financial Services"))   # B8: no PSU/private split
         short = SimpleNamespace(text="Company Name,Industry,Symbol,Series,ISIN Code\nA,B,C,EQ,X\n", raise_for_status=lambda: None)
         self.assertEqual(sync_index_constituents(lambda url, **_: short), {})
         self.assertEqual(IndexConstituent.objects.filter(index_key="banknifty").count(), 11)
@@ -210,22 +227,24 @@ class HeatmapTests(TestCase):
         self.kite.quotes["NSE:SBIN"]["volume"] = 50000
 
     def test_boxes_are_sized_by_money_traded_and_grouped_by_sector(self):
-        with patch("backend.index_stocks.broker", return_value=(self.kite, "session")):
+        with patch("backend.index_stocks.broker", return_value=(self.kite, "session")), patch("backend.breadth.read_feed", return_value=(SNAPSHOT, 1)):
             data = heatmap_payload("nifty500", NOW)
         self.assertEqual([(tile["symbol"], tile["value"], tile["changePct"]) for tile in data["tiles"]],
                          [("SBIN", 39000000, -2.5), ("HDFCBANK", 1010000, 1.0), ("PNB", 101000, 1.0)])
         self.assertEqual([(sector["name"], sector["value"], sector["avgChangePct"], sector["up"], sector["down"]) for sector in data["sectors"]],
-                         [("PSU Banks", 39101000, -0.75, 1, 1), ("Private Banks", 1010000, 1.0, 1, 0)])
+                         [("Financial Services", 40111000, -0.17, 2, 1)])
         self.assertEqual((data["breadth"]["up"], data["breadth"]["down"], data["breadth"]["mood"]), (2, 1, "More stocks rising"))
         self.assertEqual((data["label"], data["spot"]["changePct"], data["missing"]), ("NIFTY 500", 0.47, []))
 
-    def test_non_eq_series_are_quoted_with_their_suffix(self):
+    def test_counts_add_up_to_the_total_from_one_snapshot(self):
         IndexConstituent.objects.create(index_key="nifty500", symbol="EMBASSY", company="Embassy REIT", sector="Realty", series="RR")
-        self.kite.quotes["NSE:EMBASSY-RR"] = raw_quote(411.5, 405, token=51)
-        with patch("backend.index_stocks.broker", return_value=(self.kite, "session")):
+        snapshot = board_snapshot(*[dict(zip(SNAPSHOT["fields"], row)) for row in SNAPSHOT["rows"]],
+                                  {"sym": "EMBASSY", "sector": "Realty", "ltp": 405, "prev": 405, "volume": 10})
+        with patch("backend.index_stocks.broker", return_value=(self.kite, "session")), patch("backend.breadth.read_feed", return_value=(snapshot, 1)):
             data = heatmap_payload("nifty500", NOW)
-        self.assertIn(("EMBASSY", 1.6), [(tile["symbol"], tile["changePct"]) for tile in data["tiles"]])
-        self.assertEqual(data["missing"], [])
+        counts = data["breadth"]
+        self.assertEqual((counts["up"], counts["down"], counts["flat"], counts["notAvailable"], counts["total"]), (2, 1, 1, 0, 4))
+        self.assertEqual(counts["up"] + counts["down"] + counts["flat"] + counts["notAvailable"], counts["total"])
 
     def test_quote_requests_stay_within_the_broker_limits(self):
         calls = []

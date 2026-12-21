@@ -24,13 +24,10 @@ SHORT_SECTORS = {
     "Telecommunication": "Telecom",
     "Media Entertainment & Publication": "Media",
 }
-PSU_BANKS = {"BANKBARODA", "CANBK", "PNB", "SBIN", "UNIONBANK", "BANKINDIA", "INDIANB"}
 
 
 def sector_for(index_key, symbol, industry):
-    """Bank Nifty is all one NSE industry, so split it into PSU and private banks to make sector flow useful."""
-    if index_key == "banknifty":
-        return "PSU Banks" if symbol in PSU_BANKS else "Private Banks"
+    """B8: NSE's own industry for every index (no extra PSU/private split); long names are shortened the same way everywhere."""
     return SHORT_SECTORS.get(industry, industry)
 
 

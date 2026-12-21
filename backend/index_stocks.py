@@ -16,6 +16,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from . import breadth as shared_breadth
 from .levels import levels
 from .market_calendar import previous_trading_day
 from .decision import market_open
@@ -153,7 +154,7 @@ def stock_row(member, cash, fut, history, session_date):
     bear = sum(check["side"] == "bear" for check in checks)
     state = "bullish" if bull >= STATE_MIN_CHECKS else "bearish" if bear >= STATE_MIN_CHECKS else "choppy"
     return {
-        "symbol": member.symbol, "company": member.company, "sector": member.sector or "Other",
+        "symbol": member.symbol, "company": member.company, "sector": cash.get("sector") or shared_breadth.NOT_AVAILABLE,
         "ltp": ltp, "prevClose": close, "change": rounded(ltp - close), "changePct": rounded(change_pct),
         "open": open_, "high": high, "low": low, "vwap": rounded(vwap), "vsVwapPct": rounded(percent(ltp, vwap)),
         "rangePos": rounded((ltp - low) / (high - low), 3) if high and low and high > low else None,
@@ -175,17 +176,24 @@ def mood_for(up, down):
     return "Mixed: stocks are split", "flat"
 
 
-def breadth(rows):
-    up = sum(row["changePct"] > 0 for row in rows)
-    down = sum(row["changePct"] < 0 for row in rows)
-    moved = up + down
-    mood = mood_for(up, down)
+def breadth(rows, counts):
+    """B8: the counts are the shared snapshot's (up + down + unchanged + not available = total stocks)."""
+    mood = mood_for(counts["up"], counts["down"])
     states = defaultdict(int)
     for row in rows:
         states[row.get("state", "choppy")] += 1
-    return {"up": up, "down": down, "flat": len(rows) - moved, "bullish": states["bullish"], "bearish": states["bearish"],
+    return {"up": counts["up"], "down": counts["down"], "flat": counts["unchanged"], "notAvailable": counts["notAvailable"],
+            "total": counts["total"], "bullish": states["bullish"], "bearish": states["bearish"],
             "choppy": states["choppy"], "mood": mood[0], "moodSide": mood[1],
             "avgChangePct": rounded(sum(row["changePct"] for row in rows) / len(rows)) if rows else None}
+
+
+def snapshot_cash(row):
+    """A board snapshot row in the shape the Index Stocks rows use (cash prices of the same saved snapshot)."""
+    if not row or not row.get("ltp") or not row.get("prev"):
+        return None
+    return {"ltp": row["ltp"], "close": row["prev"], "open": row.get("open"), "high": row.get("high"), "low": row.get("low"),
+            "vwap": row.get("vwap"), "volume": row.get("volume"), "sector": row.get("sector")}
 
 
 def sector_flow(rows):
@@ -219,10 +227,11 @@ def index_payload(index_key, now=None):
         futures = nearest_futures(symbols)
     except (OSError, KeyError):
         futures = {}
-    cash_keys = {member.symbol: KEY_PREFIX + quote_name(member) for member in members}
+    # B8: stock prices come from the same saved board snapshot as Home and Money Flow; only futures OI and spot are quoted here.
+    snapshot, snapshot_meta = shared_breadth.snapshot_rows()
     fut_keys = {symbol: f"{KEY_PREFIX}NFO:{tradingsymbol}" for symbol, (tradingsymbol, _) in futures.items()}
     spot_key = KEY_PREFIX + SPOT_KEYS[index_key]
-    keys = [spot_key, *cash_keys.values(), *fut_keys.values()]
+    keys = [spot_key, *fut_keys.values()]
 
     def fetch(missing):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
@@ -234,8 +243,8 @@ def index_payload(index_key, now=None):
     def data(key):
         return (entries.get(key) or {}).get("data")
 
-    cash = {symbol: data(key) for symbol, key in cash_keys.items()}
-    session_date = session_date_of(cash.values(), now)
+    cash = {symbol: snapshot_cash(snapshot.get(symbol)) for symbol in symbols}
+    session_date = snapshot_meta["session"] or now.date().isoformat()
     histories = {history.symbol: history for history in StockDailyHistory.objects.filter(symbol__in=symbols)}
     rows = []
     for member in members:
@@ -250,15 +259,14 @@ def index_payload(index_key, now=None):
     for rank, row in enumerate(rows, start=1):
         row["rank"] = rank
     spot = data(spot_key) or {}
-    fetched = [entry["at"] for entry in entries.values() if entry.get("data")]
     sectors = sector_flow(rows)
-    message = "" if rows else ("Loading live stock prices..." if retry else "Live stock prices are not available right now.")
+    message = "" if rows else "Live stock prices are not available right now."
     return {
-        **base, "stocks": rows, "sectors": sectors, "breadth": breadth(rows),
+        **base, "stocks": rows, "sectors": sectors, "breadth": breadth(rows, shared_breadth.count(symbols, snapshot)),
         "spot": {"ltp": spot.get("ltp"), "change": rounded(spot["ltp"] - spot["close"]) if spot.get("ltp") and spot.get("close") else None,
                  "changePct": rounded(percent(spot.get("ltp"), spot.get("close")))},
         "leading": sectors[0] if len(sectors) > 1 else None, "lagging": sectors[-1] if len(sectors) > 1 else None,
-        "sessionDate": session_date, "asOf": int(min(fetched)) if fetched else None,
+        "sessionDate": session_date, "asOf": snapshot_meta["asOf"],
         "missing": [member.symbol for member in members if member.symbol not in {row["symbol"] for row in rows}],
         "levelsReady": sum(row["pivots"] is not None for row in rows), "retryAfterMs": retry, "message": message,
     }
@@ -289,9 +297,11 @@ def heatmap_payload(index_key, now=None):
     client, session = broker()
     if not client:
         return {**base, "message": "Live prices are not connected. Please try again in a few minutes."}
-    cash_keys = {member.symbol: KEY_PREFIX + quote_name(member) for member in members}
+    # B8: stock prices, sectors and counts come from the same saved board snapshot as Home and Money Flow.
+    snapshot, snapshot_meta = shared_breadth.snapshot_rows()
+    symbols = [member.symbol for member in members]
     spot_key = KEY_PREFIX + HEATMAP_SPOTS[index_key]
-    keys = [spot_key, *cash_keys.values()]
+    keys = [spot_key]
 
     def fetch(missing):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
@@ -305,10 +315,11 @@ def heatmap_payload(index_key, now=None):
 
     tiles = []
     for member in members:
-        quote = data(cash_keys[member.symbol])
-        if not quote or quote.get("ltp") is None or not quote.get("close"):
+        quote = snapshot_cash(snapshot.get(member.symbol))
+        if not quote:
             continue
-        tiles.append({"symbol": member.symbol, "company": member.company, "sector": member.sector or "Other", "ltp": quote["ltp"],
+        tiles.append({"symbol": member.symbol, "company": member.company, "sector": quote.get("sector") or shared_breadth.NOT_AVAILABLE,
+                      "ltp": quote["ltp"],
                       "changePct": rounded(percent(quote["ltp"], quote["close"])),
                       "value": round(quote["ltp"] * (quote.get("volume") or 0))})
     tiles.sort(key=lambda tile: -tile["value"])
@@ -319,20 +330,19 @@ def heatmap_payload(index_key, now=None):
                        "avgChangePct": rounded(sum(tile["changePct"] for tile in group) / len(group)),
                        "up": sum(tile["changePct"] > 0 for tile in group), "down": sum(tile["changePct"] < 0 for tile in group)}
                       for name, group in groups.items()), key=lambda sector: -sector["value"])
-    up = sum(tile["changePct"] > 0 for tile in tiles)
-    down = sum(tile["changePct"] < 0 for tile in tiles)
-    mood, side = mood_for(up, down)
+    counts = shared_breadth.count(symbols, snapshot)
+    mood, side = mood_for(counts["up"], counts["down"])
     spot = data(spot_key) or {}
     shown = {tile["symbol"] for tile in tiles}
-    fetched = [entry["at"] for entry in entries.values() if entry.get("data")]
     return {
         **base, "tiles": tiles, "sectors": sectors,
-        "breadth": {"up": up, "down": down, "flat": len(tiles) - up - down, "mood": mood, "moodSide": side},
+        "breadth": {"up": counts["up"], "down": counts["down"], "flat": counts["unchanged"], "notAvailable": counts["notAvailable"],
+                    "total": counts["total"], "mood": mood, "moodSide": side},
         "spot": {"ltp": spot.get("ltp"), "change": rounded(spot["ltp"] - spot["close"]) if spot.get("ltp") and spot.get("close") else None,
                  "changePct": rounded(percent(spot.get("ltp"), spot.get("close")))},
-        "asOf": int(min(fetched)) if fetched else None, "missing": [symbol for symbol in cash_keys if symbol not in shown],
+        "asOf": snapshot_meta["asOf"], "missing": [symbol for symbol in symbols if symbol not in shown],
         "retryAfterMs": retry,
-        "message": "" if tiles else ("Loading live stock prices..." if retry else "Live stock prices are not available right now."),
+        "message": "" if tiles else "Live stock prices are not available right now.",
     }
 
 

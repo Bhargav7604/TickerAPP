@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
 import { FLOW_TAGS, analyse, breadthGroups, capRead, contributions, downLabel, flowRead, inView, readLine, scanSetups, sectorFlow,
-  segmentLabel, upLabel, useBoard } from "../boardData";
+  moveOf, segmentLabel, upLabel, useBoard } from "../boardData";
 import { BoardMessage, BuildTag, DOWN, FilterBar, NameButton, Panel, Pct, SegBadges, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
@@ -161,8 +161,8 @@ function Tunnel({ side, count, total }) {
   </Box>;
 }
 
-function BreadthPanel({ stocks }) {
-  const groups = breadthGroups(stocks);
+function BreadthPanel({ stocks, unpriced }) {
+  const groups = breadthGroups(stocks, unpriced);
   const all = groups[0] || { up: 0, down: 0 };
   const ratio = all.down ? (all.up / all.down).toFixed(2) : all.up ? "∞" : "—";
   return <Panel title="Market breadth" note={`A/D ${ratio}`} aria-label="Market breadth">
@@ -181,6 +181,7 @@ function BreadthPanel({ stocks }) {
       </Box>;
     })}
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>{capRead(groups)}</Typography>
+    {all.na > 0 && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Not available: {all.na} of {all.n} stocks (no price yet).</Typography>}
   </Panel>;
 }
 
@@ -208,7 +209,7 @@ function MoversPanel({ snapshot, indexKey, onIndex, onPick }) {
     </Typography> : <>
       <Box sx={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 1, fontSize: 12, mb: 0.75 }}>
         <span>{label} <Pct value={index?.pc} sx={{ fontWeight: 800 }} />{Number.isFinite(moved) && <Box component="span" sx={{ color: "text.secondary" }}> ({moved >= 0 ? "+" : ""}{moved.toFixed(0)} pts)</Box>}</span>
-        <span><Box component="span" sx={{ color: UP }}>{C.list.filter(x => x.st.pc > 0.1).length}</Box> up · <Box component="span" sx={{ color: DOWN }}>{C.list.filter(x => x.st.pc < -0.1).length}</Box> down</span>
+        <span><Box component="span" sx={{ color: UP }}>{C.list.filter(x => moveOf(x.st) === "up").length}</Box> up · <Box component="span" sx={{ color: DOWN }}>{C.list.filter(x => moveOf(x.st) === "down").length}</Box> down</span>
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", xl: "1fr" }, gap: 1 }}>
         <Box><Typography sx={{ fontSize: 10.5, fontWeight: 800, color: UP, mb: 0.25 }}>▲ PUSHING UP</Typography>{up.length ? up.map(row) : <Typography variant="caption" color="text.secondary">—</Typography>}</Box>
@@ -356,6 +357,8 @@ export default function MoneyFlow({ api }) {
   const stocks = useMemo(() => snapshot?.stocks || [], [snapshot]);
   const picks = useMemo(() => new Set(scanSetups(stocks, scan || {}, {}).map(o => o.st.sym)), [stocks, scan]);
   const rows = useMemo(() => stocks.filter(st => inView(st, filter.segment, filter.cap, picks)), [stocks, filter.segment, filter.cap, picks]);
+  const unpricedRows = useMemo(() => (snapshot?.unpriced || []).filter(st => inView(st, filter.segment, filter.cap, picks)),
+    [snapshot, filter.segment, filter.cap, picks]);
   const A = useMemo(() => analyse(rows), [rows]);
   const flows = useMemo(() => sectorFlow(rows), [rows]);
   const view = segmentLabel(filter.segment, filter.cap);
@@ -452,7 +455,7 @@ export default function MoneyFlow({ api }) {
           </Box>
           <Typography sx={{ ...mono, fontSize: 22, fontWeight: 900, color: "text.secondary" }}>{A.leaning.neutral}</Typography>
         </Box>
-        <BreadthPanel stocks={rows} />
+        <BreadthPanel stocks={rows} unpriced={unpricedRows} />
         <MoversPanel snapshot={snapshot || { idx: {}, bySym: {}, weights: {} }} indexKey={indexKey} onIndex={setIndexKey} onPick={setPick} />
         <SignalLog log={log} nAvail={A.nAvail} onPick={setPick} />
         <DayChart series={series} need={A.need} />

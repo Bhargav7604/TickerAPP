@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Autocomplete, Box, Chip, TextField, Typography } from "@mui/material";
-import { MOVERS, breadthGroups, capRead, contributions, fp, fpc, moodScore, sectorFlow, FLOW_TAGS, useBoard } from "../boardData";
+import { MOVERS, breadthGroups, capRead, contributions, fp, fpc, moodScore, moveOf, sectorFlow, FLOW_TAGS, useBoard } from "../boardData";
 import { BoardMessage, NameButton, Panel, Pct, StatusChip, UP, DOWN } from "./boardUi";
 import StockDrawer from "./stockDrawer";
 import { mono, PageShell, StickyHead } from "../ui/Glass";
@@ -97,8 +97,9 @@ function Gauge({ score }) {
   </Box>;
 }
 
-function Mood({ mood, flat, pcrs }) {
-  const legend = [[UP, `▲ ${mood.adv}`, "advancing"], [DOWN, `▼ ${mood.dec}`, "declining"], ["text.secondary", `${flat}`, "unchanged"]];
+function Mood({ mood, flat, missing = 0, pcrs }) {
+  const legend = [[UP, `▲ ${mood.adv}`, "advancing"], [DOWN, `▼ ${mood.dec}`, "declining"], ["text.secondary", `${flat}`, "unchanged"],
+    ...(missing ? [["text.secondary", `${missing}`, "not available"]] : [])];
   return <>
     <Box sx={{ display: "flex", gap: 2, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
       <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", minWidth: 0 }}>
@@ -130,7 +131,7 @@ function SectorHeat({ stocks, flows, onTrace }) {
     stocks.forEach(st => {
       const o = groups[st.sector] = groups[st.sector] || { sector: st.sector, n: 0, sum: 0, up: 0, down: 0 };
       o.n += 1; o.sum += st.pc;
-      if (st.pc > 0.1) o.up += 1; else if (st.pc < -0.1) o.down += 1;
+      if (moveOf(st) === "up") o.up += 1; else if (moveOf(st) === "down") o.down += 1;
     });
     return Object.values(groups).map(o => ({ ...o, avg: o.sum / o.n })).sort((a, b) => b.avg - a.avg);
   }, [stocks]);
@@ -210,8 +211,9 @@ function Movers({ stocks, onPick }) {
   </>;
 }
 
-function Breadth({ stocks }) {
-  const groups = breadthGroups(stocks);
+function Breadth({ stocks, unpriced }) {
+  const groups = breadthGroups(stocks, unpriced);
+  const missing = groups[0]?.na || 0;
   const key = [[UP, "▲ Advancing"], ["text.disabled", "Unchanged"], [DOWN, "▼ Declining"]];
   return <>
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", mb: 0.5, fontSize: 11.5, fontWeight: 700 }}>
@@ -222,6 +224,7 @@ function Breadth({ stocks }) {
     </Box>
     <BreadthColumns groups={groups} />
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>{capRead(groups)}</Typography>
+    {missing > 0 && <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>Not available: {missing} of {groups[0].n} stocks (no price yet).</Typography>}
   </>;
 }
 
@@ -260,7 +263,7 @@ export default function MarketPage({ api }) {
         {INDEX_CARDS.map(key => snapshot.idx[key]).filter(ix => ix && Number.isFinite(ix.ltp)).map(ix => <IndexCard key={ix.key} ix={ix} />)}
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1.3fr)" }, gap: 1.5, mb: 1.5 }}>
-        <Panel title="Market mood" note="breadth · VIX · PCR · sector money">{mood && <Mood mood={mood} flat={Math.max(0, stocks.length - mood.adv - mood.dec)} pcrs={snapshot.pcrs} />}</Panel>
+        <Panel title="Market mood" note="breadth · VIX · PCR · sector money">{mood && <Mood mood={mood} flat={Math.max(0, stocks.length - mood.adv - mood.dec)} missing={snapshot.unpriced?.length || 0} pcrs={snapshot.pcrs} />}</Panel>
         {switches.globalPrices && <Panel title="Global cues" note="US closed overnight · Asia live · Europe from 13:30 IST"><GlobalCues height={{ xs: 520, md: 430 }} /></Panel>}
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1fr)" }, gap: 1.5, mb: 1.5 }}>
@@ -269,7 +272,7 @@ export default function MarketPage({ api }) {
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 2fr) minmax(0, 1fr)" }, gap: 1.5 }}>
         <Panel title="Market movers" note="click a name for its card"><Movers stocks={stocks} onPick={setPick} /></Panel>
-        <Panel title="Breadth by group" note="advancing / declining"><Breadth stocks={stocks} /></Panel>
+        <Panel title="Breadth by group" note="advancing / declining"><Breadth stocks={stocks} unpriced={snapshot?.unpriced || []} /></Panel>
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
         Prices from Zerodha; global quotes from TradingView. FII/DII flows and delivery % are not available from Zerodha and are left out. Information only, not investment advice.
