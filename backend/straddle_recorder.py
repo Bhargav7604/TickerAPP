@@ -1,7 +1,7 @@
 """Records the ATM straddle and strangles of every option index, for its three nearest expiries, every minute.
 
 One spot + India VIX quote, then the strikes within STRIKES_EACH_SIDE of spot for each index and expiry (two quote
-calls of at most 500 instruments), taken in turn with the app's own broker calls. Each index and expiry gets one
+calls of at most 400 instruments), taken in turn with the app's own broker calls. Each index and expiry gets one
 StraddleMinute row; the nearest expiry of each index also feeds the watch strip, kept in the shared cache.
 """
 import datetime as dt
@@ -20,7 +20,7 @@ from .straddle import LIVE_STRIKES_EACH_SIDE, atm_and_synthetic, ladder, line_to
 
 EXPIRIES_PER_INDEX = 3
 STRIKES_EACH_SIDE = LIVE_STRIKES_EACH_SIDE
-QUOTE_BATCH_SIZE = 500          # Zerodha's quote limit per call
+QUOTE_BATCH_SIZE = 400          # Zerodha refuses longer requests with "400 Bad request": 500 option names are too long, 450 pass
 VIX_KEY = "NSE:INDIA VIX"
 WATCH_KEY = "straddle:watch"
 WATCH_TTL = 15 * 60

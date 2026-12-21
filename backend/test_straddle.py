@@ -301,6 +301,16 @@ class RecorderTests(TestCase):
         self.assertEqual(self.record(moment), 3)
         self.assertEqual(StraddleMinute.objects.count(), 3)
 
+    def test_quote_requests_stay_short_enough_for_zerodha(self):
+        # 684 names is a normal minute. Zerodha answers "400 Bad request" when 500 long option names go in one request.
+        names = [f"NFO:MIDCPNIFTY26DEC{13000 + i}CE" for i in range(684)]
+        client = type("Client", (), {"sizes": [], "quote": lambda self, *batch: self.sizes.append(len(batch)) or dict.fromkeys(batch, {})})()
+        with patch("backend.straddle_recorder.paced_broker_call", lambda cache_id, call: call()):
+            found = straddle_recorder.quote(client, names)
+        self.assertEqual(len(found), 684)
+        self.assertEqual(sum(client.sizes), 684)
+        self.assertLessEqual(max(client.sizes), 400)
+
     def test_nothing_is_recorded_outside_the_fno_session(self):
         self.assertEqual(self.record(dt.datetime(2026, 11, 20, 16, 1, tzinfo=MARKET_TZ)), 0)
         self.assertEqual(self.record(dt.datetime(2026, 11, 20, 9, 14, tzinfo=MARKET_TZ)), 0)
