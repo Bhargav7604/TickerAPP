@@ -17,7 +17,7 @@ export default function MentorView({ token }) {
   return <main className="desk-page desk-mentor">
     <header className="desk-head"><div><h1>Trader report for mentor</h1><span>Trader {data.trader} · read-only</span></div></header>
     <section className="desk-grid">
-      <div className="desk-card"><h2>Licence</h2><p className="desk-big">{data.licence.name}</p><p>{data.licence.text}</p></div>
+      {data.licence && <div className="desk-card"><h2>Licence</h2><p className="desk-big">{data.licence.name}</p><p>{data.licence.text}</p></div>}
       <div className="desk-card"><h2>Discipline</h2><p className="desk-big">{data.discipline.followedPct}%</p><p>Followed the plan in {data.discipline.followedPct}% of {data.discipline.trades} closed trades.</p></div>
       <div className="desk-card"><h2>Emotions</h2><p>{data.emotionCost.text}</p></div>
       <div className="desk-card"><h2>Lessons</h2><p>Following the plan would have saved {rupees(data.lessons.totalSaved)}.</p>

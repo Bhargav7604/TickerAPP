@@ -367,6 +367,32 @@ class CheckIn(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "date"], name="one_checkin_per_day")]
 
 
+class FeatureSwitches(models.Model):
+    """Server settings that turn data segments and features on or off without new code (instructions v1.0, A1, A2, A6).
+    Keep one row; with no row the defaults below apply."""
+
+    nse_shares = models.BooleanField("NSE shares and indices", default=True)
+    nse_fno = models.BooleanField("NSE futures and options", default=True)
+    bse = models.BooleanField("BSE (SENSEX, BANKEX and their options)", default=True)
+    mcx = models.BooleanField("MCX commodities", default=True)
+    global_prices = models.BooleanField("Global prices", default=True)
+    practice_mode = models.BooleanField("Practice mode (practice money, practice trades, Learner's licence, Replay)", default=False)
+    swing_alerts = models.BooleanField("Swing alerts", default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from .switches import clear
+        clear()
+
+    def __str__(self):
+        return "Feature switches"
+
+    class Meta:
+        verbose_name = "Feature switches"
+        verbose_name_plural = "Feature switches"
+
+
 class TelegramSettings(models.Model):
     """Bot used to send alerts to traders who link Telegram. Create one with @BotFather."""
 

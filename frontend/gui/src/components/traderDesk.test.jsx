@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import TraderDesk from "./traderDesk";
 
 const overview = (overrides = {}) => ({
+  practice: true,
   profile: { capital: 200000, riskPct: 1, monthlyLossLimit: 10000, practiceMode: true, practiceBalance: 100000, language: "en", telegramLinked: false, mentorLink: null },
   licence: { level: 0, name: "Learner", text: "3 of 20 practice trades done.", realAllowed: false, maxLots: null },
   coolingOff: { active: false }, checkin: { done: true, ok: true, text: "You are calm and rested." },
@@ -107,4 +108,20 @@ test("my money tab saves the money guard and creates a mentor link", async () =>
   expect(api.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ capital: "300000" }));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create mentor link" })); });
   expect(api.mentorLink).toHaveBeenCalledWith(false);
+});
+
+test("with the practice switch off there is no practice money, licence or replay", async () => {
+  const api = await renderDesk(makeApi(overview({ practice: false, licence: null,
+    profile: { capital: 200000, riskPct: 1, monthlyLossLimit: 10000, language: "en", telegramLinked: false, mentorLink: null } })));
+  expect(screen.queryByText(/Practice money/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Licence:/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "Replay" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Coach" }));
+  expect(screen.queryByText("Learner's licence")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "My money" }));
+  expect(screen.queryByText(/Reset to/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Plan a trade" }));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check this trade" })); });
+  expect(screen.getByRole("button", { name: "Add to my trade list" })).toBeInTheDocument();
+  expect(api.replay).not.toHaveBeenCalled();
 });

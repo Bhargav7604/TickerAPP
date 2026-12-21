@@ -57,7 +57,9 @@ function PlanTab({ api, overview, onSaved }) {
   const save = async () => {
     try { setSaved(await api.addTrade(payload())); setError(""); onSaved(); } catch (exc) { setError(exc.message); }
   };
-  const practice = overview.profile.practiceMode;
+  // A2: practice money exists only while the server's practice switch is on.
+  const practice = overview.practice && overview.profile.practiceMode;
+  const money = overview.practice ? (practice ? "practice money" : "real money") : "";
   return <div className="desk-plan">
     <form className="desk-card desk-form" onSubmit={check} aria-label="Plan a trade">
       <label>Market<select value={form.index} onChange={event => update("index", event.target.value)}>{INDEXES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -82,7 +84,7 @@ function PlanTab({ api, overview, onSaved }) {
       <section className="desk-card"><h2>Money guard</h2>
         <p>{result.sizing.text}</p>
         {result.sizing.warning && <Note tone="danger">{result.sizing.warning}</Note>}
-        <p className="desk-muted">Exit if wrong at <b>{price(result.sizing.stop)}</b>{result.sizing.stopSuggested ? " (suggested)" : ""} · price {price(result.trade.entry)} · {practice ? "practice money" : "real money"}</p>
+        <p className="desk-muted">Exit if wrong at <b>{price(result.sizing.stop)}</b>{result.sizing.stopSuggested ? " (suggested)" : ""} · price {price(result.trade.entry)}{money && ` · ${money}`}</p>
       </section>
       {result.breakEven && <section className="desk-card"><h2>Will this option make money?</h2><p>{result.breakEven.text}</p></section>}
       {result.sellerAlarm && <section className="desk-card is-danger"><h2>Option seller safety alarm</h2><p>{result.sellerAlarm.text}</p></section>}
@@ -91,7 +93,7 @@ function PlanTab({ api, overview, onSaved }) {
       {result.stockExpiry && <Note tone="danger">{result.stockExpiry.text}</Note>}
       {result.whatIf.length > 0 && <section className="desk-card"><h2>What if</h2><ul className="desk-whatif">{result.whatIf.map(item =>
         <li key={item.label}><span>{item.label}</span><b className={item.pnl >= 0 ? "desk-up" : "desk-down"}>{withArrow(item.pnl, `${item.pnl >= 0 ? "+" : ""}${rupees(item.pnl)}`, 0)}</b></li>)}</ul></section>}
-      <button type="button" className="desk-primary" onClick={save}>Add to my trade list ({practice ? "practice money" : "real money"})</button>
+      <button type="button" className="desk-primary" onClick={save}>Add to my trade list{money && ` (${money})`}</button>
       {saved && <Note>Saved to your trade list.{saved.warnings.length ? " The coach noted: " + saved.warnings.join(" ") : ""}</Note>}
     </div>}
   </div>;
@@ -136,8 +138,8 @@ function TradesTab({ api, overview, onChanged }) {
 function CoachTab({ overview }) {
   const { licence, dangerTimes, emotionCost, lessons, coolingOff } = overview;
   return <div className="desk-grid">
-    <section className="desk-card"><h2>Learner's licence</h2><p className="desk-big">{licence.name}</p><p>{licence.text}</p>
-      <ol className="desk-levels">{["Learner", "Small", "Standard"].map((name, level) => <li key={name} className={level <= licence.level ? "is-done" : ""}>{name}</li>)}</ol></section>
+    {licence && <section className="desk-card"><h2>Learner's licence</h2><p className="desk-big">{licence.name}</p><p>{licence.text}</p>
+      <ol className="desk-levels">{["Learner", "Small", "Standard"].map((name, level) => <li key={name} className={level <= licence.level ? "is-done" : ""}>{name}</li>)}</ol></section>}
     <section className="desk-card"><h2>Your danger times</h2>
       {dangerTimes.now && <Note tone="danger">{dangerTimes.now}</Note>}
       {dangerTimes.times.length ? <ul>{dangerTimes.times.map(item => <li key={item.label}>{item.label}: lost {item.lossRate}% of {item.trades} trades ({rupees(item.lost)})</li>)}</ul>
@@ -284,14 +286,14 @@ function MoneyTab({ api, overview, onSaved, lang, setLang }) {
       <button type="button" className="desk-primary" onClick={() => save({})}>Save</button>
       {message && <p className="desk-muted" role="status">{message}</p>}
     </section>
-    <section className="desk-card"><h2>Practice money</h2>
+    {overview.practice && <section className="desk-card"><h2>Practice money</h2>
       <p className="desk-big">{rupees(profile.practiceBalance)}</p>
       <p className="desk-muted">Same screens and alerts, with pretend money. {profile.practiceMode ? "You are using practice money." : "You are using real money."}</p>
       <div className="desk-row">
         <button type="button" className="desk-secondary" onClick={() => save({ practiceMode: !profile.practiceMode })}>{profile.practiceMode ? "Switch to real money" : "Switch to practice money"}</button>
         <button type="button" className="desk-secondary" onClick={() => save({ resetPractice: true })}>Reset to ₹1,00,000</button>
       </div>
-    </section>
+    </section>}
     <section className="desk-card"><h2>Language</h2>
       <div role="group" aria-label="Language" className="desk-segments">{LANGUAGES.map(([key, label]) =>
         <button key={key} type="button" aria-pressed={lang === key} className={lang === key ? "active" : ""} onClick={() => { setLang(key); saveLanguage(key); save({ language: key }); }}>{label}</button>)}</div>
@@ -329,16 +331,16 @@ function TraderDesk({ api }) {
     if (tab === "trades") return <TradesTab api={api} overview={overview} onChanged={load} />;
     if (tab === "coach") return <CoachTab overview={overview} />;
     if (tab === "alerts") return <AlertsTab api={api} lang={lang} />;
-    if (tab === "replay") return <ReplayTab api={api} />;
+    if (tab === "replay" && overview.practice) return <ReplayTab api={api} />;
     if (tab === "expiry") return <ExpiryTab api={api} overview={overview} />;
     return <MoneyTab api={api} overview={overview} onSaved={load} lang={lang} setLang={setLang} />;
   }, [api, overview, tab, load, lang]);
   return <main className="desk-page">
     <header className="desk-head page-sticky-head">
       <div><h1>My trading</h1><span>Protect your money first.</span></div>
-      {overview && <div className="desk-badges">
+      {overview?.practice && <div className="desk-badges">
         <span className={`desk-mode ${overview.profile.practiceMode ? "is-practice" : "is-real"}`}>{overview.profile.practiceMode ? `Practice money · ${rupees(overview.profile.practiceBalance)}` : "Real money"}</span>
-        <span className="desk-mode">Licence: {overview.licence.name}</span>
+        {overview.licence && <span className="desk-mode">Licence: {overview.licence.name}</span>}
       </div>}
     </header>
     {error && <p className="desk-error" role="alert">{error}</p>}
@@ -347,7 +349,7 @@ function TraderDesk({ api }) {
     {overview && !overview.checkin.done && <CheckIn api={api} onDone={load} />}
     {overview && overview.checkin.done && !overview.checkin.ok && <Note tone="warning">{overview.checkin.text}</Note>}
     <nav className="desk-tabs" aria-label="My trading sections" role="tablist">
-      {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
+      {TABS.filter(([key]) => key !== "replay" || overview?.practice).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
     </nav>
     {!overview && !error && <p role="status">Loading your trading desk…</p>}
     {body}

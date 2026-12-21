@@ -29,7 +29,7 @@ from .market_contracts import (
     instrument_tokens_for_symbols,
     resolve_contracts,
 )
-from . import acdd_analyzer
+from . import acdd_analyzer, switches
 from .instruments import resolve_spot_tokens
 
 
@@ -323,7 +323,7 @@ def current_user(request):
     else:
         try:
             user = res[1]
-            return JsonResponse({"type": "success", "message": "Valid User !", "username": user.username}, status=200)
+            return JsonResponse({"type": "success", "message": "Valid User !", "username": user.username, "switches": switches.public()}, status=200)
 
         except Exception as e:
             traceback.print_exc()

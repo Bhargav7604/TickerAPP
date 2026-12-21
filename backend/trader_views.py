@@ -58,10 +58,20 @@ def number(data, key, required=False, minimum=None):
     return value
 
 
+PRACTICE_OFF = "Practice mode is switched off."
+
+
+def practicing(profile):
+    """Practice money counts only while the practice switch is on (A2)."""
+    return coach.practice_on() and profile.practice_mode
+
+
 def profile_payload(profile):
-    return {"capital": profile.capital, "riskPct": profile.risk_per_trade_pct, "monthlyLossLimit": profile.monthly_loss_limit,
-            "practiceMode": profile.practice_mode, "practiceBalance": round(profile.practice_balance, 2),
-            "language": profile.language, "telegramLinked": bool(profile.telegram_chat_id), "mentorLink": profile.mentor_token or None}
+    payload = {"capital": profile.capital, "riskPct": profile.risk_per_trade_pct, "monthlyLossLimit": profile.monthly_loss_limit,
+               "language": profile.language, "telegramLinked": bool(profile.telegram_chat_id), "mentorLink": profile.mentor_token or None}
+    if coach.practice_on():
+        payload.update(practiceMode=profile.practice_mode, practiceBalance=round(profile.practice_balance, 2))
+    return payload
 
 
 def card_for(payload, index_key):
@@ -145,7 +155,7 @@ def broker_margin(trade):
 def plan_for(user, profile, trade, payload, now):
     card = card_for(payload, trade["index_key"]) if trade["index_key"] else None
     danger = [note.message for note in MarketNote.objects.filter(date=now.date(), level="danger")]
-    practice = profile.practice_mode
+    practice = practicing(profile)
     chain, spot, years, iv, ltp = market_inputs(trade)
     if trade["entry"] is None:
         trade["entry"] = ltp if trade["instrument"] != "FUT" else (card and card["price"])
@@ -155,7 +165,8 @@ def plan_for(user, profile, trade, payload, now):
               "checklist": coach.checklist(user, profile, card, danger, now, practice),
               "warnings": coach.coach_warnings(user, trade, now), "dangerNow": coach.danger_times(user, now)["now"]}
     stop = trade["stop"] or default_stop(trade["side"], trade["entry"], trade["instrument"])
-    level = coach.licence(user, profile, now)["level"]
+    # With practice off there is no licence ladder, so no lot cap from it.
+    level = coach.licence(user, profile, now)["level"] if coach.practice_on() else 2
     capital = profile.practice_balance if practice else profile.capital
     result["sizing"] = {**position_size(capital, profile.risk_per_trade_pct, trade["entry"], stop, trade["lot_size"],
                                         2 if practice else level, trade["lots"]), "stop": stop, "stopSuggested": trade["stop"] is None}
@@ -181,9 +192,9 @@ def plan_for(user, profile, trade, payload, now):
 
 
 def enforce(user, profile, trade, now):
-    if profile.practice_mode:
+    if practicing(profile):
         return None
-    level = coach.licence(user, profile, now)
+    level = coach.licence(user, profile, now) if coach.practice_on() else {"realAllowed": True, "maxLots": None}
     if not level["realAllowed"]:
         return "Learner's licence: real trading unlocks after 20 disciplined practice trades. Use practice money for now."
     cool = coach.cooling_off(user, profile, now)
@@ -205,7 +216,7 @@ def overview(request):
     payload = decision_payload(now)
     prices = {card["key"]: card["price"] for card in payload["cards"]}
     open_trades = []
-    for trade in Trade.objects.filter(user=user, exit__isnull=True)[:30]:
+    for trade in coach.user_trades(user).filter(exit__isnull=True)[:30]:
         item = coach.trade_payload(trade)
         current = None
         if trade.instrument == "FUT" and trade.index_key:
@@ -226,11 +237,12 @@ def overview(request):
             chain = chain_payload(card["key"], dt.date.fromisoformat(card["expiry"]["date"]))
             expiry_levels[card["key"]] = expiry_close_level(chain.get("rows", []), chain.get("underlying"))
     return JsonResponse({
-        "type": "success", "profile": profile_payload(profile), "licence": coach.licence(user, profile, now),
+        "type": "success", "profile": profile_payload(profile), "practice": coach.practice_on(),
+        "licence": coach.licence(user, profile, now) if coach.practice_on() else None,
         "coolingOff": coach.cooling_off(user, profile, now), "checkin": {"done": bool(checkin), "ok": ok, "text": mind_text},
         "dangerTimes": coach.danger_times(user, now), "emotionCost": coach.emotion_cost(user, now), "lessons": coach.plan_lessons(user),
         "monthPnl": round(coach.month_real_pnl(user, now)), "openTrades": open_trades,
-        "recentTrades": [coach.trade_payload(trade) for trade in Trade.objects.filter(user=user, exit__isnull=False)[:30]],
+        "recentTrades": [coach.trade_payload(trade) for trade in coach.user_trades(user).filter(exit__isnull=False)[:30]],
         "optionCost": option_cost(india_vix()), "expiryLevels": expiry_levels,
         "cards": [{key: card[key] for key in ("key", "label", "price", "light", "expiry")} for card in payload["cards"]],
         "calendar": payload["calendar"], "disclaimer": payload["disclaimer"],
@@ -245,6 +257,8 @@ def update_profile(request):
         return failure
     try:
         data, profile = body(request), coach.profile_for(user)
+        if not coach.practice_on() and ("practiceMode" in data or data.get("resetPractice")):
+            return error(PRACTICE_OFF, 403)
         for key, field, minimum in (("capital", "capital", 0), ("riskPct", "risk_per_trade_pct", 0.1), ("monthlyLossLimit", "monthly_loss_limit", 0)):
             value = number(data, key, minimum=minimum)
             if value is not None:
@@ -300,7 +314,7 @@ def trades(request):
     if failure:
         return failure
     if request.method == "GET":
-        return JsonResponse({"type": "success", "trades": [coach.trade_payload(trade) for trade in Trade.objects.filter(user=user)[:100]]})
+        return JsonResponse({"type": "success", "trades": [coach.trade_payload(trade) for trade in coach.user_trades(user)[:100]]})
     try:
         now = now_ist()
         profile = coach.profile_for(user)
@@ -312,7 +326,7 @@ def trades(request):
         planned = plan_for(user, profile, dict(trade), payload, now)
         card = card_for(payload, trade["index_key"]) if trade["index_key"] else None
         record = Trade.objects.create(
-            user=user, opened_at=coach.naive(now), practice=profile.practice_mode, index_key=trade["index_key"], symbol=trade["symbol"], instrument=trade["instrument"],
+            user=user, opened_at=coach.naive(now), practice=practicing(profile), index_key=trade["index_key"], symbol=trade["symbol"], instrument=trade["instrument"],
             strike=trade["strike"], expiry=trade["expiry"], side=trade["side"], lots=trade["lots"], lot_size=trade["lot_size"],
             entry=planned["trade"]["entry"], stop=planned["sizing"]["stop"], emotion=trade["emotion"],
             light_at_entry=card["light"]["color"] if card else "", checklist_ready=planned["checklist"]["ready"],
@@ -329,7 +343,7 @@ def close_trade(request, trade_id):
     user, failure = user_or_error(request)
     if failure:
         return failure
-    trade = Trade.objects.filter(user=user, pk=trade_id, exit__isnull=True).first()
+    trade = coach.user_trades(user).filter(pk=trade_id, exit__isnull=True).first()
     if not trade:
         return error("Open trade not found.", 404)
     try:
@@ -369,6 +383,8 @@ def replay_day(request):
     user, failure = user_or_error(request)
     if failure:
         return failure
+    if not coach.practice_on():
+        return error(PRACTICE_OFF, 403)
     days = coach.available_days()
     try:
         day = dt.date.fromisoformat(request.GET.get("date") or (days[0] if days else now_ist().date().isoformat()))
@@ -413,8 +429,9 @@ def mentor_view(request, token):
     if not profile or len(token) < 20:
         return error("This mentor link is not valid or was turned off.", 404)
     user, now = profile.user, now_ist()
-    count, pct = coach.discipline(Trade.objects.filter(user=user))
-    return JsonResponse({"type": "success", "trader": user.username[:2] + "***", "licence": coach.licence(user, profile, now),
+    count, pct = coach.discipline(coach.user_trades(user))
+    return JsonResponse({"type": "success", "trader": user.username[:2] + "***",
+                         "licence": coach.licence(user, profile, now) if coach.practice_on() else None,
                          "discipline": {"trades": count, "followedPct": pct}, "emotionCost": coach.emotion_cost(user, now),
                          "lessons": coach.plan_lessons(user), "dangerTimes": coach.danger_times(user, now),
-                         "trades": [coach.trade_payload(trade) for trade in Trade.objects.filter(user=user)[:60]]})
+                         "trades": [coach.trade_payload(trade) for trade in coach.user_trades(user)[:60]]})

@@ -8,13 +8,17 @@ from . import alerts as alert_module
 from . import coach
 from .alerts import check_outcomes, create_alert, generate_alerts, report_card, verify_record
 from .market_contracts import MARKET_TZ
-from .models import Alert, CheckIn, MarketSnapshot, Trade, TraderProfile, User
+from .models import Alert, CheckIn, FeatureSwitches, MarketSnapshot, Trade, TraderProfile, User
 from .risk import (break_even_odds, expiry_close_level, option_cost, position_size, protect_profit, seller_alarm,
                    stock_expiry_warning, what_if)
 
 
 def at(day, hour, minute=0):
     return dt.datetime(2026, 10, day, hour, minute, tzinfo=MARKET_TZ)
+
+
+def switch(**values):
+    FeatureSwitches.objects.update_or_create(id=1, defaults=values)
 
 
 class RiskTests(TestCase):
@@ -133,6 +137,7 @@ class AlertTests(TestCase):
 
 class CoachTests(TestCase):
     def setUp(self):
+        switch(practice_mode=True)  # these tests cover the practice ladder, which only runs with the switch on
         self.user = User.objects.create(username="coach-user")
         self.profile = TraderProfile.objects.create(user=self.user, capital=100000, monthly_loss_limit=5000)
 
@@ -211,6 +216,7 @@ class TraderApiTests(TestCase):
         self.assertEqual(TraderProfile.objects.get(user=self.user).language, "te")
 
     def test_learners_cannot_place_real_trades_and_practice_balance_moves(self):
+        switch(practice_mode=True)
         self.post("/api/trader/profile/", {"capital": 200000, "riskPct": 1, "monthlyLossLimit": 10000, "practiceMode": False})
         trade = {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 1, "entry": 100}
         blocked = self.post("/api/trader/trades/", trade)
@@ -228,7 +234,7 @@ class TraderApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_plan_reports_size_and_what_if(self):
-        self.post("/api/trader/profile/", {"capital": 500000, "riskPct": 1, "practiceMode": False})
+        self.post("/api/trader/profile/", {"capital": 500000, "riskPct": 1})
         data = self.post("/api/trader/plan/", {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 2, "entry": 1000, "stop": 990}).json()
         self.assertEqual(data["sizing"]["lots"], 50)
         self.assertEqual(len(data["whatIf"]), 4)
@@ -249,6 +255,54 @@ class TraderApiTests(TestCase):
         self.assertEqual(self.client.get("/api/trader/alerts/").status_code, 400)
 
     def test_practice_plans_size_from_pretend_money(self):
+        switch(practice_mode=True)
         self.post("/api/trader/profile/", {"capital": 500000, "riskPct": 1})
         data = self.post("/api/trader/plan/", {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "entry": 1000, "stop": 990}).json()
         self.assertEqual((data["sizing"]["budget"], data["sizing"]["lots"]), (1000, 10))
+
+
+class PracticeSwitchTests(TestCase):
+    """A2: with the practice switch off (the default), no practice screen or call works, even typed directly."""
+
+    def setUp(self):
+        self.user = User(username="switch-user")
+        self.user.set_password("test-password")
+        self.user.save()
+        login = self.client.post("/api/login/", json.dumps({"username": "switch-user", "password": "test-password"}), content_type="application/json")
+        self.headers = {"HTTP_AUTHORIZATION": "jwt-token " + login.json()["jwtToken"]}
+
+    def post(self, url, data):
+        return self.client.post(url, json.dumps(data), content_type="application/json", **self.headers)
+
+    def test_switch_is_off_by_default_and_sent_to_the_browser(self):
+        self.assertFalse(coach.practice_on())
+        switches = self.client.get("/api/current-user/", **self.headers).json()["switches"]
+        self.assertFalse(switches["practice"])
+        self.assertTrue(switches["mcx"])
+
+    def test_practice_calls_are_refused(self):
+        self.assertEqual(self.post("/api/trader/profile/", {"practiceMode": True}).status_code, 403)
+        self.assertEqual(self.post("/api/trader/profile/", {"resetPractice": True}).status_code, 403)
+        self.assertEqual(self.client.get("/api/trader/replay/", **self.headers).status_code, 403)
+        profile = self.post("/api/trader/profile/", {"capital": 100000}).json()["profile"]
+        self.assertNotIn("practiceBalance", profile)
+        self.assertNotIn("practiceMode", profile)
+
+    def test_old_practice_records_are_kept_but_hidden(self):
+        old = Trade.objects.create(user=self.user, opened_at=dt.datetime(2026, 10, 1, 10), practice=True, symbol="OLDFUT", side="buy",
+                                   lot_size=1, entry=100, stop=90)
+        self.assertEqual(self.client.get("/api/trader/trades/", **self.headers).json()["trades"], [])
+        self.assertEqual(self.post(f"/api/trader/trades/{old.id}/close/", {"exit": 105}).status_code, 404)
+        self.assertTrue(Trade.objects.filter(pk=old.pk, practice=True).exists())
+
+    def test_new_trades_are_not_practice_and_need_no_licence(self):
+        self.post("/api/trader/profile/", {"capital": 200000, "riskPct": 1})
+        made = self.post("/api/trader/trades/", {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy",
+                                                 "lots": 2, "entry": 100, "stop": 99})
+        self.assertEqual(made.status_code, 200)
+        self.assertFalse(made.json()["trade"]["practice"])
+
+    def test_turning_the_switch_on_brings_practice_back(self):
+        switch(practice_mode=True)
+        self.assertEqual(self.post("/api/trader/profile/", {"practiceMode": True}).status_code, 200)
+        self.assertEqual(self.client.get("/api/trader/replay/", **self.headers).status_code, 200)

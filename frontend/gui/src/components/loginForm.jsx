@@ -8,7 +8,7 @@ import { NavyArea, useTheme } from "../theme";
 const PILLARS = [
   [TrendingUp, "Know the trend", "Market direction, big players and the likely range, in plain words."],
   [TriangleAlert, "Spot the trap", "Support and resistance, money flow and open interest on one screen."],
-  [ShieldCheck, "Protect your money", "A check-in before each trade, loss limits and practice money."],
+  [ShieldCheck, "Protect your money", "A check-in before each trade and loss limits."],
 ];
 
 // The kit's background pattern: a steady grid where one orange cell holds the centre and one green cell breaks out.

@@ -319,6 +319,20 @@ class MarketNoteAdmin(admin.ModelAdmin):
     search_fields = ("message",)
 
 
+@admin.register(models.FeatureSwitches)
+class FeatureSwitchesAdmin(admin.ModelAdmin):
+    """One row of on/off switches. Turning a data segment off removes its numbers from every screen and API."""
+    list_display = ("__str__", "nse_shares", "nse_fno", "bse", "mcx", "global_prices", "practice_mode", "swing_alerts", "updated_at")
+    fieldsets = (("Market data", {"fields": ("nse_shares", "nse_fno", "bse", "mcx", "global_prices")}),
+                 ("Features", {"fields": ("practice_mode", "swing_alerts")}))
+
+    def has_add_permission(self, request):
+        return not models.FeatureSwitches.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(models.TelegramSettings)
 class TelegramSettingsAdmin(admin.ModelAdmin):
     list_display = ("enabled", "updated_at")

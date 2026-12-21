@@ -4,6 +4,7 @@ import datetime as dt
 from collections import defaultdict
 
 from .market_contracts import MARKET_TZ
+from . import switches
 from .models import Alert, CheckIn, MarketSnapshot, OptionOISnapshot, Trade, TraderProfile
 from .oi_analysis import trend_payload
 from .risk import rupees
@@ -19,6 +20,17 @@ DANGER_MIN_TRADES = 3
 DANGER_LOSS_RATE = 60
 LEVEL_NAMES = {0: "Learner", 1: "Small", 2: "Standard"}
 EMOTION_NAMES = {"fear": "Fear", "greed": "Greed", "anger": "Anger", "revenge": "Trying to win back a loss"}
+
+
+def practice_on():
+    """A2: practice money, practice trades, the Learner's licence and Replay sit behind one switch, off by default."""
+    return switches.is_on("practice_mode")
+
+
+def user_trades(user):
+    """The trades a user may see. With practice mode off, old practice trades stay stored but hidden."""
+    trades = Trade.objects.filter(user=user)
+    return trades if practice_on() else trades.filter(practice=False)
 
 
 def profile_for(user):
@@ -40,7 +52,7 @@ def epoch_of(value):
 
 def trades_on(user, day, practice=None):
     start = dt.datetime.combine(day, dt.time.min)
-    trades = Trade.objects.filter(user=user, opened_at__gte=start, opened_at__lt=start + dt.timedelta(days=1))
+    trades = user_trades(user).filter(opened_at__gte=start, opened_at__lt=start + dt.timedelta(days=1))
     return trades if practice is None else trades.filter(practice=practice)
 
 
@@ -100,7 +112,7 @@ def licence(user, profile, now):
 
 def cooling_off(user, profile, now):
     if profile.capital and profile.monthly_loss_limit and -month_real_pnl(user, now) >= profile.monthly_loss_limit:
-        return {"active": True, "allDay": True, "text": "Your monthly loss limit is reached. Real trading is locked until next month; practice only.",
+        return {"active": True, "allDay": True, "text": "Your monthly loss limit is reached. Real trading is locked until next month" + ("; practice only." if practice_on() else "."),
                 "lesson": "Big losses usually come from trading after losses. A pause protects the money you still have."}
     if not profile.capital:
         return {"active": False}
@@ -112,7 +124,8 @@ def cooling_off(user, profile, now):
     loss = -sum(trade.pnl for trade in closed(trades_on(user, day, practice=False)))
     if loss >= profile.capital * COOLING_OFF_LOSS_PCT / 100 and now.time() < COOLING_OFF_UNTIL:
         return {"active": True, "allDay": False, "until": COOLING_OFF_UNTIL.strftime("%H:%M"),
-                "text": f"Yesterday you lost {rupees(loss)}. The first 30 minutes today are practice only.",
+                "text": f"Yesterday you lost {rupees(loss)}. " + ("The first 30 minutes today are practice only." if practice_on()
+                                                                  else f"Real trading is locked until {COOLING_OFF_UNTIL:%H:%M}."),
                 "lesson": "After a big loss, the mind wants to win it back fast. That is when the next loss happens. "
                           "Start calm, start small, and follow the checklist."}
     return {"active": False}
@@ -137,7 +150,7 @@ def checklist(user, profile, card, danger_notes, now, practice):
     news_ok = not danger_notes and not (card and card.get("expiry", {}) and card["expiry"]["isToday"] and now.time() >= dt.time(14, 30))
     news_text = "No big news or expiry danger right now." if news_ok else (f"Big news today: {danger_notes[0]}" if danger_notes else "Last hour of expiry.")
     cool = cooling_off(user, profile, now)
-    level = licence(user, profile, now)
+    level = licence(user, profile, now) if practice_on() else {"realAllowed": True}
     money_ok, money_text = True, "Your money guard is set."
     if not profile.capital:
         money_ok, money_text = False, "Enter your trading money first."
@@ -180,7 +193,7 @@ def bucket_label(when, on_expiry):
 
 def danger_times(user, now):
     buckets = defaultdict(list)
-    for trade in closed(Trade.objects.filter(user=user)):
+    for trade in closed(user_trades(user)):
         when = ist(trade.opened_at)
         buckets[bucket_label(when, trade.expiry == when.date())].append(trade.pnl)
     risky = []
@@ -190,7 +203,7 @@ def danger_times(user, now):
             risky.append({"label": label, "trades": len(results), "lossRate": round(len(losses) / len(results) * 100), "lost": round(-sum(losses))})
     risky.sort(key=lambda item: -item["lost"])
     current = None
-    expiring_today = Trade.objects.filter(user=user, expiry=now.date()).exists()
+    expiring_today = user_trades(user).filter(expiry=now.date()).exists()
     for item in risky:
         if item["label"] == bucket_label(now, expiring_today):
             current = f"You often lose on {item['label']}. It is {now:%-I:%M %p} now. Be careful.".replace("AM", "am").replace("PM", "pm")
@@ -199,7 +212,7 @@ def danger_times(user, now):
 
 def plan_lessons(user, limit=10):
     lessons = []
-    for trade in closed(Trade.objects.filter(user=user))[:200]:
+    for trade in closed(user_trades(user))[:200]:
         if trade.pnl >= 0:
             continue
         loss = -trade.pnl
@@ -223,7 +236,7 @@ def plan_lessons(user, limit=10):
 def emotion_cost(user, now):
     start = naive(now).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     cost = defaultdict(float)
-    for trade in closed(Trade.objects.filter(user=user, opened_at__gte=start)):
+    for trade in closed(user_trades(user).filter(opened_at__gte=start)):
         if trade.pnl < 0 and trade.emotion in EMOTION_NAMES:
             cost[trade.emotion] += -trade.pnl
     parts = [f"{EMOTION_NAMES[key].lower()} cost you {rupees(value)}" for key, value in sorted(cost.items(), key=lambda item: -item[1])]
