@@ -216,7 +216,9 @@ class EndpointTests(Patched):
         self.assertEqual(self.client.get("/api/commodities/history/", {"key": "wheat"}, **self.headers).status_code, 400)
         self.assertEqual(self.client.get("/api/commodities/candles/", {"symbol": "CRUDEOIL26DECFUT", "interval": "2minute"}, **self.headers).status_code, 400)
         self.broker(None)
-        with patch("backend.commodities.broker", return_value=(None, None)):
+        # The view asks for today's contracts; pin "today" to the sample contracts' date so the test does not age.
+        with patch("backend.commodities.broker", return_value=(None, None)), \
+                patch("backend.commodities.commodities_payload", side_effect=lambda month="near", now=None: commodities_payload(month, at(10, 0))):
             self.assertEqual(self.client.get("/api/commodities/candles/", {"symbol": "NOTREAL"}, **self.headers).status_code, 400)
             data = self.client.get("/api/commodities/", **self.headers).json()
         self.assertEqual((data["type"], len(data["rows"])), ("success", 7))
@@ -308,3 +310,26 @@ class InsightTests(Patched):
 
     def test_insights_endpoint_needs_login(self):
         self.assertEqual(self.client.get("/api/commodities/insights/").json()["type"], "TokenException")
+
+
+class ExpiredSessionTests(Patched):
+    def test_an_expired_zerodha_session_shows_cards_and_board_without_prices(self):
+        class TokenException(Exception):
+            pass
+
+        class ExpiredKite(FakeKite):
+            def quote(self, names):
+                raise TokenException("Incorrect `api_key` or `access_token`.")
+
+        self.broker(ExpiredKite({}))
+        with patch("backend.commodity_home.log"):
+            home = commodity_home_payload(at(10, 0))
+            insights = insights_payload(at(10, 0))
+            overview = overview_payload(at(10, 0))
+        board = commodities_payload("near", at(10, 0))
+        self.assertEqual(len(home["cards"]), 6)
+        self.assertTrue(all(card["price"] is None for card in home["cards"]))
+        for payload in (home, insights, overview):
+            self.assertIn("log in to Zerodha", payload["message"].replace("Log in", "log in"))
+        self.assertEqual((len(board["rows"]), board["rows"][0]["ltp"]), (7, None))
+        self.assertIn("log in to zerodha", board["message"].lower())

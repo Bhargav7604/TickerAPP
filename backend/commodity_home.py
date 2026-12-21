@@ -14,7 +14,7 @@ from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
 from .board_universe import previous_candle, previous_oi
-from .commodities import CONTINUOUS_PREFIX, KEY_PREFIX, STATS_PREFIX, compact, mcx_session
+from .commodities import CONTINUOUS_PREFIX, KEY_PREFIX, STATS_PREFIX, compact, mcx_session, price_message
 from . import commodity_math as cm
 from .decision import DISCLAIMER, FUTURES_DOWN, FUTURES_UP, LATE_AFTER, NO_POSITION_CHANGE, direction, light, trap
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result
@@ -52,7 +52,12 @@ def live_quotes(rows, extra_names=()):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
         return {KEY_PREFIX + name: compact(quote) for name, quote in raw.items()}
 
-    entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
+    try:
+        entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
+    except Exception as exc:
+        # An expired Zerodha session must not take the page down: show the cards without live prices.
+        log(f"Commodity quotes unavailable ({type(exc).__name__}).", "ERROR")
+        return {}, None, False
     quotes = {key[len(KEY_PREFIX) + 4:]: {**entry["data"], "fetchedAt": entry["at"]} for key, entry in entries.items() if entry.get("data")}
     return quotes, cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL), True
 
@@ -200,8 +205,7 @@ def commodity_home_payload(now=None):
         "market": "commodity", "cards": cards, "mustKnow": must_know(now, cards, schedule, session), "calendar": schedule,
         "expiryToday": expiring, "marketOpen": session["open"], "lastHour": False, "closesAt": int(close.timestamp()),
         "now": int(now.timestamp()), "disclaimer": DISCLAIMER.replace("F&O trading", "Commodity futures trading"),
-        "optionCost": None, "session": session, "retryAfterMs": retry,
-        "message": "" if connected else "Live prices are not connected. Cards show the last recorded snapshots.",
+        "optionCost": None, "session": session, "retryAfterMs": retry, "message": price_message(quotes, retry, connected),
     }
 
 
@@ -233,7 +237,7 @@ def overview_payload(now=None):
         commodities.append({"key": key, "label": LABELS[key], "months": months})
     fetched = [quote["fetchedAt"] for quote in quotes.values()]
     return {"commodities": commodities, "session": mcx_session(now), "asOf": int(min(fetched)) if fetched else None,
-            "retryAfterMs": retry, "message": "" if connected else "Live prices are not connected. Please try again in a few minutes."}
+            "retryAfterMs": retry, "message": price_message(quotes, retry, connected)}
 
 
 def history_payload(key, month):
@@ -333,7 +337,7 @@ def insights_payload(now=None):
         "rupee": cm.rupee_effect(rupee.get("ltp"), rupee_pct),
     }
     return {"items": items, "cross": cross, "session": mcx_session(now), "retryAfterMs": retry,
-            "message": "" if connected else "Live prices are not connected. Please try again in a few minutes."}
+            "message": price_message(quotes, retry, connected)}
 
 
 @gzip_page

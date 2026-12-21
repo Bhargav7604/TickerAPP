@@ -51,6 +51,16 @@ COMMODITIES = {
 }
 
 
+def price_message(quotes, retry, connected):
+    """Empty when prices arrived; otherwise say whether they are on the way or Zerodha needs a login."""
+    if quotes:
+        return ""
+    if connected and retry:
+        # The shared cache holds off for a few seconds after a failed fetch, so "waiting" may also mean "refused".
+        return "Waiting for live prices. If this does not clear within a minute, log in to Zerodha."
+    return "Live prices are not connected. Log in to Zerodha to see them."
+
+
 def describe(name):
     label, group, unit = COMMODITIES.get(name, (name.title(), "Other", ""))
     return {"name": name, "label": label, "group": group, "unit": unit}
@@ -150,7 +160,12 @@ def commodities_payload(month="near", now=None):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
         return {KEY_PREFIX + name: compact(quote) for name, quote in raw.items()}
 
-    entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
+    try:
+        entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
+    except Exception:
+        # An expired Zerodha session: list the contracts without live prices instead of failing.
+        return {**base, "rows": commodity_rows(selected, {}, {}, today),
+                "message": "Live prices are not connected. Log in to Zerodha to see them."}
     quotes = {key[len(KEY_PREFIX) + 4:]: (value or {}).get("data") or {} for key, value in entries.items()}
     stats = {row.symbol: row for row in UniverseStats.objects.filter(symbol__in=[STATS_PREFIX + row["tradingsymbol"] for row in selected.values()])}
     fetched = [entry["at"] for entry in entries.values() if entry.get("data")]
@@ -158,7 +173,7 @@ def commodities_payload(month="near", now=None):
     priced = sum(1 for row in rows if row["ltp"] is not None)
     retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL)
     return {**base, "rows": rows, "asOf": int(min(fetched)) if fetched else None, "retryAfterMs": retry,
-            "message": "" if priced else ("Loading live prices..." if retry else "Live prices are not available right now.")}
+            "message": price_message(priced, retry, True)}
 
 
 def candles_payload(symbol, interval, now=None):
