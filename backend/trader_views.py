@@ -168,7 +168,7 @@ def plan_for(user, profile, trade, payload, now):
     practice = practicing(profile)
     chain, spot, years, iv, ltp = market_inputs(trade)
     if trade["entry"] is None:
-        trade["entry"] = ltp if trade["instrument"] != "FUT" else (card and card["price"])
+        trade["entry"] = ltp if trade["instrument"] != "FUT" else (card and card["futures"]["price"])   # B2: futures, not spot
     if trade["entry"] is None:
         raise ValueError("Enter the price you plan to trade at.")
     result = {"trade": {key: (value.isoformat() if isinstance(value, dt.date) else value) for key, value in trade.items()}}
@@ -222,7 +222,7 @@ def overview(request):
     now = now_ist()
     profile = coach.profile_for(user)
     payload = decision_payload(now)
-    prices = {card["key"]: card["price"] for card in payload["cards"]}
+    prices = {card["key"]: card["futures"]["price"] for card in payload["cards"]}   # open futures trades are valued at futures
     open_trades = []
     for trade in coach.user_trades(user).filter(exit__isnull=True)[:30]:
         item = coach.trade_payload(trade)

@@ -18,6 +18,13 @@ const LEVEL_COLORS = { danger: "error.main", warning: "warning.main", info: "inf
 const money = value => Number.isFinite(value) ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "--";
 const whole = value => Number.isFinite(value) ? Math.round(value).toLocaleString("en-IN") : "--";
 const clock = seconds => seconds ? new Date(seconds * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" }) : "--:--";
+// B1/B2: the time shown is the spot price's own time from the shared price store; before the first tick, the saved close's date.
+function spotLine(card, lang) {
+  if (card.late) return `${t("Data is late · last update", lang)} ${day(card.asOf)} ${clock(card.asOf)}`;
+  if (card.spot?.clock) return `${card.live ? t("Live", lang) : t("Updated", lang)} · ${card.spot.clock} IST`;
+  if (card.spot?.closeDate) return `Close · ${new Date(card.spot.closeDate + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  return card.live ? `${t("Live", lang)} · ${clock(card.asOf)} IST` : `${t("Updated", lang)} ${clock(card.asOf)} IST`;
+}
 const day = seconds => new Date(seconds * 1000).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short" });
 
 const signed = value => withArrow(value, `${value > 0 ? "+" : ""}${whole(value)}`, 0);
@@ -107,14 +114,18 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
         </Stack>
       </Box>
       <Box sx={{ textAlign: "right", flex: "none" }}>
-        <Typography sx={{ ...mono, fontSize: "1.2rem", fontWeight: 800, lineHeight: 1.2 }}>{money(card.price)}</Typography>
+        <Typography sx={{ ...mono, fontSize: "1.2rem", fontWeight: 800, lineHeight: 1.2 }} aria-label={`${card.label} ${money(card.price)}`}>{money(card.price)}</Typography>
         {change && <Typography sx={{ ...mono, fontSize: 11.5, fontWeight: 700, color: changeColor }}>
           {withArrow(change.value, `${change.value > 0 ? "+" : ""}${money(change.value)}`)} ({change.pct > 0 ? "+" : ""}{change.pct}%) {t(change.since === "open" ? "since open" : "today", lang)}
+        </Typography>}
+        {/* B2: futures never stand in for the index; when shown they carry the full contract name. */}
+        {Number.isFinite(card.futures?.price) && <Typography className="home-futures" sx={{ ...mono, fontSize: 11.5, color: "text.secondary" }}>
+          {card.futures.label} {money(card.futures.price)}
         </Typography>}
       </Box>
     </Stack>
     <Typography variant="caption" sx={{ display: "block", mt: -0.75, color: card.late ? "error.main" : "text.secondary", fontWeight: card.late ? 700 : 500 }}>
-      {card.late ? `${t("Data is late · last update", lang)} ${day(card.asOf)} ${clock(card.asOf)}` : card.live ? `${t("Live", lang)} · ${clock(card.asOf)} IST` : `${t("Updated", lang)} ${clock(card.asOf)} IST`}
+      {spotLine(card, lang)}
     </Typography>
 
     <Stack direction="row" alignItems="center" spacing={1.25} role="status"

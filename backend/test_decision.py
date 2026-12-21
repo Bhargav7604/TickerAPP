@@ -142,3 +142,43 @@ class DecisionApiTests(TestCase):
         self.assertEqual([card["label"] for card in data["cards"]], ["NIFTY", "BANKNIFTY", "SENSEX"])
         self.assertTrue(all(card["light"]["color"] == "red" and card["late"] for card in data["cards"]))
         self.assertIn("SEBI-registered", data["disclaimer"])
+
+
+class SpotNotFuturesTests(TestCase):
+    """B2: the card's large number is the index (spot); the futures price sits under it as "NIFTY FUT DEC"."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    @patch("backend.decision.ban_list", return_value=[])
+    @patch("backend.decision.expiry_calendar", return_value={"nifty": [], "banknifty": [], "sensex": []})
+    @patch("backend.decision.resolve_contracts", return_value={"nifty": {"symbol": "NIFTY26DECFUT", "expiry": "2026-12-29", "lotSize": 65}})
+    def test_spot_is_the_index_and_futures_carry_their_full_label(self, *_):
+        from . import price_store
+        from .decision import decision_payload
+        from .models import DailyLevel
+        now = dt.datetime(2026, 12, 18, 11, 0, 5, tzinfo=MARKET_TZ)
+        DailyLevel.objects.create(instrument="NSE:NIFTY 50", date=dt.date(2026, 12, 17), high=26200, low=26000, close=26050, source="test")
+        price_store.record({"NSE:NIFTY 50": (26103.8, now.timestamp())}, price_store.STREAM, now)
+        feed = {"contracts": {"current": {"nifty": {"token": 111}}}, "ticks": {"111": {"last_price": 26260.9, "ohlc": {"close": 26200}}}}
+        with patch("backend.decision.live_quotes", return_value=feed):
+            card = decision_payload(now)["cards"][0]
+        self.assertEqual((card["label"], card["price"]), ("NIFTY", 26103.8))
+        self.assertEqual(card["spot"]["clock"], "11:00:05")
+        self.assertEqual(card["change"], {"value": 53.8, "pct": 0.21, "since": "yesterday"})
+        self.assertEqual(card["futures"]["label"], "NIFTY FUT DEC")
+        self.assertEqual(card["futures"]["price"], 26260.9)
+
+    @patch("backend.decision.ban_list", return_value=[])
+    @patch("backend.decision.expiry_calendar", return_value={"nifty": [], "banknifty": [], "sensex": []})
+    @patch("backend.decision.resolve_contracts", return_value={})
+    def test_before_the_first_tick_the_last_saved_spot_close_is_shown_with_its_date(self, *_):
+        from .decision import decision_payload
+        from .models import DailyLevel
+        DailyLevel.objects.create(instrument="NSE:NIFTY 50", date=dt.date(2026, 12, 16), high=26100, low=25900, close=26000, source="test")
+        DailyLevel.objects.create(instrument="NSE:NIFTY 50", date=dt.date(2026, 12, 17), high=26200, low=26000, close=26050, source="test")
+        card = decision_payload(dt.datetime(2026, 12, 18, 8, 0, tzinfo=MARKET_TZ))["cards"][0]
+        self.assertEqual((card["price"], card["spot"]["closeDate"]), (26050, "2026-12-17"))
+        self.assertEqual(card["change"]["value"], 50)
+        self.assertIsNone(card["futures"]["price"])

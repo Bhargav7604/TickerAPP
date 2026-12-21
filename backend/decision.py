@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .market_calendar import is_trading_day
-from . import switches
+from . import price_store, switches
 from .equity import broker, catalogue
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
 from .live_cache import read_feed, remember, safe_get, safe_set
@@ -234,6 +234,37 @@ def live_quotes():
     return payload
 
 
+def futures_label(key, expiry):
+    """B2: futures always carry their full name, e.g. "NIFTY FUT DEC"; the plain index name is kept for spot."""
+    return f"{LABELS[key]} FUT {expiry:%b}".upper() if expiry else f"{LABELS[key]} FUT"
+
+
+def spot_reading(key):
+    """B2: the index value itself (spot) from the shared price store, with its change against the last saved spot close
+    (B4's DailyLevel). With no stored price (before the first tick of the day) the last saved close is shown, dated."""
+    from .levels import saved_levels
+    from .models import DailyLevel
+    name = price_store.spot_name(key)
+    entry = price_store.spot(key)
+    if entry:
+        session = dt.datetime.fromtimestamp(entry["time"], MARKET_TZ)
+        previous = saved_levels([name], session=session.date())[name]["close"]
+        reading = {**price_store.public(entry), "closeDate": None}
+    else:
+        if not switches.exchange_on(name.split(":")[0]):
+            return None
+        row = DailyLevel.objects.filter(instrument=name).order_by("-date").first()
+        if not row:
+            return None
+        before = DailyLevel.objects.filter(instrument=name, date__lt=row.date).order_by("-date").first()
+        previous = before.close if before else None
+        reading = {"price": row.close, "time": None, "clock": None, "source": row.source, "contract": name, "closeDate": row.date.isoformat()}
+    price = reading["price"]
+    reading["change"] = ({"value": round(price - previous, 2), "pct": round((price / previous - 1) * 100, 2), "since": "yesterday"}
+                         if previous else None)
+    return reading
+
+
 def card(key, now, contracts, calendar, danger_notes, feed):
     symbol = (contracts.get(key) or {}).get("symbol")
     latest = MarketSnapshot.objects.filter(index_key=key, symbol=symbol).order_by("-bucket_time").first() if symbol else None
@@ -273,8 +304,15 @@ def card(key, now, contracts, calendar, danger_notes, feed):
     players = big_players(oi_row, net_lots)
     warning = trap(move["code"], players["code"])
     expiry_today = expiry == now.date()
+    futures_expiry = (contracts.get(key) or {}).get("expiry")
+    futures_expiry = dt.date.fromisoformat(futures_expiry) if futures_expiry else None
+    spot = spot_reading(key)
     return {
-        "key": key, "label": LABELS[key], "symbol": symbol, "price": price, "change": change,
+        # B2: "price"/"change" are the index (spot); the futures contract is shown under it with its full label.
+        "key": key, "label": LABELS[key], "symbol": symbol,
+        "price": spot["price"] if spot else None, "change": spot["change"] if spot else None, "spot": spot,
+        "futures": {"label": futures_label(key, futures_expiry), "symbol": symbol, "price": price, "change": change,
+                    "expiry": futures_expiry.isoformat() if futures_expiry else None},
         "asOf": int(as_of.replace(tzinfo=MARKET_TZ).timestamp()) if as_of else None, "late": late, "live": bool(feed),
         "direction": move, "bigPlayers": position, "trap": warning,
         "light": light(now, is_open, late, expiry_today, warning, move["code"], players["code"], danger_notes),

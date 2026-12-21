@@ -17,6 +17,9 @@ const card = (key, label, price, pct, light, direction, players) => ({
   bigPlayers: { code: players[0], label: players[1], detail: "Sample data." },
   trap: null, light: { color: light[0], label: light[1], reasons: ["Sample data."] },
   range: null, expiryLevel: null, expiry: { date: "2026-11-24", isToday: false }, numbers: { netLots: null, oi: null, pcr: 0.94 },
+  // B2: price is the index (spot); the futures contract shows under it with its full name.
+  spot: { price, time: Math.floor(Date.parse("2026-11-23T14:30:00+05:30") / 1000), clock: "14:30:00", source: "Sample data", closeDate: null },
+  futures: { label: `${label} FUT NOV`, symbol: `${label}26NOVFUT`, price: Math.round(price * 1.004 * 10) / 10, expiry: "2026-11-24" },
 });
 
 export function makeDecisionPayload() {

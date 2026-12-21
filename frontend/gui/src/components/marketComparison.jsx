@@ -36,7 +36,8 @@ function readIndex(dashboard, key) {
   const change = live(data.netChange);
   return {
     key,
-    contract: expiry ? new Date(expiry + "T00:00:00").toLocaleDateString("en-GB", { month: "short" }).toUpperCase() + " FUT" : "",
+    // B2: these rows are futures, so they carry the full contract name ("NIFTY FUT DEC"), never the bare index name.
+    contract: key.toUpperCase() + " FUT" + (expiry ? " " + new Date(expiry + "T00:00:00").toLocaleDateString("en-GB", { month: "short" }).toUpperCase() : ""),
     title: dashboard.getCurrentSymbol(key) + " | Expiry " + dashboard.formatExpiry(expiry),
     price: dashboard.formatValue(offline ? null : data.cmp),
     changeText: `${dashboard.formatSignedValue(change)} (${dashboard.formatSignedBare(live(data.pctChange))}%)`,
@@ -55,8 +56,8 @@ const metricColor = className => TONE[className] || "text.primary";
 
 function IndexName({ reading, selected }) {
   return <Box component="span" className="market-card-name" sx={{ display: "grid" }}>
-    <Typography component="strong" sx={{ fontWeight: 800, fontSize: 15 }}>{reading.key.toUpperCase()}</Typography>
-    <Typography component="small" sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", whiteSpace: "nowrap" }}>{reading.contract}{selected ? " · on chart" : ""}</Typography>
+    <Typography component="strong" sx={{ fontWeight: 800, fontSize: 15, whiteSpace: "nowrap" }}>{reading.contract}</Typography>
+    {selected && <Typography component="small" sx={{ fontSize: 11, fontWeight: 700, color: "text.secondary", whiteSpace: "nowrap" }}>on chart</Typography>}
   </Box>;
 }
 
@@ -86,7 +87,7 @@ function CardsView({ dashboard, readings, columns, selected }) {
     }}>
       {readings.map(reading => {
         const isSelected = selected === reading.key;
-        return <Paper component="article" key={reading.key} className={"market-card" + (isSelected ? " is-selected" : "")} aria-label={reading.key.toUpperCase() + " overview"}
+        return <Paper component="article" key={reading.key} className={"market-card" + (isSelected ? " is-selected" : "")} aria-label={reading.contract + " overview"}
           sx={{ minWidth: 0, overflow: "hidden", scrollSnapAlign: "start", transition: "box-shadow 200ms ease",
             boxShadow: isSelected ? "0 0 0 2px var(--ui-accent)" : undefined }}>
           <ChartButton dashboard={dashboard} reading={reading} selected={isSelected}

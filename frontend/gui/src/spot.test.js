@@ -1,5 +1,5 @@
 import { decodeSnapshot } from "./boardData";
-import { spotPrice, spotText, spotTime } from "./spot";
+import { futuresLabel, spotPrice, spotText, spotTime } from "./spot";
 
 const spot = { price: 26105.9, time: 1766381525, clock: "10:42:05", source: "Zerodha Kite Connect (stream)", contract: "NIFTY 50" };
 
@@ -16,4 +16,10 @@ test("B1: Home's index cards take the price store's spot instead of the board's 
   expect(snapshot.idx.NIFTY.spot.clock).toBe("10:42:05");
   expect(snapshot.idx.NIFTY.pc).toBeCloseTo(0.4073, 3);
   expect(decodeSnapshot({ indices: [{ key: "NIFTY", ltp: 26103.8, prev: 26000 }] }).idx.NIFTY.ltp).toBe(26103.8);
+});
+
+test("B2: futures carry their full name, never the bare index name", () => {
+  expect(futuresLabel("NIFTY26DECFUT")).toBe("NIFTY FUT DEC");
+  expect(futuresLabel("BANKNIFTY27JANFUT")).toBe("BANKNIFTY FUT JAN");
+  expect(futuresLabel("SENSEX26DECFUT")).toBe("SENSEX FUT DEC");
 });

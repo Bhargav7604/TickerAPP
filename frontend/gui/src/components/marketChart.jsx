@@ -3,6 +3,7 @@ import { Box, Paper, Stack, TextField, Typography } from "@mui/material";
 import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
 import { CHART, LINE_COLORS } from "../ui/brand";
 import { Segmented, mono } from "../ui/Glass";
+import { futuresLabel } from "../spot";
 
 const TIME_RANGES = [["full", "Full day"], ["morning", "09:00-11:00"], ["midday", "11:00-13:00"], ["afternoon", "13:00-15:45"], ["last60", "Last 60 min"]];
 const INDEX_NAMES = { nifty: "Nifty", banknifty: "Banknifty", sensex: "Sensex" };
@@ -92,6 +93,7 @@ export default function MarketChart({ dashboard, sx }) {
   const field = dashboard.state.selectedChartMetric;
   const metricLabel = field === "ratio" ? "Ratio" : "Net lots";
   const symbol = dashboard.getCurrentSymbol(key);
+  const futures = futuresLabel(symbol);   // B2: this chart plots the futures price, so it is named as futures, not "Index"
   const contractMonth = dashboard.props.settings.contractMonth || "current";
   const brokerCandles = useBrokerCandles(dashboard.props.loadCandles, key, contractMonth, symbol, type === "candles");
   const fromBroker = Boolean(brokerCandles?.length);
@@ -179,7 +181,7 @@ export default function MarketChart({ dashboard, sx }) {
       }}>{(limits.max - step * (limits.max - limits.min)).toLocaleString("en-IN", { maximumFractionDigits: digits })}</Box>)}
     </Box>
   );
-  const selectedLabel = selected ? dashboard.formatTime(selected.time) + " | Index " + dashboard.formatValue(selected.indexLevel) + " | " + metricLabel + " " + dashboard.formatSignedValue(selected[field]) : "No chart sample selected";
+  const selectedLabel = selected ? dashboard.formatTime(selected.time) + " | " + futures + " " + dashboard.formatValue(selected.indexLevel) + " | " + metricLabel + " " + dashboard.formatSignedValue(selected[field]) : "No chart sample selected";
   const selectProps = label => ({ select: true, size: "small", SelectProps: { native: true }, inputProps: { "aria-label": label }, sx: { minWidth: 0, "& select": { py: 0.75, fontSize: 13, fontWeight: 700 } } });
 
   return (
@@ -202,8 +204,8 @@ export default function MarketChart({ dashboard, sx }) {
 
       <Stack direction="row" spacing={2} useFlexGap flexWrap="wrap" alignItems="center" sx={{ px: 2, pb: 0.5 }}>
         {type === "candles"
-          ? <><LegendDot color={COLORS.up} shape="box">Index candle up</LegendDot><LegendDot color={COLORS.down} shape="box">down (left)</LegendDot></>
-          : <LegendDot color={COLORS.index} shape={type === "area" ? "box" : "line"}>Index (left)</LegendDot>}
+          ? <><LegendDot color={COLORS.up} shape="box">{futures} candle up</LegendDot><LegendDot color={COLORS.down} shape="box">down (left)</LegendDot></>
+          : <LegendDot color={COLORS.index} shape={type === "area" ? "box" : "line"}>{futures} (left)</LegendDot>}
         {type === "columns"
           ? <><LegendDot color={COLORS.up} shape="box">{metricLabel} up</LegendDot><LegendDot color={COLORS.down} shape="box">down (right)</LegendDot></>
           : <LegendDot color={COLORS.metric}>{metricLabel} (right)</LegendDot>}
@@ -217,7 +219,7 @@ export default function MarketChart({ dashboard, sx }) {
           onScroll={event => setScrollOffset(event.currentTarget.scrollLeft)}
           sx={{ overflowX: "auto", overflowY: "hidden", outline: "none", "&:focus-visible": { boxShadow: "inset 0 0 0 2px var(--ui-accent)" } }}>
           <svg style={{ width, height, display: "block", touchAction: "pan-x" }} viewBox={`0 0 ${width} ${height}`}
-            role="img" aria-label={symbol + " index and " + metricLabel.toLowerCase()}
+            role="img" aria-label={futures + " and " + metricLabel.toLowerCase()}
             onPointerDown={selectAtPointer} onPointerMove={selectAtPointer}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -274,7 +276,7 @@ export default function MarketChart({ dashboard, sx }) {
           pointerEvents: "none", boxShadow: "0 8px 24px rgba(15,27,51,0.18)", "& div": { display: "flex", justifyContent: "space-between", gap: 2, fontSize: 12 }, "& b": mono,
         }}>
           <Typography sx={{ ...mono, fontWeight: 800, fontSize: 13, mb: 0.5 }}>{dashboard.formatTime(selected.time)}</Typography>
-          <div><span>Index</span><b>{dashboard.formatValue(selected.indexLevel)}</b></div>
+          <div><span>{futures}</span><b>{dashboard.formatValue(selected.indexLevel)}</b></div>
           {selectedCandle && <div><span>O / H / L / C</span><b>{[selectedCandle.open, selectedCandle.high, selectedCandle.low, selectedCandle.close].map(value => Math.round(value).toLocaleString("en-IN")).join(" / ")}</b></div>}
           <div><span>{metricLabel}</span><b>{formatMetric(selected[field])}</b></div>
         </Paper>}
@@ -287,7 +289,7 @@ export default function MarketChart({ dashboard, sx }) {
         sx={{ px: 2, py: 1, bgcolor: "background.subtle", fontSize: 12.5, color: "text.secondary", minHeight: 38, "& b": { ...mono, color: "text.primary" } }}>
         {selected ? <>
           <Box component="strong" sx={{ ...mono, color: "text.primary" }}>{dashboard.formatTime(selected.time)}</Box>
-          <span>Index <b>{dashboard.formatValue(selected.indexLevel)}</b></span>
+          <span>{futures} <b>{dashboard.formatValue(selected.indexLevel)}</b></span>
           <span>{metricLabel} <b>{dashboard.formatSignedValue(selected[field])}</b></span>
           {selectedCandle && <span>Candle <b>{selectedCandle.close >= selectedCandle.open ? "up" : "down"} {dashboard.formatSignedValue(Math.round(selectedCandle.close - selectedCandle.open))}</b></span>}
         </> : <span>{symbol} · {range.label} · 5-minute samples · tap or use arrow keys to inspect</span>}

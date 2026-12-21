@@ -76,7 +76,7 @@ test("chart keyboard inspection shows selected time, index, net lots, and ratio"
 
 test("chart supports touch/pointer selection without needing a hover", () => {
   setup();
-  const svg = screen.getByRole("img", { name: /NIFTY26OCTFUT index/ });
+  const svg = screen.getByRole("img", { name: /NIFTY FUT OCT and/ });
   jest.spyOn(svg, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 800, height: 304 });
   fireEvent(svg, new MouseEvent("pointerdown", { bubbles: true, clientX: 740 }));
   expect(screen.getByLabelText("Selected chart sample")).toHaveTextContent("+1,262");
@@ -85,7 +85,7 @@ test("chart supports touch/pointer selection without needing a hover", () => {
 test("five-minute axis and full-session range remain available", () => {
   setup();
   fireEvent.change(screen.getByLabelText("chart time range"), { target: { value: "full" } });
-  const svg = screen.getByRole("img", { name: /NIFTY26OCTFUT index/ });
+  const svg = screen.getByRole("img", { name: /NIFTY FUT OCT and/ });
   expect(within(svg).getByText("09:00")).toBeInTheDocument();
   expect(within(svg).getByText("09:05")).toBeInTheDocument();
   expect(within(svg).getByText("15:30")).toBeInTheDocument();
@@ -94,7 +94,7 @@ test("five-minute axis and full-session range remain available", () => {
 test("offline prices are shown as missing, not misleading zero quotes", () => {
   setup({ feedStatus: "offline", spotPrices: {} });
   const comparison = screen.getByRole("region", { name: "Index comparison" });
-  const nifty = within(comparison).getByRole("article", { name: "NIFTY overview" });
+  const nifty = within(comparison).getByRole("article", { name: /^NIFTY FUT [A-Z]{3} overview$/ });
   expect(nifty.querySelector(".market-card-price b")).toHaveTextContent(/^\-$/);
   expect(nifty.querySelector('[data-column="netLots"] dd')).toHaveTextContent(/^\-$/);
   expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
@@ -173,7 +173,7 @@ test("the chart switches between candles, line, area and columns and remembers t
   expect(within(types).getAllByRole("button").map(button => button.textContent)).toEqual(["Candles", "Line", "Area", "Columns"]);
   expect(within(types).getByRole("button", { name: "Candles" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText("Candles built from 5-minute snapshots")).toBeInTheDocument();
-  const svg = () => screen.getByRole("img", { name: /NIFTY26OCTFUT index/ });
+  const svg = () => screen.getByRole("img", { name: /NIFTY FUT OCT and/ });
   expect(svg().querySelectorAll("rect").length).toBeGreaterThan(5);
   fireEvent.click(within(types).getByRole("button", { name: "Columns" }));
   expect(svg().querySelectorAll("rect").length).toBeGreaterThan(5);
@@ -193,7 +193,7 @@ test("candles come from the broker when available and only for the charted contr
   setup({ loadCandles });
   expect(await screen.findByText("Zerodha 5-minute futures candles")).toBeInTheDocument();
   expect(loadCandles).toHaveBeenCalledWith("nifty", "current", expect.anything());
-  expect(screen.getByRole("img", { name: /NIFTY26OCTFUT index/ }).querySelectorAll("rect")).toHaveLength(2);
+  expect(screen.getByRole("img", { name: /NIFTY FUT OCT and/ }).querySelectorAll("rect")).toHaveLength(2);
 });
 
 test("Market overview switches between cards, rows and columns and remembers the choice", () => {

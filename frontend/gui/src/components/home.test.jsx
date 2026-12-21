@@ -10,7 +10,9 @@ const card = (key, label, overrides = {}) => ({
   bigPlayers: { code: "buying", label: "Futures positions rising with price", detail: "Futures open interest up 2.0% since the last session; futures price up 0.38%." },
   trap: null, light: { color: "green", label: "Signals mostly agree", reasons: ["Price direction and big players agree."] },
   range: { low: 22150, high: 23100, spot: 22540, iv: 15, support: 22500, resistance: 23000, text: `${label} will most likely stay between 22,150 and 23,100 until expiry on 03 Nov (about a 2 in 3 chance).` },
-  expiry: { date: "2026-11-03", isToday: false }, numbers: { pcr: 1.1 }, ...overrides,
+  expiry: { date: "2026-11-03", isToday: false }, numbers: { pcr: 1.1 },
+  spot: { price: 22540.5, time: NOW, clock: "14:50:07", source: "Zerodha Kite Connect (stream)", closeDate: null },
+  futures: { label: `${label} FUT NOV`, symbol: `${label}26NOVFUT`, price: 22601.25, expiry: "2026-11-24" }, ...overrides,
 });
 
 function payload(overrides = {}) {
@@ -212,4 +214,12 @@ test("the Commodity market shows commodities in the same cards", async () => {
   expect(screen.getByText(/US markets open at 20:00 IST/)).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Expiry calendar" })).getByText("CRUDE OIL")).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Sector contribution" })).not.toBeInTheDocument();
+});
+
+test("B2: the large number is the index spot labelled NIFTY, the futures sit below it with their full name", async () => {
+  await renderHome();
+  const nifty = screen.getByRole("article", { name: "NIFTY summary" });
+  expect(within(nifty).getByLabelText("NIFTY 22,540.50")).toBeInTheDocument();
+  expect(within(nifty).getByText("NIFTY FUT NOV 22,601.25")).toBeInTheDocument();
+  expect(within(nifty).getByText("Live · 14:50:07 IST")).toBeInTheDocument();
 });
