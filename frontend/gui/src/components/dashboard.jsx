@@ -7,6 +7,7 @@ import MarketChart from "./marketChart";
 import MarketColumnSelector from "./marketColumnSelector";
 import { alertLotThreshold, describeAlertThresholds } from "../alertThresholds";
 import { withArrow } from "../trend";
+import { getSwitches } from "../switches";
 
 const INDEX_LABELS = {
   nifty: "Nifty",
@@ -517,14 +518,16 @@ class Dashboard extends Component {
   }
 
   renderActivity = () => {
-    const selected = this.state.selectedActivityTab;
-    const swingCount = this.getSwingRows().length;
+    // A6: the Swing alerts tab exists only while an admin has swing alerts switched on.
+    const swingOn = getSwitches().swingAlerts;
+    const selected = swingOn ? this.state.selectedActivityTab : "snapshots";
+    const swingCount = swingOn ? this.getSwingRows().length : 0;
     // contain: size lets the panel fill the rows beside the chart without making them taller; it scrolls inside.
     return <Paper component="aside" className="scan-activity" sx={{ gridArea: "activity", minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden",
       contain: "size", alignSelf: "stretch", height: { xs: 520, lg: "auto" }, minHeight: { lg: 520 } }}>
       <Box sx={{ bgcolor: "background.subtle", flex: "none" }}>
         <Tabs value={selected} onChange={(_, value) => this.setState({ selectedActivityTab: value })} aria-label="Market activity" variant="fullWidth">
-          {[["alerts", "Swing alerts"], ["snapshots", "Snapshots"]].map(([value, label]) =>
+          {[...(swingOn ? [["alerts", "Swing alerts"]] : []), ["snapshots", "Snapshots"]].map(([value, label]) =>
             <Tab key={value} value={value} id={`activity-tab-${value}`} aria-controls="activity-panel"
               label={<Stack direction="row" spacing={0.75} alignItems="center"><span>{label}</span>
                 {value === "alerts" && swingCount > 0 && <Chip size="small" color="primary" label={swingCount} aria-hidden="true" sx={{ height: 20 }} />}</Stack>} />)}

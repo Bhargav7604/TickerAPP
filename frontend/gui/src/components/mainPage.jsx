@@ -138,7 +138,7 @@ class MainPage extends Component {
       />} />
 
     } else if (this.state.currentPage === "straddles") {
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Straddle Chart...</div>}><StraddleChart api={this.straddleApi} /></Suspense>;
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Straddle Chart...</div>}><StraddleChart api={this.straddleApi} alertsApi={this.traderApi} /></Suspense>;
     } else if (this.state.currentPage === "money-flow") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Money Flow...</div>}><MoneyFlow api={this.boardApi} /></Suspense>;
     } else if (this.state.currentPage === "intraday") {
@@ -162,6 +162,7 @@ class MainPage extends Component {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading My trading...</div>}><TraderDesk api={this.traderApi} /></Suspense>;
     } else if (this.state.currentPage === "settings") {
       page = <Settings
+        api={this.traderApi}
         settings={this.props.settings}
         handleSettingsSave={this.props.handleSettingsSave}
         handleSettingsChange={this.props.handleSettingsChange}

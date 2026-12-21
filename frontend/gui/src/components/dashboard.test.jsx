@@ -1,13 +1,23 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { DEFAULT_SWITCHES, setSwitches } from "../switches";
 import Dashboard from "./dashboard";
 import { makeDesignData, PREVIEW_TIME } from "../designFixtures";
 
-afterEach(() => localStorage.removeItem("utraders-market-layout"));
+// Swing alerts are off by default (A6); most tests here cover how the tab behaves when an admin turns them on.
+beforeEach(() => act(() => setSwitches({ swingAlerts: true })));
+afterEach(() => { localStorage.removeItem("utraders-market-layout"); act(() => setSwitches(DEFAULT_SWITCHES)); });
 
 const setup = extra => {
   const props = { ...makeDesignData(), handleContractMonthChange: jest.fn(), handleDashboardRefresh: jest.fn(), ...extra };
   return { props, ...render(<Dashboard {...props} />) };
 };
+
+test("A6: with swing alerts switched off there is no Swing alerts tab", () => {
+  act(() => setSwitches({ swingAlerts: false }));
+  setup();
+  expect(screen.queryByRole("tab", { name: /Swing alerts/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: "Snapshots" })).toHaveAttribute("aria-selected", "true");
+});
 
 test("renders one comparison table with real metric units and selects the charted index", () => {
   setup();

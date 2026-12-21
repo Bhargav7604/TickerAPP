@@ -255,10 +255,13 @@ class TraderApiTests(TestCase):
         self.assertEqual(self.client.get(f"/api/mentor/{token}/").status_code, 404)
         self.assertEqual(self.client.post(f"/api/mentor/{token}/").status_code, 405)
 
-    def test_alerts_endpoint_reports_record_integrity(self):
+    def test_alerts_endpoint_shows_only_the_users_own_plain_alerts(self):
+        # A6: the old swing alert log stays in admin; users see no report card, accuracy or right/wrong marks.
         create_alert(at(28, 10), "nifty", "trend", "strong", "wait", "up", "NIFTY is rising", 22600)
-        data = self.client.get("/api/trader/alerts/?month=2026-10", **self.headers).json()
-        self.assertEqual((data["record"]["intact"], data["record"]["count"], len(data["alerts"])), (True, 1, 1))
+        data = self.client.get("/api/trader/alerts/", **self.headers).json()
+        self.assertEqual((data["alerts"], data["rules"]), ([], []))
+        self.assertNotIn("reportCard", data)
+        self.assertNotIn("record", data)
         self.assertEqual(self.client.get("/api/trader/alerts/").status_code, 400)
 
     def test_practice_plans_size_from_pretend_money(self):

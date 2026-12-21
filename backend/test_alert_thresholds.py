@@ -3,11 +3,16 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from .models import User
+from . import switches
+from .models import FeatureSwitches, User
 
 
 class AlertThresholdTests(TestCase):
     def setUp(self):
+        # Swing alerts are off by default (A6); these tests cover how they behave when an admin turns them on.
+        FeatureSwitches.objects.update_or_create(id=1, defaults={"swing_alerts": True})
+        switches.clear()
+        self.addCleanup(switches.clear)
         self.user = User(username="threshold-user", alerts_enabled=True)
         self.user.set_password("test-password")
         self.user.save()

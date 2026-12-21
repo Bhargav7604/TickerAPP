@@ -29,9 +29,8 @@ function makeApi(data = overview()) {
     overview: jest.fn(async () => data), plan: jest.fn(async () => plan), addTrade: jest.fn(async () => ({ trade: {}, warnings: [] })),
     checkin: jest.fn(async () => ({ ok: true })), closeTrade: jest.fn(async () => ({ trade: {}, lesson: { text: "The light was red. Waiting would have saved ₹500." } })),
     saveProfile: jest.fn(async () => ({})), mentorLink: jest.fn(async () => ({})),
-    alerts: jest.fn(async () => ({ alerts: [{ id: 1, time: 1792650000, index: "nifty", strength: "strong", status: "confirmed", message: "NIFTY is rising and big players agree.", price: 22600, outcome: "right" }],
-      reportCard: { hitRate: 75, text: "October: 3 of 4 alerts were right.", byStrength: { strong: { right: 2, wrong: 1, pending: 0 }, medium: { right: 1, wrong: 0, pending: 0 }, weak: { right: 0, wrong: 0, pending: 0 } } },
-      record: { intact: true, count: 4 } })),
+    alerts: jest.fn(async () => ({ type: "success", rules: [], email: "", telegram: false, indexes: [["nifty", "NIFTY"]],
+      alerts: [{ id: 1, time: 1792650000, day: "2026-10-23", message: "NIFTY spot crossed yesterday's high of 26,100. Price 26,104 at 10:42 IST.", price: 26104 }] })),
     replay: jest.fn(async () => ({ date: "2026-10-23", days: ["2026-10-23"], alerts: [], indexes: { nifty: { prices: [{ time: 1, price: 100, netLots: 5 }, { time: 2, price: 101, netLots: 6 }], oi: [] }, banknifty: { prices: [], oi: [] }, sensex: { prices: [], oi: [] } } })),
     expiryReport: jest.fn(async () => ({ market: { text: "Opened at 22,600." }, alerts: { text: "2 alerts." }, you: { text: "You did not trade." } })),
   };
@@ -84,12 +83,12 @@ test("open trades show protect-your-profit and closing shows the plan lesson", a
   expect(screen.getByText(/Waiting would have saved ₹500/)).toBeInTheDocument();
 });
 
-test("alerts tab shows the report card and locked record", async () => {
+test("A6: the alerts tab lists the plain-fact alerts sent, with no report card, accuracy or right/wrong marks", async () => {
   await renderDesk();
   await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Alerts" })); });
-  expect(screen.getByText("75%")).toBeInTheDocument();
-  expect(screen.getByText("Record intact")).toBeInTheDocument();
-  expect(screen.getByText(/NIFTY is rising and big players agree/)).toBeInTheDocument();
+  expect(screen.getByText("NIFTY spot crossed yesterday's high of 26,100. Price 26,104 at 10:42 IST.")).toBeInTheDocument();
+  ["Report card", "Locked record", "right", "wrong", "Share"].forEach(text => expect(screen.queryByText(text)).not.toBeInTheDocument());
+  expect(screen.queryByText(/%/)).not.toBeInTheDocument();
 });
 
 test("replay, expiry report and coach tabs render", async () => {

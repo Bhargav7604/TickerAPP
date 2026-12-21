@@ -3,13 +3,26 @@ import { Box, Button, Divider, FormControlLabel, Stack, Switch, TextField, Typog
 import { BellRing, Save } from "lucide-react";
 import { ALERT_INDEXES, alertLotThreshold } from "../alertThresholds";
 import { GlassCard, PageHeader, PageShell } from "../ui/Glass";
+import { useSwitches } from "../switches";
+import PriceAlertSettings from "./priceAlerts";
 
-export default function Settings({ settings = {}, handleSettingsSave, handleSettingsChange }) {
+export default function Settings({ api, settings = {}, handleSettingsSave, handleSettingsChange }) {
   const alertsEnabled = Boolean(settings.alertsEnabled);
+  const { swingAlerts } = useSwitches();   // A6: swing alerts are off unless an admin turns them on
   const save = async event => { event.preventDefault(); await handleSettingsSave(); };
   return <PageShell maxWidth={860}>
-    <PageHeader title="Settings" subtitle="Choose when Samatryx alerts you about big moves in the futures order book." />
+    <PageHeader title="Settings" subtitle="Choose which price alerts Samatryx sends you." />
+    <GlassCard padding={{ xs: 2.5, sm: 3.5 }} sx={{ mb: 2 }}>
+      <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
+        <Box sx={{ width: 40, height: 40, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint", color: "primary.main" }}>
+          <BellRing size={20} />
+        </Box>
+        <Typography variant="h2">Price alerts</Typography>
+      </Stack>
+      <PriceAlertSettings api={api} />
+    </GlassCard>
     <GlassCard padding={{ xs: 2.5, sm: 3.5 }} component="form" id="settings-form" onSubmit={save}>
+      {swingAlerts && <>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
         <Box sx={{ width: 40, height: 40, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint", color: "primary.main" }}>
           <BellRing size={20} />
@@ -35,9 +48,10 @@ export default function Settings({ settings = {}, handleSettingsSave, handleSett
       </Typography>
 
       <Divider sx={{ my: 2.5 }} />
+      </>}
       <TextField id="alert-email" type="email" name="alertEmail" label="Alert email" placeholder="Optional email for alert delivery"
         value={settings.alertEmail || ""} onChange={handleSettingsChange} fullWidth
-        helperText="Email is optional. Without email, alerts still play a sound and show in Swing alerts." />
+        helperText="Email is optional. Without email, alerts still show in the app under My trading." />
 
       <Stack direction="row" justifyContent="flex-end" sx={{ mt: 3 }}>
         <Button type="submit" variant="contained" startIcon={<Save size={17} />} size="large">Save settings</Button>

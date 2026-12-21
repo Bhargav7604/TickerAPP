@@ -19,6 +19,7 @@ from backend.board_jobs import maintain_board, publish_board_scanner
 from backend.board_tracker import BoardTracker
 from backend.commodity_home import record_commodity_snapshot
 from backend.levels import save_daily_levels
+from backend.price_alerts import run_price_alerts
 
 
 class Command(BaseCommand):
@@ -85,6 +86,8 @@ class Command(BaseCommand):
         scheduler.add_job(guarded, "date", args=[save_daily_levels])
         scheduler.add_job(guarded, "cron", hour="15-16", minute="*/10", second=25, args=[save_daily_levels],
                           coalesce=True, max_instances=1)
+        # A6: plain-fact alerts (yesterday's high or low, user price and straddle levels), checked every minute.
+        scheduler.add_job(guarded, "cron", minute="*", second=55, args=[run_price_alerts], coalesce=True, max_instances=1)
         scheduler.start()
         self.stdout.write("Shared market-feed worker started.")
         next_configure = 0

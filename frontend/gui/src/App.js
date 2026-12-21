@@ -10,7 +10,7 @@ import LoginForm from "./components/loginForm.jsx";
 import { alertLotThreshold, describeAlertThresholds, DEFAULT_ALERT_LOT_THRESHOLDS } from "./alertThresholds";
 import MentorView from "./components/mentorView";
 import LegalPage, { legalPageFromHash } from "./components/legal";
-import { setSwitches } from "./switches";
+import { getSwitches, setSwitches } from "./switches";
 
 toast.configure();
 
@@ -669,7 +669,8 @@ class App extends Component {
   processAcDdSignalAlerts = acDdSignals => {
     const settings = this.state.settings || {};
 
-    if (!settings.alertsEnabled) {
+    // A6: AC/DD and lot-swing sound alerts run only while an admin has swing alerts switched on.
+    if (!settings.alertsEnabled || !getSwitches().swingAlerts) {
       return;
     }
 
@@ -722,6 +723,7 @@ class App extends Component {
   maybeShowAlertSetupPrompt = () => {
     if (
       this.state.loggedIn &&
+      getSwitches().swingAlerts &&
       !this.state.settings.alertsEnabled &&
       sessionStorage.getItem(ALERT_SETUP_DISMISSED_KEY) !== "true"
     ) {
@@ -864,7 +866,7 @@ class App extends Component {
   processRealtimeLotSwingAlerts = updatedState => {
     const settings = this.state.settings || {};
 
-    if (!settings.alertsEnabled) {
+    if (!settings.alertsEnabled || !getSwitches().swingAlerts) {
       return;
     }
 

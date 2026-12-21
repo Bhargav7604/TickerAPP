@@ -603,6 +603,8 @@ def send_lot_swing_alert(request):
 
     if isinstance(res, JsonResponse):
         return res
+    if not switches.is_on("swing_alerts"):   # A6: swing alerts are switched off
+        return JsonResponse({"type": "error", "message": "Swing alerts are switched off."}, status=403)
 
     try:
         user = res[1]

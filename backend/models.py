@@ -393,6 +393,46 @@ class FeatureSwitches(models.Model):
         verbose_name_plural = "Feature switches"
 
 
+class PriceAlertRule(models.Model):
+    """Instructions v1.0, A6: the only alerts users can set. Each fires once per user, level and day."""
+
+    KINDS = (("prev_high_low", "Price crosses yesterday's high or low"), ("price_level", "Price crosses my level"),
+             ("straddle_level", "Straddle price crosses my level"))
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="price_alert_rules")
+    kind = models.CharField(max_length=20, choices=KINDS)
+    index_key = models.CharField(max_length=20)
+    level = models.FloatField(blank=True, null=True, help_text="Empty for yesterday's high or low.")
+    on = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["kind", "index_key", "level"]
+
+    def __str__(self):
+        return f"{self.user}: {self.get_kind_display()} {self.index_key} {self.level or ''}".strip()
+
+
+class PriceAlertEvent(models.Model):
+    """One sent alert: the same text went to the app, Telegram and email."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="price_alert_events")
+    key = models.CharField(max_length=80, help_text="kind:index:level")
+    day = models.DateField()
+    message = models.CharField(max_length=240)
+    price = models.FloatField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    telegram_sent = models.BooleanField(default=False)
+    email_sent = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["user", "key", "day"], name="price_alert_once_per_level_per_day")]
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return self.message
+
+
 class DailyLevel(models.Model):
     """Instructions v1.0, B4: one completed session's spot high, low and close for an index, saved after the close."""
 

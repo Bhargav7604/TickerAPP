@@ -3,7 +3,8 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from .models import RequestThrottle, SMTPSettings, User
+from . import switches
+from .models import FeatureSwitches, RequestThrottle, SMTPSettings, User
 
 
 class LoginAndSessionTests(TestCase):
@@ -43,6 +44,9 @@ class LoginAndSessionTests(TestCase):
     @patch("backend.views.EmailMessage")
     @patch("backend.views.get_connection")
     def test_alert_emails_are_limited_to_one_per_index_every_five_minutes(self, connection, message):
+        FeatureSwitches.objects.update_or_create(id=1, defaults={"swing_alerts": True})   # off by default (A6)
+        switches.clear()
+        self.addCleanup(switches.clear)
         SMTPSettings.objects.create(enabled=True, host="smtp.example.com", port=587, username="bot@example.com", password="x")
         token = self.login("right-password").json()["jwtToken"]
         headers = {"HTTP_AUTHORIZATION": "jwt-token " + token}

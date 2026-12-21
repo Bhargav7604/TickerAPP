@@ -110,7 +110,7 @@ test("series toggles, intervals, candles, layouts and multiple charts", async ()
   await act(async () => { jest.advanceTimersByTime(0); });
   expect(["NIFTY", "BANKNIFTY", "SENSEX", "FINNIFTY"].map(label => screen.getByRole("region", { name: `${label} straddle` }))).toHaveLength(4);
   expect(JSON.parse(localStorage.getItem("utraders-straddle-chart"))).toMatchObject({ interval: 5, chartType: "candle", view: "chart", charts: 4 });
-});
+}, 15000);   // four charts render here: slow when every suite runs in parallel
 
 test("chart tools zoom and reset, and ATM shifts are marked", async () => {
   await renderPage();
@@ -126,18 +126,19 @@ test("chart tools zoom and reset, and ATM shifts are marked", async () => {
   expect(markers.mock.calls.at(-1)[0][0]).toMatchObject({ shape: "circle", position: "aboveBar" });
 });
 
-test("an alert fires once when the live straddle crosses its level", async () => {
-  const api = await renderPage(makeApi({ load: jest.fn(async (index, expiry) => makeStraddlePayload({ index, expiry, points: 126, live: true })) }));
+test("A6: a straddle alert is a saved level the server sends once a day when the straddle crosses it", async () => {
+  const reply = rules => ({ type: "success", rules, alerts: [], email: "", telegram: false, indexes: [["nifty", "NIFTY"], ["banknifty", "BANKNIFTY"]] });
+  const alertsApi = { alerts: jest.fn(async () => reply([])),
+    saveAlert: jest.fn(async body => reply(body.remove ? [] : [{ id: 5, kind: "straddle_level", index: body.index, label: "NIFTY", level: Number(body.level) }])) };
+  await act(async () => { render(<StraddleChart api={makeApi()} alertsApi={alertsApi} />); });
+  expect(screen.getByText("Alert me when the NIFTY ATM straddle crosses")).toBeInTheDocument();
+  expect(screen.queryByRole("combobox", { name: "Alert direction" })).not.toBeInTheDocument();   // no above/below
   fireEvent.change(screen.getByRole("textbox", { name: "Alert level" }), { target: { value: "500" } });
-  fireEvent.mouseDown(screen.getByRole("combobox", { name: "Alert direction" }));
-  fireEvent.click(screen.getByRole("option", { name: "below" }));
-  fireEvent.click(screen.getByRole("button", { name: "Set alert" }));
-  expect(screen.getByText("Watching for below 500.00")).toBeInTheDocument();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save alert" })); });
+  expect(alertsApi.saveAlert).toHaveBeenCalledWith({ kind: "straddle_level", index: "nifty", level: "500" });
   expect(charts.at(-1).series[0].createPriceLine).toHaveBeenCalledWith(expect.objectContaining({ price: 500, title: "Alert" }));
-  await act(async () => { jest.advanceTimersByTime(5000); });
-  expect(api.load.mock.calls.length).toBeGreaterThan(1);
-  expect(screen.getByRole("alert")).toHaveTextContent(/NIFTY straddle .* went below 500.00/);
-  expect(screen.getByRole("button", { name: "Set alert" })).toBeInTheDocument();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Remove straddle alert 500.00" })); });
+  expect(alertsApi.saveAlert).toHaveBeenLastCalledWith({ remove: 5 });
 });
 
 test("a failed load says why and the page keeps the other controls", async () => {

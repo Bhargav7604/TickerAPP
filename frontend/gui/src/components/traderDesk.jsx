@@ -1,15 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Copy, Lock, Pause, Play, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Pause, Play, ShieldAlert } from "lucide-react";
 import "../traderDesk.css";
 import { clockOf, dateOf, price, rupees } from "../traderData";
 import { ENGLISH_ONLY, LANGUAGES, readLanguage, saveLanguage, translate } from "../i18n";
 import { withArrow } from "../trend";
 import { indexOn, useSwitches } from "../switches";
+import { SentAlerts } from "./priceAlerts";
 
 const TABS = [["plan", "Plan a trade"], ["trades", "My trades"], ["coach", "Coach"], ["alerts", "Alerts"], ["replay", "Replay"], ["expiry", "Expiry report"], ["money", "My money"]];
 const INDEXES = [["nifty", "NIFTY"], ["banknifty", "BANKNIFTY"], ["sensex", "SENSEX"], ["stock", "Stock F&O"]];
 const EMOTIONS = [["calm", "Calm"], ["fear", "Fear"], ["greed", "Greed"], ["anger", "Angry"], ["revenge", "Winning back a loss"]];
-const monthNow = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }).slice(0, 7);
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 function Note({ tone = "info", children }) {
@@ -157,38 +157,9 @@ function CoachTab({ overview }) {
   </div>;
 }
 
-function AlertsTab({ api, lang }) {
-  const [month, setMonth] = useState(monthNow);
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const abort = new AbortController();
-    api.alerts(month, abort.signal).then(setData).catch(exc => { if (!abort.signal.aborted) setError(exc.message); });
-    return () => abort.abort();
-  }, [api, month]);
-  if (error) return <p className="desk-error" role="alert">{error}</p>;
-  if (!data) return <p role="status">Loading alerts…</p>;
-  const card = data.reportCard;
-  return <div>
-    <section className="desk-grid">
-      <div className="desk-card"><h2>Report card</h2><label className="desk-inline">Month<input type="month" value={month} onChange={event => setMonth(event.target.value)} /></label>
-        <p className="desk-big">{card.hitRate == null ? "--" : `${card.hitRate}%`}</p><p>{card.text}</p>
-        <table className="desk-table desk-small"><thead><tr><th /><th>Right</th><th>Wrong</th><th>Waiting</th></tr></thead>
-          <tbody>{["strong", "medium", "weak"].map(key => <tr key={key}><th>{key}</th><td>{card.byStrength[key].right}</td><td>{card.byStrength[key].wrong}</td><td>{card.byStrength[key].pending}</td></tr>)}</tbody></table></div>
-      <div className="desk-card"><h2><Lock size={16} aria-hidden="true" /> Locked record</h2>
-        <p className={data.record.intact ? "desk-up" : "desk-down"}><b>{data.record.intact ? "Record intact" : `Record changed at alert ${data.record.brokenAt}`}</b></p>
-        <p className="desk-muted">{data.record.count} alerts saved the moment they were sent, each sealed with the one before it. All wins and all losses are shown.</p></div>
-    </section>
-    <section className="desk-card"><h2>Alerts</h2>
-      {!data.alerts.length && <p className="desk-muted">No alerts yet. Samatryx sends only a few important alerts each day.</p>}
-      <ul className="desk-alerts">{data.alerts.map(alert => <li key={alert.id}>
-        <span className="desk-time">{dateOf(alert.time)} {clockOf(alert.time)}</span>
-        <span className={`desk-chip is-${alert.strength}`}>{alert.strength}</span><span className={`desk-chip is-${alert.status}`}>{alert.status}</span>
-        <span className="desk-alert-text">{translate(alert.message, lang)} <small>at {price(alert.price)}</small></span>
-        <span className={`desk-chip is-${alert.outcome || "pending"}`}>{alert.outcome || "checking"}</span>
-        <a href={`https://wa.me/?text=${encodeURIComponent(`Samatryx Terminal alert (${alert.strength}, ${alert.status}): ${alert.message}\n\nDescribes the market. Not buy or sell advice. F&O trading is high risk.`)}`} target="_blank" rel="noopener noreferrer">Share</a>
-      </li>)}</ul></section>
-  </div>;
+// A6: the alerts sent to this user (plain facts). No report card, accuracy or right/wrong marks.
+function AlertsTab({ api }) {
+  return <SentAlerts api={api} />;
 }
 
 function ReplayChart({ prices, cursor, alerts }) {
@@ -334,7 +305,7 @@ function TraderDesk({ api }) {
     if (tab === "plan") return <PlanTab api={api} overview={overview} onSaved={load} />;
     if (tab === "trades") return <TradesTab api={api} overview={overview} onChanged={load} />;
     if (tab === "coach") return <CoachTab overview={overview} />;
-    if (tab === "alerts") return <AlertsTab api={api} lang={lang} />;
+    if (tab === "alerts") return <AlertsTab api={api} />;
     if (tab === "replay" && overview.practice) return <ReplayTab api={api} />;
     if (tab === "expiry") return <ExpiryTab api={api} overview={overview} />;
     return <MoneyTab api={api} overview={overview} onSaved={load} lang={lang} setLang={setLang} />;

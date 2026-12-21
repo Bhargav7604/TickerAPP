@@ -9,11 +9,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
 
 from . import coach
-from .alerts import alert_payload, report_card, verify_record
+from . import price_alerts, switches
 from .decision import decision_payload, india_vix
 from .equity import broker, catalogue
 from .market_contracts import CONTRACT_NAMES, MARKET_TZ, get_master_contract, resolve_contracts
-from .models import Alert, CheckIn, Trade, TraderProfile
+from .models import Alert, CheckIn, PriceAlertEvent, PriceAlertRule, Trade, TraderProfile
 from .oi_analysis import chain_payload, years_to_expiry
 from .risk import (break_even_odds, expiry_close_level, option_cost, position_size, protect_profit,
                    seller_alarm, stock_expiry_warning, what_if)
@@ -368,21 +368,37 @@ def close_trade(request, trade_id):
     return JsonResponse({"type": "success", "trade": coach.trade_payload(trade), "lesson": lesson})
 
 
+def alerts_reply(user):
+    rules = PriceAlertRule.objects.filter(user=user)
+    events = PriceAlertEvent.objects.filter(user=user)[:100]
+    linked = bool(TraderProfile.objects.filter(user=user).exclude(telegram_chat_id="").exists())
+    return JsonResponse({"type": "success", "rules": [price_alerts.rule_payload(rule) for rule in rules],
+                         "alerts": [price_alerts.event_payload(event) for event in events], "email": user.alert_email, "telegram": linked,
+                         "indexes": [[key, price_alerts.OPTION_INDEXES[key]] for key in price_alerts.ALERT_INDEXES if switches.index_on(key)]})
+
+
+@csrf_exempt
 @never_cache
-@require_GET
+@require_http_methods(["GET", "POST"])
 def alerts(request):
+    """A6: the user's own plain-fact alerts (yesterday's high or low, price levels, straddle levels) and what was sent.
+    No right or wrong marks, accuracy or report card; the old swing alert log stays in admin."""
     user, failure = user_or_error(request)
     if failure:
         return failure
-    now = now_ist()
-    try:
-        year, month = (int(part) for part in request.GET.get("month", f"{now:%Y-%m}").split("-"))
-        card = report_card(year, month)
-    except ValueError:
-        return error("Select a valid month.")
-    ok, broken = verify_record()
-    return JsonResponse({"type": "success", "alerts": [alert_payload(alert) for alert in Alert.objects.all()[:100]],
-                         "reportCard": card, "record": {"intact": ok, "brokenAt": broken, "count": Alert.objects.count()}})
+    if request.method == "POST":
+        try:
+            data = body(request)
+            if data.get("remove"):
+                PriceAlertRule.objects.filter(user=user, id=int(data["remove"])).delete()
+                return alerts_reply(user)
+            kind, index_key, level = price_alerts.parse_rule(data)
+        except (TypeError, ValueError) as exc:
+            return error(str(exc))
+        if PriceAlertRule.objects.filter(user=user).count() >= price_alerts.MAX_RULES:
+            return error(f"Up to {price_alerts.MAX_RULES} alerts. Remove one first.")
+        PriceAlertRule.objects.get_or_create(user=user, kind=kind, index_key=index_key, level=level)
+    return alerts_reply(user)
 
 
 @never_cache

@@ -387,3 +387,16 @@ class AdminNoticeAdmin(admin.ModelAdmin):
     list_display = ("date", "kind", "message", "resolved", "created_at")
     list_filter = ("resolved", "kind")
     list_editable = ("resolved",)
+
+
+@admin.register(models.PriceAlertRule)
+class PriceAlertRuleAdmin(admin.ModelAdmin):
+    list_display = ("user", "kind", "index_key", "level", "on", "created_at")
+    list_filter = ("kind", "index_key", "on")
+
+
+@admin.register(models.PriceAlertEvent)
+class PriceAlertEventAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "user", "message", "telegram_sent", "email_sent")
+    list_filter = ("day",)
+    readonly_fields = ("user", "key", "day", "message", "price", "created_at", "telegram_sent", "email_sent")

@@ -11,6 +11,7 @@ import json
 import requests
 from django.db import transaction
 
+from . import switches
 from .decision import EXPIRY_LAST_HOUR, LABELS, decision_payload
 from .logger import log
 from .market_contracts import MARKET_TZ
@@ -179,12 +180,13 @@ def report_card(year, month):
 def alert_payload(alert):
     return {"id": alert.id, "time": int(naive_ist(alert.created_at).replace(tzinfo=MARKET_TZ).timestamp()), "index": alert.index_key, "label": LABELS.get(alert.index_key, alert.index_key),
             "kind": alert.kind, "strength": alert.strength, "status": alert.status, "direction": alert.direction,
-            "message": alert.message, "price": alert.price, "outcome": alert.outcome or None,
-            "checkPrice": alert.check_price, "hash": alert.record_hash}
+            "message": alert.message, "price": alert.price, "hash": alert.record_hash}   # A6: outcomes stay in admin only
 
 
 def run_alert_cycle():
-    """Scheduler entry point: raise new alerts, then score older ones."""
+    """Scheduler entry point: raise new alerts, then score older ones. Off while the swing alert switch is off (A6)."""
+    if not switches.is_on("swing_alerts"):
+        return
     try:
         generate_alerts()
         check_outcomes()

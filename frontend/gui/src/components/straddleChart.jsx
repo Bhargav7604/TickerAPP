@@ -5,7 +5,7 @@ import { BellRing, Download, Maximize2, Minimize2, RotateCcw, X, ZoomIn, ZoomOut
 import { CandlestickSeries, ColorType, createChart, createSeriesMarkers, createTextWatermark, LineSeries } from "lightweight-charts";
 import { timeLabel } from "../oiData";
 import {
-  aggregate, alertHit, changeSinceOpen, compactOi, DEFAULT_SERIES, indicativeClose, INDICES, INTERVALS, LINES, runningAverage,
+  aggregate, changeSinceOpen, compactOi, DEFAULT_SERIES, indicativeClose, INDICES, INTERVALS, LINES, runningAverage,
   SERIES, shiftPoints, STRANGLES, TABLE_ORDER,
 } from "../straddleData";
 import { withArrow } from "../trend";
@@ -15,6 +15,7 @@ import { Panel, Tag, toneColor } from "./boardUi";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 import { indexOn, useSwitches } from "../switches";
 import { spotPrice, spotTime } from "../spot";
+import { useAlertRules } from "./priceAlerts";
 
 const LIVE_MS = 5000;
 const IDLE_MS = 60000;
@@ -52,18 +53,6 @@ function readPrefs() {
       strangles: Array.isArray(saved.strangles) && saved.strangles.every(key => LINE_COLOR[key] && key !== "ATM") ? saved.strangles : DEFAULTS.strangles,
     };
   } catch { return DEFAULTS; }
-}
-
-/** A short rising tone; browsers without audio stay silent. */
-function beep() {
-  try {
-    const context = new (window.AudioContext || window.webkitAudioContext)();
-    const tone = context.createOscillator(), volume = context.createGain();
-    tone.frequency.value = 880; volume.gain.value = 0.15;
-    tone.connect(volume); volume.connect(context.destination);
-    tone.start(); tone.stop(context.currentTime + 0.6);
-    tone.onended = () => context.close();
-  } catch { /* no audio */ }
 }
 
 /** Calls load() now and again after the delay it returns, while the tab is visible; a tab coming back into view
@@ -327,7 +316,7 @@ function Stat({ label, children, note, sx }) {
 const CLOSE_STATUS = { waiting: "starts", forming: "forming", final: "final" };
 
 // ---- one chart panel ------------------------------------------------------------------------------------------
-function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTable, alert, onAlert, now }) {
+function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTable, alertLevel, now }) {
   const [expiries, setExpiries] = useState([]);
   const [expiry, setExpiry] = useState("");
   const [day, setDay] = useState("");
@@ -371,11 +360,6 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
   const move = changeSinceOpen(data?.series, current);
   const close = indicativeClose(data?.series, data?.closeWindow, now / 1000);
   const label = INDEX_LABEL[index] || index.toUpperCase();
-
-  useEffect(() => {
-    if (!alert || !alertHit(alert, straddle) || !data?.live) return;
-    onAlert(`${label} straddle ${money(straddle)} went ${alert.direction} ${money(alert.level)} at ${timeLabel(current.at)} IST.`);
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const select = (name, value, onChange, options, minWidth) => <TextField select size="small" value={value} onChange={event => onChange(event.target.value)}
     SelectProps={{ inputProps: { "aria-label": name } }} sx={{ minWidth, "& .MuiInputBase-root": { fontSize: 13 } }}>
@@ -430,7 +414,7 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
     {current && <Box sx={{ display: "grid", gap: 1.5, alignItems: "start",
       gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: showChart && showTable ? "minmax(0, 1.7fr) minmax(480px, 1fr)" : "minmax(0, 1fr)" } }}>
       {showChart && <ChartCanvas data={shown} average={average} shifts={shifts} prefs={prefs} compact={compact} label={label}
-        alertLevel={alert?.armed ? alert.level : NaN} fitKey={`${index}|${data.expiry}|${data.day}|${prefs.interval}|${prefs.chartType}`} />}
+        alertLevel={alertLevel} fitKey={`${index}|${data.expiry}|${data.day}|${prefs.interval}|${prefs.chartType}`} />}
       {showTable && <Box><Typography variant="overline" color="text.secondary">Strikes around ATM</Typography><StrikeTable rows={data.table} label={label} /></Box>}
     </Box>}
     {data?.source === "3min" && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
@@ -440,12 +424,13 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
 }
 
 // ---- the page ---------------------------------------------------------------------------------------------------
-export default function StraddleChart({ api }) {
+export default function StraddleChart({ api, alertsApi }) {
   const [prefs, setPrefs] = useState(readPrefs);
   const [watch, setWatch] = useState(null);
   const [now, setNow] = useState(() => Date.now());
-  const [alert, setAlert] = useState({ direction: "above", level: "", sound: true, armed: false });
-  const [fired, setFired] = useState("");
+  // A6: a straddle alert is a saved level, sent once a day when the ATM straddle crosses it (app, Telegram and email).
+  const { data: alertData, error: alertError, change: changeAlert } = useAlertRules(alertsApi);
+  const [level, setLevel] = useState("");
   const update = change => setPrefs(previous => {
     const next = { ...previous, ...change };
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
@@ -469,11 +454,12 @@ export default function StraddleChart({ api }) {
     return () => clearInterval(timer);
   }, []);
 
-  const level = alert.level === "" ? NaN : Number(alert.level);
-  const fire = message => {
-    setFired(message);
-    setAlert(previous => ({ ...previous, armed: false }));
-    if (alert.sound) beep();
+  const alertIndex = prefs.panels[0];
+  const straddleLevels = (alertData?.rules || []).filter(rule => rule.kind === "straddle_level" && rule.index === alertIndex);
+  const canAlert = (alertData?.indexes || []).some(([key]) => key === alertIndex);
+  const saveLevel = async event => {
+    event.preventDefault();
+    if (await changeAlert({ kind: "straddle_level", index: alertIndex, level })) setLevel("");
   };
   const toggle = (list, key) => (list.includes(key) ? list.filter(item => item !== key) : [...list, key]);
   const panels = prefs.panels.slice(0, prefs.charts);
@@ -521,32 +507,23 @@ export default function StraddleChart({ api }) {
       </Box>
     </Box>
 
-    <Box component="form" aria-label="Straddle alert" onSubmit={event => { event.preventDefault(); if (Number.isFinite(level)) { setAlert(previous => ({ ...previous, armed: true })); setFired(""); } }}
+    {alertData && canAlert && <Box component="form" aria-label="Straddle alert" onSubmit={saveLevel}
       sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", mb: 1.5 }}>
       <BellRing size={16} aria-hidden="true" />
-      <Typography variant="body2" sx={{ fontWeight: 700 }}>Alert when the {INDEX_LABEL[prefs.panels[0]]} straddle goes</Typography>
-      <TextField select size="small" value={alert.direction} onChange={event => setAlert(previous => ({ ...previous, direction: event.target.value, armed: false }))}
-        SelectProps={{ inputProps: { "aria-label": "Alert direction" } }} sx={{ minWidth: 100, "& .MuiInputBase-root": { fontSize: 13 } }}>
-        <MenuItem value="above">above</MenuItem><MenuItem value="below">below</MenuItem>
-      </TextField>
-      <TextField size="small" value={alert.level} onChange={event => setAlert(previous => ({ ...previous, level: event.target.value.replace(/[^0-9.]/g, ""), armed: false }))}
+      <Typography variant="body2" sx={{ fontWeight: 700 }}>Alert me when the {INDEX_LABEL[alertIndex]} ATM straddle crosses</Typography>
+      <TextField size="small" value={level} onChange={event => setLevel(event.target.value.replace(/[^0-9.]/g, ""))}
         placeholder="Level" inputProps={{ "aria-label": "Alert level", inputMode: "decimal" }} sx={{ width: 110, "& input": { ...mono } }} />
-      <FormControlLabel control={<Checkbox size="small" checked={alert.sound} onChange={event => setAlert(previous => ({ ...previous, sound: event.target.checked }))} />}
-        label="Sound" sx={{ mr: 0, "& .MuiFormControlLabel-label": { fontSize: 13 } }} />
-      {alert.armed
-        ? <Button size="small" variant="outlined" onClick={() => setAlert(previous => ({ ...previous, armed: false }))}>Cancel alert</Button>
-        : <Button size="small" variant="contained" type="submit" disabled={!Number.isFinite(level)}>Set alert</Button>}
-      {alert.armed && <Tag color="primary">Watching for {alert.direction} {money(level)}</Tag>}
-    </Box>
-    {fired && <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, px: 1.5, py: 1, borderRadius: 2, bgcolor: theme => alpha(theme.palette.warning.main, 0.16) }}>
-      <BellRing size={16} aria-hidden="true" /><Typography variant="body2" sx={{ fontWeight: 700, flex: 1 }}>{fired}</Typography>
-      <Button size="small" onClick={() => setFired("")} startIcon={<X size={14} />}>Dismiss</Button>
+      <Button size="small" variant="contained" type="submit" disabled={!level}>Save alert</Button>
+      {straddleLevels.map(rule => <Tag key={rule.id} color="primary">{money(rule.level)}
+        <IconButton size="small" aria-label={`Remove straddle alert ${money(rule.level)}`} onClick={() => changeAlert({ remove: rule.id })} sx={{ ml: 0.25, p: 0.25 }}><X size={12} /></IconButton>
+      </Tag>)}
+      {alertError && <Typography role="alert" variant="body2" color="error">{alertError}</Typography>}
     </Box>}
 
     <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: prefs.charts > 1 ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)" } }}>
       {panels.map((index, position) => <StraddlePanel key={position} api={api} index={index} onIndex={value => setPanel(position, value)}
         prefs={prefs} compact={prefs.charts > 1} showChart={showChart} showTable={showTable} now={now}
-        alert={position === 0 ? { ...alert, level } : null} onAlert={fire} />)}
+        alertLevel={position === 0 && straddleLevels.length ? straddleLevels[0].level : NaN} />)}
     </Box>
 
     <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5, lineHeight: 1.6 }}>
