@@ -9,7 +9,7 @@ test("C1: sign-in takes an email or username and no longer mentions an administr
   render(<LoginForm handleLogin={handleLogin} request={request} />);
   expect(screen.queryByText(/administrator/)).not.toBeInTheDocument();
   await waitFor(() => expect(request).toHaveBeenCalledWith("signup/status/", "GET", null, false, false, true));
-  expect(screen.queryByRole("button", { name: "Create an account" })).not.toBeInTheDocument();   // sign-up switched off
+  expect(screen.getByText(/have an account\?/)).toBeInTheDocument();   // offered even while sign-up is switched off
   type("Email or username", "asha@example.test");
   type("Password", "secret-words");
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
@@ -80,4 +80,14 @@ test("C1: an account that has not entered its code is asked for it at sign-in", 
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send a new code" })).toBeInTheDocument();
+});
+
+test("The sign-in page always offers Create one; while sign-up is closed the form says it is not open yet", async () => {
+  const request = jest.fn(async () => ({ type: "success", open: false }));
+  render(<LoginForm handleLogin={jest.fn()} request={request} />);
+  await waitFor(() => expect(request).toHaveBeenCalledWith("signup/status/", "GET", null, false, false, true));
+  fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+  expect(screen.getByRole("heading", { name: "Create your Samatryx Terminal account" })).toBeInTheDocument();
+  expect(screen.getByText("Sign-up is not open yet. Please check back soon.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
 });

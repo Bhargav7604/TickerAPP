@@ -47,7 +47,6 @@ export default function LoginForm({ handleLogin, request, onToken, initialView =
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [signupStatus, setSignupStatus] = useState(null);   // null until the server answers; then true or false
-  const signupOpen = signupStatus === true;
   const [form, change, setForm] = useForm({ username: "", password: "", name: "", email: "", mobile: "", code: "", newPassword: "" });
   useEffect(() => {
     let alive = true;
@@ -133,10 +132,14 @@ export default function LoginForm({ handleLogin, request, onToken, initialView =
           </Stack>
           <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.5 }}>
             {view === "signin" && link("Forgot password?", () => { setForm(old => ({ ...old, email: old.username.includes("@") ? old.username : "" })); go("forgot"); })}
-            {view === "signin" && signupOpen && link("Create an account", () => go("signup"))}
             {view === "verify" && link("Send a new code", async () => { const reply = await call("signup/resend/", { email: form.email }); if (reply) setNotice(reply.message); })}
             {view !== "signin" && link("Back to sign in", () => go("signin"))}
           </Stack>
+          {/* 21 Dec 2026: always offered on the sign-in page; while sign-up is closed the form says it is not open yet */}
+          {view === "signin" && <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+            Don&rsquo;t have an account?
+            <Button variant="text" size="small" aria-label="Create an account" onClick={() => go("signup")} sx={{ px: 0.5, minWidth: 0, fontWeight: 700 }}>Create one</Button>
+          </Typography>}
           <Typography variant="body2" color="text.secondary" sx={{ mt: "auto", pt: 4, fontSize: 13 }}>
             Samatryx Terminal describes the market. It does not give buy or sell advice. F&amp;O trading is high risk, and most individual traders lose money.
           </Typography>
