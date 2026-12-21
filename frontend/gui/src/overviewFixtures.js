@@ -2,11 +2,18 @@
 const STRIKES = [25250, 25300, 25350, 25400, 25450, 25500, 25550, 25600, 25650];
 
 export function makeChainPayload({ live = true } = {}) {
+  const BUILDUPS = ["Long Build-up", "Short Build-up", "Short Covering", "Long Unwinding"];
+  const rows = STRIKES.map((strike, i) => ({ strike,
+    call: { oi: 1e6 + i * 1e5, oiChange: 2e4 - i * 5e3, oiChangeWindow: 4e3 - i * 1e3, buildupWindow: BUILDUPS[i % 4], ltp: 300 - i * 30,
+      volume: 4e6 - i * 2e5, iv: 12 + i * 0.2, delta: Math.round((0.8 - i * 0.075) * 100) / 100 },
+    put: { oi: 2e6 - i * 1e5, oiChange: -1e4 + i * 4e3, oiChangeWindow: -2e3 + i * 800, buildupWindow: BUILDUPS[(i + 1) % 4], ltp: 20 + i * 30,
+      volume: 3e6 + i * 1e5, iv: 13 - i * 0.15, delta: Math.round((-0.2 - i * 0.075) * 100) / 100 } }));
+  const sum = (side, field) => rows.reduce((total, row) => total + row[side][field], 0);
   return {
-    type: "success", live, expiry: "2026-11-24", underlying: 25448.6, atm: 25450, totals: { pcr: 0.94 },
-    rows: STRIKES.map((strike, i) => ({ strike,
-      call: { oi: 1e6 + i * 1e5, oiChange: 2e4 - i * 5e3, ltp: 300 - i * 30 },
-      put: { oi: 2e6 - i * 1e5, oiChange: -1e4 + i * 4e3, ltp: 20 + i * 30 } })),
+    type: "success", live, expiry: "2026-11-24", underlying: 25448.6, atm: 25450, window: 15, range: "atm", totalStrikes: 9,
+    maxPain: 25400, atmIv: 12.8, rows,
+    totals: { callOi: sum("call", "oi"), putOi: sum("put", "oi"), callOiChange: sum("call", "oiChange"), putOiChange: sum("put", "oiChange"), pcr: 0.94 },
+    windowTotals: { callOiChange: sum("call", "oiChangeWindow"), putOiChange: sum("put", "oiChangeWindow") },
   };
 }
 
@@ -38,10 +45,10 @@ export function makeDecisionPayload() {
 }
 
 export const makeOiPreviewApi = () => ({
-  expiries: async () => ({ type: "success", expiries: ["2026-11-24", "2026-12-01"], recorded: ["2026-11-24"] }),
+  expiries: async () => ({ type: "success", expiries: ["2026-11-24", "2026-12-01"], recorded: ["2026-11-24"], intervals: [3, 6, 15, 30, 60], strikeWindows: [5, 7, 10, 15] }),
   liveChain: async () => makeChainPayload(),
   chain: async () => makeChainPayload({ live: false }),
-  trend: async () => ({ type: "success", rows: [] }),
+  trend: async () => { throw new Error("The OI trend is not in the sample data. Open the Option Chain tab."); },
 });
 export const makeDecisionPreviewApi = () => ({
   decision: async () => makeDecisionPayload(),
