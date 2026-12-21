@@ -38,10 +38,18 @@ class PlainFactAlertTests(TestCase):
         self.user = make_user("alert-a", "a@example.test")
         TraderProfile.objects.create(user=self.user, telegram_chat_id="111")
         PriceAlertRule.objects.create(user=self.user, kind="prev_high_low", index_key="nifty")
+        feed = patch("backend.data_badge.stream_state", return_value="live")   # D3: alerts run only while the feed is not Stopped
+        self.stream = feed.start()
+        self.addCleanup(feed.stop)
 
     def run_at(self, price, moment, **kwargs):
         spot(price, moment)
         return price_alerts.run_price_alerts(moment, **kwargs)
+
+    def test_no_alert_while_the_feed_is_stopped(self):
+        self.stream.return_value = "stopped"
+        self.run_at(26000, at(10, 0))
+        self.assertEqual(self.run_at(26104, at(10, 42)), [])
 
     def test_the_files_message_format(self):
         self.assertEqual(price_alerts.message("prev_high", "nifty", 26100.0, 26104, at(10, 42)),

@@ -455,6 +455,7 @@ class BoardTracker:
             status = self.status(now)
         return {
             "status": status, "session": session.isoformat() if session else None, "asOf": int(time.time()),
+            "lastTick": self.last_tick or None,   # D3: time of the board stream's last message
             "minute": minute, "paceFrac": round(min(minute + 1, SESSION_MINUTES) / SESSION_MINUTES, 4),
             "fields": list(STOCK_FIELDS), "rows": [[row.get(field) for field in STOCK_FIELDS] for row in rows],
             "indices": indices, **self.extras,

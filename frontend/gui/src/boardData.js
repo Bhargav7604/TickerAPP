@@ -19,6 +19,7 @@ export function makeBoardApi(request) {
     scanner: (bars, signal) => get(`board/scanner/?${new URLSearchParams({ bars })}`, signal),
     candles: (symbol, signal) => get(`board/candles/?${new URLSearchParams({ symbol })}`, signal),
     charges: signal => get("charges/", signal),   // B10: the rates in force, from the admin table
+    dataStatus: signal => get("data-status/", signal),   // D3: server clock, badge limits and feed times
   };
 }
 

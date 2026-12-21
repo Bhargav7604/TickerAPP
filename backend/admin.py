@@ -319,6 +319,18 @@ class MarketNoteAdmin(admin.ModelAdmin):
     search_fields = ("message",)
 
 
+@admin.register(models.DataBadgeSettings)
+class DataBadgeSettingsAdmin(admin.ModelAdmin):
+    """D3: when cards show Live, Late, Stopped or Delayed."""
+    list_display = ("__str__", "live_seconds", "stopped_seconds", "delayed_minutes", "updated_at")
+
+    def has_add_permission(self, request):
+        return not models.DataBadgeSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(models.FeatureSwitches)
 class FeatureSwitchesAdmin(admin.ModelAdmin):
     """One row of on/off switches. Turning a data segment off removes its numbers from every screen and API."""

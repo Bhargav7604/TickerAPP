@@ -403,6 +403,29 @@ class CheckIn(models.Model):
         constraints = [models.UniqueConstraint(fields=["user", "date"], name="one_checkin_per_day")]
 
 
+class DataBadgeSettings(models.Model):
+    """Instructions v1.0, D3: the limits behind the data trust badge, editable on the server. Keep one row."""
+
+    live_seconds = models.PositiveSmallIntegerField("Live while the last update is at most (seconds)", default=10)
+    stopped_seconds = models.PositiveSmallIntegerField("Stopped after no update for more than (seconds)", default=60)
+    delayed_minutes = models.PositiveSmallIntegerField(
+        "Licensed feed delay (minutes)", default=0,
+        help_text="0 for a real-time feed. Set it (for example 15) when the licensed feed is delayed by design; cards then show Delayed.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        from django.core.cache import cache
+        cache.delete("data-badge-settings-v1")
+
+    def __str__(self):
+        return "Data badge settings"
+
+    class Meta:
+        verbose_name = "Data badge settings"
+        verbose_name_plural = "Data badge settings"
+
+
 class FeatureSwitches(models.Model):
     """Server settings that turn data segments and features on or off without new code (instructions v1.0, A1, A2, A6).
     Keep one row; with no row the defaults below apply."""

@@ -2,7 +2,7 @@ from django.urls import path
 
 from . import views
 from .market_data import index_param_required as by_index, segment_required
-from . import board_views, charges, commodities, commodity_home, decision, equity, index_stocks, index_weights, live_dashboard, news, oi_analysis, straddle, trader_views
+from . import board_views, charges, commodities, data_badge, commodity_home, decision, equity, index_stocks, index_weights, live_dashboard, news, oi_analysis, straddle, trader_views
 
 mcx = segment_required("mcx")  # A1: every MCX route answers 403 while MCX is switched off
 
@@ -17,6 +17,7 @@ urlpatterns = [
     path("dashboard/quotes/", live_dashboard.dashboard_quotes, name="dashboard_quotes"),
     path("board/snapshot/", board_views.board_snapshot, name="board_snapshot"),
     path("charges/", charges.charge_rates, name="charge_rates"),
+    path("data-status/", data_badge.data_status, name="data_status"),
     path("board/scanner/", board_views.board_scanner, name="board_scanner"),
     path("board/candles/", board_views.board_candles, name="board_candles"),
     path("news/", news.market_news, name="market_news"),

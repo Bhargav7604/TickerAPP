@@ -13,6 +13,7 @@ import { useTheme } from "../theme";
 import { CHART, LINE_COLORS, MONO } from "../ui/brand";
 import { useSwitches } from "../switches";
 import { formatDate } from "../dates";
+import { DataBadge, stoppedSx, useBadge } from "./dataBadge";
 
 const OVERVIEW_MS = 3000;
 const HISTORY_MS = 60000;
@@ -258,7 +259,10 @@ function CommodityBoard({ api }) {
   const groups = (data?.groups || []).map(group => [group, rows.filter(row => row.group === group)]).filter(([, list]) => list.length);
   const selected = open && rows.find(row => row.symbol === open);
   const session = data?.session;
-  return <Paper component="section" aria-label="All MCX futures" sx={{ gridArea: "acdd", p: 2, minWidth: 0 }}>
+  const badgeFor = { time: data?.asOf, segment: "mcx", source: "Zerodha Kite Connect (MCX quote)" };   // D3
+  const badge = useBadge(badgeFor);
+  return <Paper component="section" aria-label="All MCX futures" data-stopped={badge?.stopped ? "true" : undefined} sx={{ gridArea: "acdd", p: 2, minWidth: 0, ...stoppedSx(badge?.stopped) }}>
+    {badge && <Box sx={{ mb: 1 }}><DataBadge {...badgeFor} /></Box>}
     <Title note={`${session ? (session.open ? `MCX open · closes ${session.closesAt} IST` : `MCX closed · opens ${session.opensAt} IST`) : "Loading…"}${data?.asOf ? ` · ${istTime(data.asOf)} IST` : ""} · click a commodity for its chart`}
       actions={<Segmented label="Contract" value={month} onChange={setMonth} options={[["near", "Near month"], ["next", "Next month"]]} />}>
       All MCX futures

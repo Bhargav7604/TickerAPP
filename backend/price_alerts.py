@@ -142,6 +142,9 @@ def run_price_alerts(now=None, send=deliver):
     now = now or dt.datetime.now(MARKET_TZ)
     if not equity_open(now):
         return []
+    from .data_badge import stream_state
+    if stream_state(now) == "stopped":
+        return []   # D3: alerts pause while the feed is Stopped
     day = now.date()
     rules = [rule for rule in PriceAlertRule.objects.filter(on=True, index_key__in=ALERT_INDEXES).select_related("user")
              if switches.index_on(rule.index_key)]

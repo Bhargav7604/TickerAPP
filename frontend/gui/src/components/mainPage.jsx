@@ -20,6 +20,10 @@ import { makeStraddleApi } from "../straddleData";
 import { MARKETS, makeCommodityApi, readMarket, saveMarket } from "../commodityData";
 import { LegalFooter } from "./legal";
 import { getSwitches, subscribeSwitches } from "../switches";
+import { DataStatusProvider, StoppedGrey } from "./dataBadge";
+
+// D3: pages whose numbers all come from one stream turn grey together while it is Stopped.
+const PAGE_FEEDS = { dashboard: "board", "money-flow": "board", intraday: "board", "index-stocks": "board", charts: "stream" };
 
 // Old links keep working: #market and #index open Home.
 const PAGE_ALIASES = { market: "dashboard", index: "dashboard" };
@@ -67,6 +71,7 @@ class MainPage extends Component {
     this.commodityApi = props.commodityApi || makeCommodityApi(props.request);
     // Home in Commodity mode: the same page fed with MCX cards; no sector contribution or index swing alerts.
     this.commodityHomeApi = { decision: signal => this.commodityApi.decision(signal) };
+    this.loadDataStatus = this.boardApi.dataStatus ? signal => this.boardApi.dataStatus(signal) : null;
   }
 
   componentDidMount() {
@@ -169,7 +174,11 @@ class MainPage extends Component {
       />
     }
 
+    const pageFeed = market === "india" ? PAGE_FEEDS[this.state.currentPage] : null;
+    if (pageFeed) page = <StoppedGrey feed={pageFeed}>{page}</StoppedGrey>;
+
     return (
+      <DataStatusProvider load={this.loadDataStatus}>
       <Box className="has-section-nav" sx={{ display: "flex", minHeight: "100vh" }}>
         <Sidebar username={this.props.username} handleLogout={this.props.handleLogout} changePage={this.changePage} items={items}
           currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
@@ -198,6 +207,7 @@ class MainPage extends Component {
           </BottomNavigation>
         </Paper>
       </Box>
+      </DataStatusProvider>
     );
   }
 }

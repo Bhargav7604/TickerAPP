@@ -97,7 +97,8 @@ test.each(months)("shows all three spot/futures differences for %s without a bro
   });
   expect(websocket).not.toHaveBeenCalled();
   // Only server-side market routes: the browser never talks to the broker or holds its token.
-  expect(app.request.mock.calls.every(([route]) => route.startsWith("market-data/") || route.startsWith("market/candles/"))).toBe(true);
+  expect(app.request.mock.calls.every(([route]) => route.startsWith("market-data/") || route.startsWith("market/candles/")
+    || route.startsWith("data-status/"))).toBe(true);   // D3: the badge status is a server route too
   expect(app.state.accessToken).toBeUndefined();
 });
 

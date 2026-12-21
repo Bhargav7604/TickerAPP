@@ -184,6 +184,7 @@ class SharedMarketFeed:
             live = self.connected and time.time() - self.last_message < 30
             payload = {
                 "status": "live" if live else "offline",
+                "lastMessage": self.last_message or None,   # D3: the badge judges streaming cards by the feed connection
                 "ticks": dict(self.ticks) if live else {},
                 "contracts": self.contracts,
                 "spotTokens": self.spot_tokens,

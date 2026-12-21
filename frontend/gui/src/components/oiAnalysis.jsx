@@ -13,6 +13,7 @@ import { indexOn, useSwitches } from "../switches";
 import { spotPrice, spotTime } from "../spot";
 import { PCR_LABELS, pcrNote, pcrText, ratioText } from "../pcr";
 import { formatDate } from "../dates";
+import { DataBadge, useBadge } from "./dataBadge";
 
 const TREND_REFRESH_MS = 30000;
 const LIVE_REFRESH_MS = 3000;
@@ -246,12 +247,20 @@ function OiAnalysis({ api, boardApi }) {
     ? `chain @${clockLabel(chain.bucketTime)} · ${live && chain.marketOpen ? "live quotes every 3 sec" : live ? "closed — last print" : "last recording"}`
     : `${indexLabel} options · ${refreshedAt ? `updated ${clockLabel(refreshedAt / 1000)} IST` : "loading"} · refreshes every 30 sec`;
 
-  return <main className="oi-page">
+  // D3: the data trust badge. Recorded OI is a 3-minute card; live chain quotes follow the 10/60-second rule.
+  const badgeFor = tab === "stocks" ? { feed: "board" }
+    : tab === "chain" ? (live && chain?.live ? { time: chain?.bucketTime, source: "Zerodha Kite Connect (quote)" }
+      : { time: chain?.bucketTime, interval: 3, source: "Zerodha Kite Connect (quote, every 3 minutes)" })
+    : { time: latest?.time, interval: 3, source: "Zerodha Kite Connect (quote, every 3 minutes)" };
+  const badge = useBadge(badgeFor);
+
+  return <main className="oi-page" data-stopped={badge?.stopped ? "true" : undefined} style={badge?.stopped ? { filter: "grayscale(1)", opacity: 0.7 } : undefined}>
     <div className="page-sticky-head oi-sticky">
     <header className="oi-command">
       <div className="oi-title">
         <h1>{tab === "chain" ? "Option chain" : tab === "stocks" ? "Stock F&O" : "OI Analysis"}</h1>
-        <span>{tab === "chain" && live && chain?.marketOpen && <b className="oi-live-badge">LIVE</b>}{tab === "stocks" ? "stock futures build-up · refreshes every 5 sec" : status}</span>
+        <span>{!badge && tab === "chain" && live && chain?.marketOpen && <b className="oi-live-badge">LIVE</b>}{tab === "stocks" ? "stock futures build-up · refreshes every 5 sec" : status}</span>
+        {badge && <DataBadge {...badgeFor} />}
       </div>
       {tab !== "stocks" && <div className="oi-controls">
         <label>Symbol

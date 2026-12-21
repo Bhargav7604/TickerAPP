@@ -4,6 +4,7 @@ import { alpha } from "@mui/material/styles";
 import { CAPS, SEGMENTS, fpc } from "../boardData";
 import { mono } from "../ui/Glass";
 import { formatDate } from "../dates";
+import { DataBadge, useBadge } from "./dataBadge";
 
 export const UP = "success.main";
 export const DOWN = "error.main";
@@ -30,6 +31,9 @@ export function useBoardFilters() {
 }
 
 export function StatusChip({ snapshot, error }) {
+  // D3: inside the app the board pages show the data trust badge for the board stream.
+  const badge = useBadge({ feed: "board" });
+  if (badge) return <DataBadge feed="board" />;
   const status = error ? "offline" : snapshot?.status || "waiting";
   const label = { live: "LIVE", closed: snapshot?.session ? `CLOSED · ${formatDate(snapshot.session, false)}` : "CLOSED",
     stale: "PAUSED", waiting: "WAITING", offline: "OFFLINE" }[status] || status.toUpperCase();

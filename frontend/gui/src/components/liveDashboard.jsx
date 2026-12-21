@@ -10,6 +10,7 @@ import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { withArrow } from "../trend";
 import { useSwitches } from "../switches";
+import { DataBadge } from "./dataBadge";
 
 const QUOTES_MS = 3000;
 const CANDLES_MS = 60000;
@@ -159,6 +160,7 @@ export default function LiveDashboard({ api }) {
       <Box>
         <Typography variant="h1" component="h1" sx={{ fontSize: { xs: "1.4rem", md: "1.55rem" } }}>Live Charts</Typography>
         <Typography variant="body2" color="text.secondary">Live charts on one screen. Drag a chart by its handle to put them in your order.</Typography>
+        <DataBadge feed="stream" />
       </Box>
       <Button size="small" variant="outlined" startIcon={<RotateCcw size={15} />} onClick={() => changeOrder(DEFAULT_ORDER)}
         disabled={order.join() === DEFAULT_ORDER.join()}>Reset order</Button>

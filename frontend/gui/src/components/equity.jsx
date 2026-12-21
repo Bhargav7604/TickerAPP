@@ -10,6 +10,7 @@ import "../equity.css";
 import "../equityTerminal.css";
 import { spotText } from "../spot";
 import { formatDateIst } from "../dates";
+import { DataBadge } from "./dataBadge";
 
 
 const priceCell = (id, value) => id === "changePct" ? formatChange(value) : id.endsWith("Lots") ? formatLots(value) : formatPrice(value);
@@ -93,7 +94,9 @@ function Depth({ contract, quote, pending, onClose, indexOptions }) {
       {onClose && <button className="eq-icon" title="Collapse market depth" aria-label="Collapse market depth" onClick={onClose}><PanelRightClose size={20} /></button>}
     </header>
     <div className="eq-depth-price"><strong>{formatPrice(quote?.ltp)}</strong><span className={directionClass(quote?.changePct)}>{formatChange(quote?.changePct)}</span></div>
-    <div className="eq-quote-time">Quote {quoteTime(quote)} IST{quote?.stale ? " / Delayed" : ""}</div>
+    {/* D3: the badge replaces the old "Delayed" word, which now means a feed delayed by design. */}
+    <div className="eq-quote-time">{quote?.fetchedAt ? <DataBadge time={quote.fetchedAt} source="Zerodha Kite Connect (quote)" />
+      : <>Quote {quoteTime(quote)} IST{quote?.stale ? " / Late" : ""}</>}</div>
     <h3>Market depth <span>(lots)</span></h3>
     <table><thead><tr><th scope="col">Qty</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Qty</th></tr></thead>
       <tbody>{Array.from({ length: 5 }, (_, i) => <tr key={i}>

@@ -4,6 +4,7 @@ import StockHeatmap from "./stockHeatmap";
 import { BUILDUP_NAMES, HEATMAP_INDEXES, clock, price, readStockIndex, readStockView, saveStockIndex, saveStockView, signedNumber, signedPct, signedPctBare, tone, whole } from "../indexStocksData";
 import { withArrow } from "../trend";
 import { indexOn, useSwitches } from "../switches";
+import { DataBadge, useBadge } from "./dataBadge";
 
 const LIVE_MS = 3000;  // the server keeps stock quotes for 3 seconds
 const TICK_MS = 1200;
@@ -270,6 +271,7 @@ function IndexStocks({ api }) {
 }
 
 function IndexDetails({ api, index, openRequest }) {
+  const badge = useBadge({ feed: "board" });   // D3: Index Stocks reads the board stream
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
@@ -348,8 +350,10 @@ function IndexDetails({ api, index, openRequest }) {
         <b>{data.label}</b>
         <span className={`ix-spot${tickClass(ticks[SPOT_TICK])}`}>{price(spot.ltp)}</span>
         <span className={tone(spot.change)}>{signedPrice(spot.change)} ({signedPctBare(spot.changePct)})</span>
-        <span className={`ix-live${data.marketOpen ? " is-live" : ""}`}>{data.marketOpen ? "Live" : "Market closed"}</span>
-        {data.asOf && <span className="ix-muted">Updated {clock(data.asOf)} IST</span>}
+        {badge ? <DataBadge feed="board" /> : <>
+          <span className={`ix-live${data.marketOpen ? " is-live" : ""}`}>{data.marketOpen ? "Live" : "Market closed"}</span>
+          {data.asOf && <span className="ix-muted">Updated {clock(data.asOf)} IST</span>}
+        </>}
       </div>
       {data.message && <p className="ix-note" role="status">{data.message}</p>}
 

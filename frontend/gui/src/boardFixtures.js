@@ -145,6 +145,13 @@ export function makeBoardPreviewApi() {
   return {
     snapshot: () => later(snapshot),
     charges: () => later(PREVIEW_CHARGES),
+    // D3 (design preview only): both streams updated two seconds ago, market open, limits as in admin.
+    dataStatus: () => {
+      const now = Date.now() / 1000;
+      return later({ type: "success", serverNow: now, liveSeconds: 10, stoppedSeconds: 60, delayedMinutes: 0, graceSeconds: 30,
+        open: { equity: true, mcx: true }, feeds: { stream: now - 2, board: now - 2 },
+        sources: { stream: "Zerodha Kite Connect (stream)", board: "Zerodha Kite Connect (stream)", quote: "Zerodha Kite Connect (quote)" } });
+    },
     scanner: bars => later(makeScanner(bars, snapshot)),
     candles: sym => {
       const row = snapshot.rows.find(r => r[0] === sym);

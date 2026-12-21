@@ -17,6 +17,7 @@ import { indexOn, useSwitches } from "../switches";
 import { spotPrice, spotTime } from "../spot";
 import { useAlertRules } from "./priceAlerts";
 import { formatDate, formatWeekdayDate } from "../dates";
+import { DataBadge, stoppedSx, useBadge } from "./dataBadge";
 
 const LIVE_MS = 5000;
 const IDLE_MS = 60000;
@@ -368,9 +369,13 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
   </TextField>;
   const age = data?.live ? Math.max(0, Math.round((now - fetchedAt) / 1000)) : null;
   const switches = useSwitches();  // A1: SENSEX and BANKEX leave the list while BSE is switched off
-  const status = data && <Tag color={data.live ? "success" : "default"}>{data.live ? "LIVE" : "RECORDED"}</Tag>;
+  // D3: live straddle quotes follow the 10/60-second rule; the recorded chart is a 1-minute card.
+  const badgeFor = data?.live ? { time: current?.at, source: "Zerodha Kite Connect (quote)" }
+    : { time: current?.at, interval: 1, source: "Zerodha Kite Connect (quote, every minute)" };
+  const badge = useBadge(badgeFor);
+  const status = data && (badge ? <DataBadge {...badgeFor} /> : <Tag color={data.live ? "success" : "default"}>{data.live ? "LIVE" : "RECORDED"}</Tag>);
 
-  return <Panel aria-label={`${label} straddle`} sx={{ p: { xs: 1.25, md: 1.5 } }}>
+  return <Panel aria-label={`${label} straddle`} data-stopped={badge?.stopped ? "true" : undefined} sx={{ p: { xs: 1.25, md: 1.5 }, ...stoppedSx(badge?.stopped) }}>
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", mb: 1.25 }}>
       {select(`Index for chart`, index, onIndex, INDICES.filter(([key]) => key === index || indexOn(key, switches)), 130)}
       {select(`${label} expiry`, expiry, value => { setExpiry(value); setDay(""); }, expiries.map(item => [item, compact ? shortDate(item) : dateText(item)]), compact ? 100 : 160)}

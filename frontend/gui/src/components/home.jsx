@@ -7,6 +7,7 @@ import SectorContribution from "./sectorContribution";
 import { withArrow } from "../trend";
 import { PCR_LABELS, pcrNote, pcrText } from "../pcr";
 import { formatDate, formatDateIst } from "../dates";
+import { DataBadge, stoppedSx, useBadge } from "./dataBadge";
 
 const REFRESH_MS = 30000;
 const LIGHTS = ["red", "yellow", "green"];
@@ -97,8 +98,11 @@ function Fact({ label, icon: Icon, color, children }) {
   </Box>;
 }
 
-const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
+const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks, market }) {
   const [open, setOpen] = useState(false);
+  // D3: index cards follow the index stream; commodity cards are 5-minute MCX cards.
+  const badgeFor = market === "commodity" ? { time: card.asOf, interval: 5, segment: "mcx", source: "Zerodha Kite Connect (MCX quote, every 5 minutes)" } : { feed: "stream" };
+  const badge = useBadge(badgeFor);
   const Direction = DIRECTION_ICONS[card.direction.code] || ArrowRight;
   const change = card.change;
   const changeColor = change && change.value !== 0 ? (change.value > 0 ? "success.main" : "error.main") : "text.secondary";
@@ -106,7 +110,8 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
   const lightColor = card.light.color;
   const factColor = code => ({ up: "success.main", buying: "success.main", down: "error.main", selling: "error.main" }[code] || "text.secondary");
   return <Paper component="article" aria-label={`${card.label} summary`} className={`home-card is-${lightColor}${open ? " is-details-open" : ""}`}
-    sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.25, minWidth: 0, scrollSnapAlign: "start" }}>
+    data-stopped={badge?.stopped ? "true" : undefined}
+    sx={{ p: 2, display: "flex", flexDirection: "column", gap: 1.25, minWidth: 0, scrollSnapAlign: "start", ...stoppedSx(badge?.stopped) }}>
     <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
       <Box sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
@@ -128,15 +133,17 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
         {card.futures?.expiryText && <Typography sx={{ fontSize: 11, color: "text.secondary" }}>{card.futures.expiryText}</Typography>}
       </Box>
     </Stack>
-    <Typography variant="caption" sx={{ display: "block", mt: -0.75, color: card.late ? "error.main" : "text.secondary", fontWeight: card.late ? 700 : 500 }}>
-      {spotLine(card, lang)}
-    </Typography>
+    {badge ? <Box sx={{ mt: -0.75 }}><DataBadge {...badgeFor} /></Box>
+      : <Typography variant="caption" sx={{ display: "block", mt: -0.75, color: card.late ? "error.main" : "text.secondary", fontWeight: card.late ? 700 : 500 }}>
+        {spotLine(card, lang)}
+      </Typography>}
 
-    <Stack direction="row" alignItems="center" spacing={1.25} role="status"
+    {/* D3: while the data is Stopped the traffic light is hidden. */}
+    {!badge?.stopped && <Stack direction="row" alignItems="center" spacing={1.25} role="status"
       sx={{ px: 1.25, py: 0.9, borderRadius: 2.5, bgcolor: LIGHT_SOFT[lightColor] || LIGHT_SOFT.grey, color: LIGHT_TEXT[lightColor] || "text.secondary" }}>
       <TrafficLight color={lightColor} />
       <Typography component="strong" sx={{ fontWeight: 800, fontSize: "0.95rem", lineHeight: 1.3 }}>{translate(card.light.label, lang)}</Typography>
-    </Stack>
+    </Stack>}
 
     <Box component="ul" sx={{ m: 0, p: 0, listStyle: "none", display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
       <Fact label={t("Direction", lang)} icon={Direction} color={factColor(card.direction.code)}>{translate(card.direction.label, lang)}</Fact>
@@ -339,7 +346,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
         // Opening one card's details must not stretch the other two.
         "&:has(.is-details-open) > article": { alignSelf: "start" },
       }}>
-        {data ? data.cards.map(card => <IndexCard key={card.key} card={card} lang={lang} onOpenStocks={onOpenStocks} />)
+        {data ? data.cards.map(card => <IndexCard key={card.key} card={card} lang={lang} onOpenStocks={onOpenStocks} market={market} />)
           : !error && Array.from({ length: cardCount }, (_, key) => key).map(key => <Skeleton key={key} variant="rounded" height={230} sx={{ borderRadius: 4, bgcolor: "action.hover" }} />)}
         {!data && !error && <Typography role="status" className="sr-only">Loading today's market…</Typography>}
       </Box>
