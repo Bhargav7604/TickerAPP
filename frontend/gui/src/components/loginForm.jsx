@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Box, Button, Fade, InputAdornment, Paper, Stack, TextField, Typography } from "@mui/material";
 import { ArrowRight, LockKeyhole, ShieldCheck, TrendingUp, TriangleAlert, UserRound } from "lucide-react";
 import logo from "../assets/brand/samatryx_horizontal_colour-on-light.svg";
@@ -25,11 +25,61 @@ function CellGrid() {
   </Box>;
 }
 
-export default function LoginForm({ handleLogin }) {
-  const [form, setForm] = useState({ username: "", password: "" });
-  const { theme } = useTheme();
+// C1: sign-in, sign-up with an email code, and forgot password. `request` sends the anonymous calls.
+function useForm(initial) {
+  const [form, setForm] = useState(initial);
   const change = event => setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
-  const submit = event => { event.preventDefault(); handleLogin(form); };
+  return [form, change, setForm];
+}
+
+function Field({ label, name, form, change, ...props }) {
+  return <TextField required label={label} name={name} id={`${name}-input`} value={form[name] || ""} onChange={change} fullWidth {...props} />;
+}
+
+export default function LoginForm({ handleLogin, request, onToken }) {
+  const { theme } = useTheme();
+  const [view, setView] = useState("signin");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [signupOpen, setSignupOpen] = useState(false);
+  const [form, change, setForm] = useForm({ username: "", password: "", name: "", email: "", mobile: "", code: "", newPassword: "" });
+  useEffect(() => {
+    let alive = true;
+    request?.("signup/status/", "GET", null, false, false, true).then(reply => { if (alive) setSignupOpen(Boolean(reply?.open)); });
+    return () => { alive = false; };
+  }, [request]);
+  const go = (next, message = "") => { setView(next); setNotice(message); setError(""); };
+  const call = async (route, body) => {
+    const reply = await request(route, "POST", body, false, false, true);
+    if (reply?.type !== "success") setError(reply?.message || "Something went wrong. Try again.");
+    return reply?.type === "success" ? reply : null;
+  };
+  const submit = async event => {
+    event.preventDefault();
+    setError("");
+    if (view === "signin") {
+      const reply = await handleLogin({ username: form.username, password: form.password });
+      if (reply?.type === "VerifyEmail") { setForm(old => ({ ...old, email: reply.email })); go("verify", reply.message); }
+      else if (reply && reply.type !== "success") setError(reply.message || "Invalid Credentials");
+    } else if (view === "signup") {
+      const reply = await call("signup/", { name: form.name, email: form.email, mobile: form.mobile, password: form.password });
+      if (reply) go("verify", reply.message);
+    } else if (view === "verify") {
+      const reply = await call("signup/verify/", { email: form.email, code: form.code });
+      if (reply) onToken?.(reply);
+    } else if (view === "forgot") {
+      const reply = await call("password/forgot/", { email: form.email });
+      if (reply) go("reset", reply.message);
+    } else if (view === "reset") {
+      const reply = await call("password/reset/", { email: form.email, code: form.code, password: form.newPassword });
+      if (reply) { setForm(old => ({ ...old, username: old.email, password: "" })); go("signin", reply.message); }
+    }
+  };
+  const titles = { signin: "Sign in to Samatryx Terminal", signup: "Create your Samatryx Terminal account", verify: "Check your email",
+    forgot: "Forgot password", reset: "Choose a new password" };
+  const buttons = { signin: "Sign in", signup: "Create account", verify: "Verify", forgot: "Send code", reset: "Change password" };
+  const link = (label, onClick) => <Button variant="text" size="small" onClick={onClick} sx={{ px: 0.5, minWidth: 0 }}>{label}</Button>;
+  const icon = Icon => ({ startAdornment: <InputAdornment position="start"><Icon size={18} /></InputAdornment> });
 
   return <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
   <Box component="main" sx={{ flex: 1, display: "grid", placeItems: "center", px: 2, py: 4 }}>
@@ -37,18 +87,33 @@ export default function LoginForm({ handleLogin }) {
       <Paper component="section" aria-label="Samatryx Terminal sign-in" sx={{ width: "100%", maxWidth: 1000, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, overflow: "hidden", borderRadius: "16px" }}>
         <Box sx={{ p: { xs: 3, sm: 5 }, display: "flex", flexDirection: "column" }}>
           <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ alignSelf: "flex-start", height: 64, ml: "-11px", mb: 3.5 }} />
-          <Typography variant="h1" component="h1" sx={{ mb: 1 }}>Sign in to Samatryx Terminal</Typography>
-          <Typography color="text.secondary" sx={{ mb: 4 }}>Use the username and password from your administrator.</Typography>
+          <Typography variant="h1" component="h1" sx={{ mb: 3 }}>{titles[view]}</Typography>
+          {notice && <Typography role="status" color="text.secondary" sx={{ mb: 2 }}>{notice}</Typography>}
+          {error && <Typography role="alert" color="error.main" sx={{ mb: 2, fontWeight: 600 }}>{error}</Typography>}
           <Stack component="form" id="login-form" spacing={2.25} onSubmit={submit}>
-            <TextField required autoFocus label="Username" name="username" id="username-input" placeholder="Enter username"
-              autoComplete="username" value={form.username} onChange={change} fullWidth
-              InputProps={{ startAdornment: <InputAdornment position="start"><UserRound size={18} /></InputAdornment> }} />
-            <TextField required type="password" label="Password" name="password" id="password-input" placeholder="Enter password"
-              autoComplete="current-password" value={form.password} onChange={change} fullWidth
-              InputProps={{ startAdornment: <InputAdornment position="start"><LockKeyhole size={18} /></InputAdornment> }} />
+            {view === "signin" && <>
+              <Field autoFocus label="Email or username" name="username" form={form} change={change} autoComplete="username" InputProps={icon(UserRound)} />
+              <Field type="password" label="Password" name="password" form={form} change={change} autoComplete="current-password" InputProps={icon(LockKeyhole)} />
+            </>}
+            {view === "signup" && <>
+              <Field autoFocus label="Name" name="name" form={form} change={change} autoComplete="name" />
+              <Field type="email" label="Email" name="email" form={form} change={change} autoComplete="email" />
+              <Field type="tel" label="Mobile" name="mobile" form={form} change={change} autoComplete="tel" inputProps={{ inputMode: "tel" }} />
+              <Field type="password" label="Password" name="password" form={form} change={change} autoComplete="new-password" helperText="At least 8 characters; not a common password or only numbers." />
+            </>}
+            {(view === "forgot") && <Field autoFocus type="email" label="Email" name="email" form={form} change={change} autoComplete="email" />}
+            {(view === "verify" || view === "reset") && <Field autoFocus label="Six-digit code" name="code" form={form} change={change}
+              autoComplete="one-time-code" inputProps={{ inputMode: "numeric", maxLength: 6 }} />}
+            {view === "reset" && <Field type="password" label="New password" name="newPassword" form={form} change={change} autoComplete="new-password" />}
             <Button type="submit" variant="contained" size="large" endIcon={<ArrowRight size={18} />} sx={{ height: 50, fontSize: "1rem" }}>
-              Sign in
+              {buttons[view]}
             </Button>
+          </Stack>
+          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1.5 }}>
+            {view === "signin" && link("Forgot password?", () => { setForm(old => ({ ...old, email: old.username.includes("@") ? old.username : "" })); go("forgot"); })}
+            {view === "signin" && signupOpen && link("Create an account", () => go("signup"))}
+            {view === "verify" && link("Send a new code", async () => { const reply = await call("signup/resend/", { email: form.email }); if (reply) setNotice(reply.message); })}
+            {view !== "signin" && link("Back to sign in", () => go("signin"))}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: "auto", pt: 4, fontSize: 13 }}>
             Samatryx Terminal describes the market. It does not give buy or sell advice. F&amp;O trading is high risk, and most individual traders lose money.
