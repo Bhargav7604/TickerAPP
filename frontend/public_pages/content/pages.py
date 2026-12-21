@@ -8,7 +8,7 @@ UPDATED = "2026-12-21"
 AUTHOR = "Samatryx Terminal team"
 SIGNUP = {"label": "Create your account", "href": "/#signup"}
 
-SEBI_STUDY = {"label": "SEBI press release PR No. 22/2024: study of individual F&O traders",
+SEBI_STUDY = {"label": "SEBI press release, 23 Sep 2024: study of individual F&O traders (FY22 to FY24)",
               "url": "https://www.sebi.gov.in/sebi_data/attachdocs/sep-2024/1727086965496.pdf"}
 SEBI_2026 = {"label": "SEBI press release PR No. 50/2026: trends in retail F&O trading",
              "url": "https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1787236407005.pdf"}

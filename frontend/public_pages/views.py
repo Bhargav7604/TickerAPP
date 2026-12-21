@@ -50,6 +50,10 @@ HUBS = {
                             ("What it does not do", "Place orders, hold money, or give buy or sell advice"),
                             ("Open interest", "Recorded every 3 minutes; option chain at ATM ±15 strikes"),
                             ("Straddles", "Every minute for 6 indices × 3 expiries"),
+                            ("Scanner", "13 checks per stock on 1, 3 and 5-minute bars"),
+                            ("Put-call ratio", "3 figures: all strikes, ATM ±2 strikes and change in OI, each with its time"),
+                            ("Charts", "8 candle sizes, from 1 minute to 1 day, with drawing tools"),
+                            ("Session times", "Shares 09:15–15:30 IST; F&O to 15:45 from 7 Dec 2026"),
                             ("Alerts", "In the app, on Telegram and by email, once per level per day"),
                             ("Price", "₹1,999 a month, or ₹1,500 a month for 12 months (₹21,240 with GST)")]},
 }
