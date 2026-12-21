@@ -143,11 +143,46 @@ test("every chart opens full screen with more candle sizes, chart types, indicat
   fireEvent.click(screen.getByRole("menuitem", { name: /RSI 14/ }));
   expect(detailChart().live.some(item => item.pane === 1)).toBe(true);
   expect(within(dialog).getByTestId("chart-legend")).toHaveTextContent("RSI 14 --");   // named in the readout; one candle is too few for a value
-  expect(JSON.parse(localStorage.getItem("samatryx-chart-detail"))).toEqual({ type: "line", indicators: ["volume", "rsi"] });
+  expect(JSON.parse(localStorage.getItem("samatryx-chart-views"))).toEqual({ "nifty-fut": { type: "line", indicators: ["volume", "rsi"], lines: [] } });
   // Close returns to the six charts.
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
   await closeChart(dialog);
+});
+
+test("each card has TradingView-style tools: candle sizes with more under the arrow, chart type, indicators, a picture and the candle readout", async () => {
+  const api = await setup();
+  const crude = screen.getByRole("region", { name: "Crude Oil" });
+  const sizes = within(crude).getByRole("group", { name: "Crude Oil candle size" });
+  expect(within(sizes).getAllByRole("button").map(b => b.textContent)).toEqual(["1m", "5m", "15m", "1h", "1D"]);
+  // More candle sizes: 30m is picked from the menu and then shown with the others.
+  fireEvent.click(within(crude).getByRole("button", { name: "More candle sizes" }));
+  expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["1m", "3m", "5m", "10m", "15m", "30m", "1h", "1D"]);
+  fireEvent.click(screen.getByRole("menuitem", { name: "30m" }));
+  expect(api.candles).toHaveBeenLastCalledWith("crude-oil", "30minute", expect.anything());
+  expect(within(sizes).getByRole("button", { name: "30m" })).toHaveAttribute("aria-pressed", "true");
+  // The readout over the chart (O H L C of the latest candle).
+  expect(await within(crude).findByTestId("chart-legend")).toHaveTextContent("O 100.00 H 101.00 L 99.00 C 100.50");
+  // Chart type.
+  fireEvent.click(within(crude).getByRole("button", { name: "Chart type: Candles" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Area" }));
+  expect(within(crude).getByRole("button", { name: "Chart type: Area" })).toBeInTheDocument();
+  // Indicators.
+  fireEvent.click(within(crude).getByRole("button", { name: /^Indicators/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /EMA 50/ }));
+  expect(JSON.parse(localStorage.getItem("samatryx-chart-views"))).toEqual({ "crude-oil": { type: "area", indicators: ["volume", "ema50"], lines: [] } });
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  // A picture of the card's chart.
+  const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  fireEvent.click(within(crude).getByRole("button", { name: "Save a picture of the chart" }));
+  expect(click).toHaveBeenCalledTimes(1);
+  click.mockRestore();
+  // Full screen opens with the card's choices.
+  const dialog = await openChart("Crude Oil");
+  expect(within(dialog).getByRole("button", { name: "30m" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(dialog).getByRole("button", { name: "Area" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(dialog).getByRole("button", { name: /^Indicators/ })).toHaveTextContent("Indicators (1)");   // EMA 50; one candle has no volume
 });
 
 test("horizontal lines: pick the tool, click the chart, and the line is kept for that chart", async () => {
@@ -158,11 +193,12 @@ test("horizontal lines: pick the tool, click the chart, and the line is kept for
   act(() => { detailChart().clicks.forEach(handler => handler({ point: { x: 40, y: 120 }, time: T })); });
   const price = detailChart().live[0];
   expect(price.createPriceLine).toHaveBeenCalledWith(expect.objectContaining({ price: 25123.46 }));
-  expect(JSON.parse(localStorage.getItem("samatryx-chart-lines"))).toEqual({ "crude-oil": [25123.46] });
+  const savedLines = () => JSON.parse(localStorage.getItem("samatryx-chart-views"))["crude-oil"].lines;
+  expect(savedLines()).toEqual([25123.46]);
   expect(within(dialog).getByRole("button", { name: /Horizontal line/ })).toHaveAttribute("aria-pressed", "false");   // one line per click of the tool
   // Clicking the chart without the tool adds nothing.
   act(() => { detailChart().clicks.forEach(handler => handler({ point: { x: 40, y: 150 } })); });
-  expect(JSON.parse(localStorage.getItem("samatryx-chart-lines"))["crude-oil"]).toHaveLength(1);
+  expect(savedLines()).toHaveLength(1);
   // A screenshot is a PNG of the chart.
   const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   fireEvent.click(within(dialog).getByRole("button", { name: "Save a picture of the chart" }));
@@ -174,7 +210,7 @@ test("horizontal lines: pick the tool, click the chart, and the line is kept for
   dialog = await openChart("Crude Oil");
   expect(detailChart().live[0].createPriceLine).toHaveBeenCalledWith(expect.objectContaining({ price: 25123.46 }));
   fireEvent.click(within(dialog).getByRole("button", { name: "Clear lines (1)" }));
-  expect(JSON.parse(localStorage.getItem("samatryx-chart-lines"))).toEqual({ "crude-oil": [] });
+  expect(savedLines()).toEqual([]);
 });
 
 test("the Dow chart opens full screen with TradingView's own tools", async () => {

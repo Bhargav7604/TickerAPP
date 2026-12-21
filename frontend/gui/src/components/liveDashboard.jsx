@@ -4,10 +4,9 @@ import { GripVertical, Maximize2, RotateCcw } from "lucide-react";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import LiveChart, { useCandles } from "./liveChart";
-import ChartDetail from "./chartDetail";
-import { CANDLE_SIZES, DASHBOARD_CHARTS, DEFAULT_ORDER, chartOn, dowSrc, readOrder, readSizes, saveOrder, saveSizes } from "../dashboardData";
-import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
+import ChartDetail, { CardToolbar, ChartLegend, DetailChart, savePicture, shownIndicators, useChartBars } from "./chartDetail";
+import { DASHBOARD_CHARTS, DEFAULT_ORDER, chartOn, dowSrc, readOrder, readSizes, readViews, saveOrder, saveSizes, saveViews, viewOf, withView } from "../dashboardData";
+import { mono, PageShell, StickyHead } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { withArrow } from "../trend";
 import { useSwitches } from "../switches";
@@ -29,10 +28,12 @@ export function moveChart(order, activeId, overId) {
   return arrayMove(order, order.indexOf(activeId), order.indexOf(overId));
 }
 
-function ChartCard({ chart, quote, interval, onInterval, onOpen, api }) {
+function ChartCard({ chart, quote, interval, onInterval, view, onView, onOpen, api }) {
   const { theme } = useTheme();
   const tradingView = chart.source === "tradingview";
-  const { candles, message, loading } = useCandles(api, chart.id, interval, !tradingView);
+  const { bars, message, loading } = useChartBars(api, chart.id, interval, !tradingView);
+  const [legend, setLegend] = useState(null);
+  const chartApi = useRef(null);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: chart.id });
   const places = chart.precision || 2;
   return <Paper ref={setNodeRef} component="section" aria-label={chart.label} style={{ transform: CSS.Transform.toString(transform), transition }}
@@ -57,22 +58,23 @@ function ChartCard({ chart, quote, interval, onInterval, onOpen, api }) {
           {signed(quote?.change, places)} ({signedBare(quote?.changePct, 2)}%)
         </Typography>
       </Box>}
-      <Tooltip describeChild title="Open full screen, with more candle sizes, chart types, indicators and lines">
+      <Tooltip describeChild title="Open full screen: bigger, with horizontal lines and zoom with the mouse wheel">
         <IconButton aria-label={`Open ${chart.label} chart`} size="small" onClick={() => onOpen(chart.id)} sx={{ color: "text.secondary", flex: "none" }}>
           <Maximize2 size={17} />
         </IconButton>
       </Tooltip>
     </Stack>
-    {!tradingView && <Box sx={{ px: 1.25, pb: 0.75, flex: "none" }}>
-      <Segmented label={`${chart.label} candle size`} value={interval} options={CANDLE_SIZES} onChange={value => onInterval(chart.id, value)} />
-    </Box>}
+    {!tradingView && <CardToolbar chart={chart} interval={interval} onInterval={value => onInterval(chart.id, value)} view={view}
+      onView={patch => onView(chart.id, patch)} bars={bars} onPicture={() => savePicture(chartApi.current, chart.label, interval)} />}
     <Box sx={{ position: "relative", flex: 1, minHeight: 0 }}>
       {tradingView
         ? <Box component="iframe" key={theme} src={dowSrc(theme)} title="Dow futures chart (US30) from TradingView" loading="lazy"
           sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }} />
         : <>
-          <LiveChart candles={candles} live={quote} interval={interval} precision={places} label={chart.label} />
-          {!candles.length && <Typography role="status" color="text.secondary" sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 13, px: 2, textAlign: "center", pointerEvents: "none" }}>
+          <DetailChart compact bars={bars} live={quote} interval={interval} precision={places} label={chart.label} type={view.type}
+            indicators={shownIndicators(view, bars, interval)} lines={view.lines} onLegend={setLegend} apiRef={chartApi} />
+          <ChartLegend overlay legend={legend} interval={interval} precision={places} />
+          {!bars.length && <Typography role="status" color="text.secondary" sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 13, px: 2, textAlign: "center", pointerEvents: "none" }}>
             {loading ? "Loading chart…" : message || "No candles for this period."}
           </Typography>}
         </>}
@@ -84,6 +86,7 @@ export default function LiveDashboard({ api }) {
   const switches = useSwitches();
   const [order, setOrder] = useState(readOrder);
   const [sizes, setSizes] = useState(readSizes);
+  const [views, setViews] = useState(readViews);
   const [quotes, setQuotes] = useState({});
   const [message, setMessage] = useState("");
   const [open, setOpen] = useState(null);
@@ -121,6 +124,7 @@ export default function LiveDashboard({ api }) {
 
   const changeOrder = next => { setOrder(next); saveOrder(next); };
   const changeSize = (id, size) => setSizes(previous => { const next = { ...previous, [id]: size }; saveSizes(next); return next; });
+  const changeView = (id, patch) => setViews(previous => { const next = withView(previous, id, patch); saveViews(next); return next; });
   const label = id => BY_ID[id]?.label || id;
   const announcements = {
     onDragStart: ({ active }) => `Picked up ${label(active.id)}.`,
@@ -146,10 +150,12 @@ export default function LiveDashboard({ api }) {
       onDragEnd={({ active, over }) => changeOrder(moveChart(order, active.id, over?.id))}>
       <SortableContext items={order} strategy={rectSortingStrategy}>
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
-          {order.filter(id => chartOn(id, switches)).map(id => <ChartCard key={id} chart={BY_ID[id]} quote={quotes[id]} interval={sizes[id] || "5minute"} onInterval={changeSize} onOpen={setOpen} api={api} />)}
+          {order.filter(id => chartOn(id, switches)).map(id => <ChartCard key={id} chart={BY_ID[id]} quote={quotes[id]} interval={sizes[id] || "5minute"} onInterval={changeSize}
+            view={viewOf(views, id)} onView={changeView} onOpen={setOpen} api={api} />)}
         </Box>
       </SortableContext>
     </DndContext>
-    {open && BY_ID[open] && <ChartDetail chart={BY_ID[open]} quote={quotes[open]} api={api} interval={sizes[open] || "5minute"} onClose={() => setOpen(null)} />}
+    {open && BY_ID[open] && <ChartDetail chart={BY_ID[open]} quote={quotes[open]} api={api} interval={sizes[open] || "5minute"}
+      onInterval={size => changeSize(open, size)} view={viewOf(views, open)} onView={patch => changeView(open, patch)} onClose={() => setOpen(null)} />}
   </PageShell>;
 }

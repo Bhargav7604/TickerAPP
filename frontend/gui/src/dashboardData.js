@@ -42,12 +42,12 @@ export const saveOrder = order => { try { localStorage.setItem(ORDER_KEY, JSON.s
 export function readSizes() {
   try {
     const saved = JSON.parse(localStorage.getItem(SIZES_KEY)) || {};
-    return Object.fromEntries(Object.entries(saved).filter(([, size]) => CANDLE_SIZES.some(([value]) => value === size)));
+    return Object.fromEntries(Object.entries(saved).filter(([, size]) => DETAIL_SIZES.some(([value]) => value === size)));
   } catch { return {}; }
 }
 export const saveSizes = sizes => { try { localStorage.setItem(SIZES_KEY, JSON.stringify(sizes)); } catch { /* storage unavailable */ } };
 
-// ---- the full-screen chart -----------------------------------------------------------------------------------
+// ---- chart tools (each card and its full screen) -------------------------------------------------------------------------------
 export const DETAIL_SIZES = [["minute", "1m"], ["3minute", "3m"], ["5minute", "5m"], ["10minute", "10m"], ["15minute", "15m"],
   ["30minute", "30m"], ["60minute", "1h"], ["day", "1D"]];
 export const CHART_TYPES = [["candles", "Candles"], ["bars", "Bars"], ["line", "Line"], ["area", "Area"]];
@@ -59,29 +59,28 @@ export const INDICATORS = [
   { id: "bb", label: "Bollinger Bands (20, 2)" },
   { id: "rsi", label: "RSI 14" },
 ];
-const DETAIL_KEY = "samatryx-chart-detail";
-const LINES_KEY = "samatryx-chart-lines";
+const VIEWS_KEY = "samatryx-chart-views";
 const MAX_LINES = 12;
+export const DEFAULT_VIEW = { type: "candles", indicators: ["volume"], lines: [] };
 
 const readJson = (key, fallback) => { try { const value = JSON.parse(localStorage.getItem(key)); return value ?? fallback; } catch { return fallback; } };
 const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ } };
 
-/** The chart type and indicators last used in the full-screen chart (the same for every chart). */
-export function readDetail() {
-  const saved = readJson(DETAIL_KEY, {});
+function cleanView(view) {
+  const v = view && typeof view === "object" ? view : {};
   return {
-    type: CHART_TYPES.some(([value]) => value === saved.type) ? saved.type : "candles",
-    indicators: Array.isArray(saved.indicators) ? saved.indicators.filter(id => INDICATORS.some(item => item.id === id)) : ["volume"],
+    type: CHART_TYPES.some(([value]) => value === v.type) ? v.type : DEFAULT_VIEW.type,
+    indicators: Array.isArray(v.indicators)
+      ? v.indicators.filter((id, i, all) => INDICATORS.some(item => item.id === id) && all.indexOf(id) === i) : DEFAULT_VIEW.indicators,
+    lines: Array.isArray(v.lines) ? v.lines.filter(Number.isFinite).slice(-MAX_LINES) : [],
   };
 }
-export const saveDetail = detail => writeJson(DETAIL_KEY, detail);
-
-/** Horizontal lines drawn on each chart, kept on this device. */
-export function readLines(id) {
-  const prices = readJson(LINES_KEY, {})[id];
-  return Array.isArray(prices) ? prices.filter(Number.isFinite).slice(0, MAX_LINES) : [];
+/** Each chart's type, indicators and horizontal lines, kept on this device. A chart's card and full screen share them. */
+export function readViews() {
+  const saved = readJson(VIEWS_KEY, {});
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+  return Object.fromEntries(Object.entries(saved).filter(([id]) => DEFAULT_ORDER.includes(id)).map(([id, view]) => [id, cleanView(view)]));
 }
-export function saveLines(id, prices) {
-  const all = readJson(LINES_KEY, {});
-  writeJson(LINES_KEY, { ...(all && typeof all === "object" ? all : {}), [id]: prices.slice(-MAX_LINES) });
-}
+export const viewOf = (views, id) => views[id] || DEFAULT_VIEW;
+export const withView = (views, id, patch) => ({ ...views, [id]: cleanView({ ...viewOf(views, id), ...patch }) });
+export const saveViews = views => writeJson(VIEWS_KEY, views);
