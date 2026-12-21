@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ page.title }} | Samatryx Terminal{% endblock %}</title>
+  {% if page.description %}<meta name="description" content="{{ page.description }}">{% endif %}
+  {% if page.noindex %}<meta name="robots" content="noindex, follow">{% else %}<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">{% endif %}
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  {% if site.settings.searchConsole %}<meta name="google-site-verification" content="{{ site.settings.searchConsole }}">{% endif %}
+  <meta name="theme-color" content="#0F1B33">
+  <link rel="icon" href="/static/backend/brand/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/backend/brand/favicon.ico" sizes="48x48">
+  <meta property="og:type" content="{% if page.kind == 'pillar' or page.kind == 'guide' %}article{% else %}website{% endif %}">
+  <meta property="og:site_name" content="Samatryx Terminal">
+  <meta property="og:title" content="{{ page.h1|default:page.title }}">
+  {% if page.description %}<meta property="og:description" content="{{ page.description }}">{% endif %}
+  {% if canonical %}<meta property="og:url" content="{{ canonical }}">{% endif %}
+  <meta property="og:image" content="{{ site.url }}/samatryx-link-preview.png">
+  <meta property="og:locale" content="en_IN">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="/static/backend/fonts/plus-jakarta-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/backend/public/site.css">
+  {% if ld %}<script type="application/ld+json">{{ ld|safe }}</script>{% endif %}
+  <script src="/static/backend/public/site.js" defer></script>
+</head>
+<body data-ga4="{{ site.settings.ga4 }}" data-gtm="{{ site.settings.gtm }}" data-pixel="{{ site.settings.pixel }}" data-page="{{ page.path }}">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="logo" href="/" aria-label="Samatryx Terminal home"><img src="/static/backend/brand/samatryx_horizontal_colour-on-dark.svg" alt="Samatryx Terminal" width="150" height="34"></a>
+      {% if page.path != "/start/" %}<nav class="nav" aria-label="Main">
+        <a href="/tools/">Tools</a>{% if site.guides %}<a href="/guides/">Guides</a>{% endif %}<a href="/pricing/">Pricing</a><a href="/faq/">FAQ</a><a href="/about/">About</a>
+      </nav>{% endif %}{# the ad page keeps one message and one action #}
+      <div class="top-actions"><a class="btn btn-ghost" href="/#signin">Sign in</a><a class="btn btn-primary" href="/#signup" data-track="cta_click">Get started</a></div>
+    </div>
+  </header>
+  {% if crumbs %}<nav class="wrap crumbs" aria-label="Breadcrumb"><ol>{% for name, link in crumbs %}<li>{% if forloop.last %}<span aria-current="page">{{ name }}</span>{% else %}<a href="{{ link }}">{{ name }}</a>{% endif %}</li>{% endfor %}</ol></nav>{% endif %}
+  <main id="main">{% block content %}{% endblock %}</main>
+  <footer class="foot">
+    <div class="wrap foot-grid">
+      <section class="foot-brand" aria-label="About Samatryx Terminal">
+        <img src="/static/backend/brand/samatryx_horizontal_colour-on-dark.svg" alt="Samatryx Terminal" width="140" height="32">
+        <p>Samatryx Terminal is an Indian market-data and analytics web app for index and F&amp;O traders. It shows NIFTY, BANKNIFTY and SENSEX prices, open interest, straddles, money flow and live charts, and describes the market in plain words. Plans from ₹1,500 a month plus GST.</p>
+        <p class="foot-contact">
+          {% if site.phone %}<a href="{{ site.tel }}" data-track="phone_click">{{ site.phone }}</a> · {% endif %}<a href="{{ site.whatsapp }}" rel="noopener" target="_blank" data-track="whatsapp_click">WhatsApp</a> · <a href="{{ site.community }}" rel="noopener" target="_blank" data-track="whatsapp_click">WhatsApp community</a>{% if site.settings.email %} · <a href="mailto:{{ site.settings.email }}">{{ site.settings.email }}</a>{% endif %}
+        </p>
+        {% if site.settings.sameAs %}<p class="foot-profiles">{% for link in site.settings.sameAs %}<a href="{{ link }}" rel="me noopener" target="_blank">{{ link|cut:"https://"|cut:"www." }}</a>{% endfor %}</p>{% endif %}
+      </section>
+      <nav aria-label="Tools"><h2>Tools</h2><a href="/tools/dashboard/">Market dashboard</a><a href="/tools/index-analysis/">Index analysis</a><a href="/tools/option-chain/">Option chain</a><a href="/tools/straddle-chart/">Straddle chart</a><a href="/tools/stock-scanner/">Stock scanner</a><a href="/tools/live-charts/">Live charts</a><a href="/tools/price-alerts/">Price alerts</a></nav>
+      <nav aria-label="Learn"><h2>Learn</h2>{% for link, name in site.guides %}<a href="{{ link }}">{{ name }}</a>{% endfor %}{% if site.compare %}<a href="/compare/">Compare tools</a>{% endif %}<a href="/free/expiry-day-checklist/">Expiry-day checklist</a><a href="/faq/">FAQ</a></nav>
+      <nav aria-label="Company"><h2>Company</h2><a href="/about/">About</a><a href="/pricing/">Pricing</a><a href="/faq/">FAQ</a><a href="/#legal/terms">Terms</a><a href="/#legal/privacy">Privacy</a><a href="/#legal/refund">Refunds</a><a href="/#legal/risk-notice">Risk notice</a><a href="/#legal/complaints">Complaints</a><button type="button" class="linklike" data-consent-open>Cookie settings</button></nav>
+    </div>
+    <p class="wrap foot-risk">Samatryx Terminal is a market-data and analytics tool. It describes the market and does not give investment advice or buy or sell recommendations. F&amp;O trading is high risk.</p>
+  </footer>
+  <div class="mobile-bar" role="group" aria-label="Contact us">
+    {% if site.tel %}<a class="mb-call" href="{{ site.tel }}" data-track="phone_click">Call</a>{% endif %}
+    <a class="mb-wa" href="{{ site.whatsapp }}" rel="noopener" target="_blank" data-track="whatsapp_click">WhatsApp us</a>
+  </div>
+  <a class="wa-float" href="{{ site.whatsapp }}" rel="noopener" target="_blank" data-track="whatsapp_click" aria-label="Chat with us on WhatsApp">WhatsApp</a>
+  <div class="consent" role="region" aria-label="Cookie choice" hidden>
+    <p>We use cookies for analytics and ads only if you agree. Necessary storage keeps you signed in. <a href="/#legal/privacy">Privacy</a></p>
+    <div><button type="button" class="btn btn-ghost-dark" data-consent="denied">Only necessary</button><button type="button" class="btn btn-primary" data-consent="granted">Accept analytics</button></div>
+  </div>
+</body>
+</html>

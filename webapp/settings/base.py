@@ -87,3 +87,7 @@ TIME_ZONE = "UTC"
 USE_TZ = False
 
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
+
+
+# The public website's address, used for canonical links, the sitemap and links in emails (21 Dec 2026).
+SITE_URL = os.environ.get("SAMATRYX_SITE_URL", "https://ticker.vlacksolutions.com").rstrip("/")

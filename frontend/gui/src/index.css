@@ -22,3 +22,16 @@ body {
   padding-top: 8px;
   padding-bottom: 8px;
 }
+
+/* Cookie choice bar built by /static/backend/public/site.js (21 Dec 2026). It shows only when a tracking tag is set
+   in admin, sits above the page instead of blocking it, and offers "Only necessary" as an equal choice. */
+.samatryx-consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 2000; max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap;
+  gap: 12px; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 14px; background: #fff; color: #0F1B33;
+  border: 1px solid #DDE3EE; box-shadow: 0 16px 40px rgba(15, 27, 51, 0.22); font: 14.5px/1.5 "Plus Jakarta Sans Variable", system-ui, sans-serif; }
+.samatryx-consent[hidden] { display: none; }
+.samatryx-consent p { margin: 0; flex: 1 1 300px; }
+.samatryx-consent a { color: #1F4FA8; }
+.samatryx-consent div { display: flex; gap: 8px; }
+.samatryx-consent .btn { min-height: 40px; padding: 8px 16px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; border: 1.5px solid #DDE3EE; background: #fff; color: #0F1B33; }
+.samatryx-consent .btn-primary { background: #E8590C; border-color: #E8590C; color: #fff; }
+@media (max-width: 760px) { .samatryx-consent { bottom: 76px; } }

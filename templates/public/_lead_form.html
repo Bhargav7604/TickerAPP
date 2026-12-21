@@ -1,0 +1,16 @@
+<form class="form lead-form" data-form="lead" novalidate>
+  <h2 id="talk">{% if page.path == "/start/" %}Get a call back{% else %}Talk to us or book a walkthrough{% endif %}</h2>
+  <p class="form-note">Four fields. We reply on WhatsApp or by phone, usually within one working day.</p>
+  <label>Name<input name="name" autocomplete="name" required maxlength="80"></label>
+  <label>Mobile / WhatsApp<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="+91 98765 43210" maxlength="20"></label>
+  <label>What do you trade?<select name="trades"><option>Index options</option><option>Stock F&amp;O</option><option>Shares (cash)</option><option>Commodities</option><option>Just learning</option></select></label>
+  <fieldset class="kind"><legend>I would like</legend>
+    <label class="inline"><input type="radio" name="kind" value="callback" checked> A call back</label>
+    <label class="inline"><input type="radio" name="kind" value="demo"> A 15-minute walkthrough</label>
+    <label class="when">Best time<select name="time"><option>Weekday, 09:00–12:00</option><option>Weekday, 12:00–15:30</option><option>Weekday, after 15:30</option><option>Saturday</option></select></label>
+  </fieldset>
+  <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+  <label class="inline consent-box"><input type="checkbox" name="consent" required><span>I agree that Samatryx Terminal may contact me about my request by phone, WhatsApp or email. See the <a href="/#legal/privacy">privacy policy</a>.</span></label>
+  <button class="btn btn-primary" type="submit">Send</button>
+  <p class="form-error" role="alert" hidden></p>
+</form>

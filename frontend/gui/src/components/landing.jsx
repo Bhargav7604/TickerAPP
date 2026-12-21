@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Bell, ChartCandlestick, ChevronLeft, ChevronRight, Gauge, Layers, MessageCircle, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { ArrowRight, Bell, ChartCandlestick, ChevronLeft, ChevronRight, Gauge, Layers, MessageCircle, Phone, ShieldCheck, Sparkles, Users } from "lucide-react";
 import logoOnDark from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
 import { NavyArea } from "../theme";
 import { LegalFooter } from "./legal";
 import { PlanGrid } from "./pricing";
+import { CONTACT_PHONE } from "../legalText";
+import LANDING_FAQ from "../content/landingFaq.json";
 import "./landing.css";
 
 // 21 Dec 2026: the page visitors see before signing in. A 3D hero with a live-looking (drawn, not real) chart, motion
@@ -257,7 +259,7 @@ function CountUp({ to, suffix = "" }) {
   return <span ref={ref}><span aria-hidden="true">{shown}{suffix}</span><span className="lp-sr">{to}{suffix}</span></span>;
 }
 
-const STATS = [[3, "", "indices: NIFTY, BANKNIFTY, SENSEX"], [13, "", "checks behind every market light"], [8, "", "candle sizes, 1 minute to 1 day"], [3, " min", "between open interest updates"]];
+const STATS = [[3, "", "indices: NIFTY, BANKNIFTY, SENSEX"], [13, "", "checks on every stock in the scanner"], [8, "", "candle sizes, 1 minute to 1 day"], [3, " min", "between open interest updates"]];
 
 /** Cards that lean towards the pointer, with a soft light where it points. */
 const tilt = (strength = 8) => ({
@@ -523,9 +525,80 @@ function useReveal() {
   }, []);
 }
 
+const digits = text => String(text || "").replace(/\D/g, "");
+export const WHATSAPP_TEXT = "Hi Samatryx, I have a question about the terminal.";
+const whatsappLink = number => `https://wa.me/${digits(number)}?text=${encodeURIComponent(WHATSAPP_TEXT)}`;
+const track = (name, params) => window.samatryxTrack?.(name, params);
+// Guides and comparisons are added from /api/site-config/ once those pages are published on the server.
+const PAGES = [["/tools/", "All tools"], ["/tools/option-chain/", "Option chain"], ["/tools/straddle-chart/", "Straddle chart"],
+  ["/free/expiry-day-checklist/", "Expiry-day checklist"], ["/faq/", "All questions"]];
+
+/** "Plans from ₹1,500 a month plus GST" from the plans in admin, or nothing while they load. */
+export function priceHint(plans) {
+  const monthly = (plans || []).map(plan => plan.monthlyPrice ?? (plan.months > 1 ? plan.price / plan.months : plan.price)).filter(value => value > 0);
+  return monthly.length ? `Plans from ₹${Math.min(...monthly).toLocaleString("en-IN", { maximumFractionDigits: 0 })} a month plus GST` : "";
+}
+
+function utm() {
+  try { return JSON.parse(sessionStorage.getItem("samatryx.utm.v1") || "{}"); } catch (e) { return {}; }
+}
+
+/** A short form (name, mobile, what you trade, consent) or the newsletter (email, consent); both go to the thank-you page. */
+export function ContactForm({ kind }) {
+  const [state, setState] = useState({ sending: false, error: "" });
+  const submit = async event => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    data.consent = Boolean(data.consent);
+    data.page = "/";
+    data.utm = utm();
+    setState({ sending: true, error: "" });
+    try {
+      const response = await fetch(kind === "lead" ? "/api/leads/" : "/api/newsletter/", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+      });
+      const reply = await response.json();
+      if (reply.type !== "success") throw new Error(reply.message);
+      track("generate_lead", { form: kind === "lead" ? data.kind : "newsletter", page: "/" });
+      window.location.assign(reply.thankYou || "/thank-you/");
+    } catch (error) {
+      setState({ sending: false, error: error.message || "Something went wrong. Please message us on WhatsApp." });
+    }
+  };
+  const honeypot = <label className="lp-hp" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>;
+  if (kind === "newsletter") return <form className="lp-form" onSubmit={submit} noValidate aria-labelledby="news-title">
+    <h3 id="news-title">Free: the expiry-day checklist</h3>
+    <p className="lp-form-note">A printable checklist now, then four short emails on reading the option chain, straddles and your own limits. Unsubscribe any time.</p>
+    <label>Email<input name="email" type="email" autoComplete="email" required maxLength={120} /></label>
+    {honeypot}
+    <label className="lp-check"><input type="checkbox" name="consent" required /><span>Email me the checklist and the newsletter. I can unsubscribe at any time.</span></label>
+    <button className="lp-btn lp-btn-primary" type="submit" disabled={state.sending}>Send me the checklist</button>
+    {state.error && <p className="lp-form-error" role="alert">{state.error}</p>}
+  </form>;
+  return <form className="lp-form" onSubmit={submit} noValidate aria-labelledby="lead-title">
+    <h3 id="lead-title">Talk to us or book a walkthrough</h3>
+    <p className="lp-form-note">Four fields. We reply on WhatsApp or by phone, usually within one working day.</p>
+    <label>Name<input name="name" autoComplete="name" required maxLength={80} /></label>
+    <label>Mobile / WhatsApp<input name="phone" type="tel" inputMode="tel" autoComplete="tel" required maxLength={20} placeholder="+91 98765 43210" /></label>
+    <label>What do you trade?<select name="trades" defaultValue="Index options">
+      {["Index options", "Stock F&O", "Shares (cash)", "Commodities", "Just learning"].map(item => <option key={item}>{item}</option>)}
+    </select></label>
+    <fieldset className="lp-kind"><legend>I would like</legend>
+      <label><input type="radio" name="kind" value="callback" defaultChecked /> A call back</label>
+      <label><input type="radio" name="kind" value="demo" /> A 15-minute walkthrough</label>
+    </fieldset>
+    {honeypot}
+    <label className="lp-check"><input type="checkbox" name="consent" required /><span>I agree that Samatryx Terminal may contact me about my request by phone, WhatsApp or email. See the <a href="#legal/privacy">privacy policy</a>.</span></label>
+    <button className="lp-btn lp-btn-primary" type="submit" disabled={state.sending}>Send</button>
+    {state.error && <p className="lp-form-error" role="alert">{state.error}</p>}
+  </form>;
+}
+
 export default function Landing({ request }) {
   const [plans, setPlans] = useState(null);
   const root = useRef(null);
+  const [contact, setContact] = useState({ whatsapp: whatsappLink(CONTACT_PHONE), tel: `tel:+${digits(CONTACT_PHONE)}`, phone: CONTACT_PHONE, guides: false, learn: [] });
+  const hint = priceHint(plans);
   useReveal();
   useScrollMotion(root);
   useEffect(() => {
@@ -535,14 +608,26 @@ export default function Landing({ request }) {
     }).catch(() => alive && setPlans([]));
     return () => { alive = false; };
   }, [request]);
+  useEffect(() => {
+    // WhatsApp number and phone can be changed in admin (Marketing settings); the built-in ones are used until then.
+    let alive = true;
+    if (typeof fetch !== "function" || isTestBrowser()) return undefined;
+    fetch("/api/site-config/").then(reply => reply.json()).then(values => {
+      if (alive && values?.whatsapp) setContact({ whatsapp: values.whatsapp, tel: values.tel || "", phone: values.phone || "",
+        guides: Boolean(values.guides), learn: Array.isArray(values.learn) ? values.learn : [] });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
 
   return <div className="lp" ref={root}>
     <div className="lp-progress" aria-hidden="true" />
     <nav className="lp-nav" aria-label="Main">
       <a href="#home" aria-label="Samatryx Terminal home"><img src={logoOnDark} alt="Samatryx Terminal" /></a>
       <div className="lp-nav-links">
-        {[["tour", "How to use"], ["features", "Features"], ["posters", "Highlights"], ["how", "Joining"], ["pricing", "Pricing"]].map(([id, label]) =>
+        {[["tour", "How to use"], ["pricing", "Pricing"], ["faq", "FAQ"]].map(([id, label]) =>
           <button type="button" key={id} onClick={() => scrollToId(id)}>{label}</button>)}
+        <a href="/tools/">Tools</a>
+        {contact.guides && <a href="/guides/">Guides</a>}
       </div>
       <div className="lp-nav-end">
         <a className="lp-btn lp-btn-sm lp-btn-ghost" href="#signin">Sign in</a>
@@ -552,13 +637,14 @@ export default function Landing({ request }) {
 
     <header className="lp-hero">
       <div>
-        <span className="lp-eyebrow"><span className="lp-live" aria-hidden="true" />Live Indian market data, explained</span>
+        <span className="lp-eyebrow"><span className="lp-live" aria-hidden="true" />NIFTY, BANKNIFTY and SENSEX analytics, explained</span>
         <h1 className="lp-h1">{words("See the market.", "lp-w")}<br /><span className="lp-orange">{words("Clearly.", "lp-w", 3)}</span></h1>
         <p className="lp-lead">Samatryx Terminal brings NIFTY, BANKNIFTY and SENSEX prices, open interest, straddles, money flow and live charts into one calm screen, and describes what the market is doing in plain words.</p>
         <div className="lp-cta">
           <a className="lp-btn lp-btn-primary" href="#signup">Get started <ArrowRight size={18} aria-hidden="true" /></a>
           <button type="button" className="lp-btn lp-btn-ghost" onClick={() => scrollToId("pricing")}>See pricing</button>
         </div>
+        <p className="lp-price-hint">{hint ? <><b>{hint}</b> · </> : null}Cancel any time; access runs to the end of the period you paid for.</p>
         <p className="lp-note"><ShieldCheck size={16} aria-hidden="true" />A market-data and analytics tool. Not investment advice.</p>
         <dl className="lp-stats">
           {STATS.map(([value, suffix, label]) => <div key={label}><dt><CountUp to={value} suffix={suffix} /></dt><dd>{label}</dd></div>)}
@@ -623,7 +709,7 @@ export default function Landing({ request }) {
     <section id="pricing" className="lp-section lp-center lp-reveal" aria-labelledby="pricing-title">
       <span className="lp-kicker">Pricing</span>
       <h2 id="pricing-title" className="lp-h2">Simple monthly plans</h2>
-      <p className="lp-sub">Prices are per month and exclude GST. Have a coupon? You can enter it after you sign up.</p>
+      <p className="lp-sub">Prices are per month and exclude GST (18%). Have a coupon? You can enter it after you sign up. Cancel any time; access runs to the end of the period you paid for. <a href="/pricing/">Pricing in detail</a></p>
       <div className="lp-pricing">
         {plans === null ? <p className="lp-sub" role="status">Loading plans…</p>
           : <NavyArea><PlanGrid plans={plans}
@@ -632,11 +718,45 @@ export default function Landing({ request }) {
       </div>
     </section>
 
+    <section id="faq" className="lp-section lp-reveal" aria-labelledby="faq-title">
+      <div className="lp-center">
+        <span className="lp-kicker">Questions</span>
+        <h2 id="faq-title" className="lp-h2">Frequently asked questions</h2>
+        <p className="lp-sub">Straight answers before you sign up. More on the <a href="/faq/">full FAQ page</a>.</p>
+        <p className="lp-byline">Answers by the <a href="/about/">Samatryx Terminal team</a> · Last updated <time dateTime="2026-12-21">21 Dec 2026</time></p>
+      </div>
+      <div className="lp-faq">
+        {LANDING_FAQ.map((item, index) => <details key={item.q} open={index === 0}>
+          <summary><h3>{item.q}</h3></summary><p>{item.a}</p>
+        </details>)}
+      </div>
+    </section>
+
+    <section id="contact" className="lp-section lp-reveal" aria-labelledby="contact-title">
+      <span className="lp-kicker">Talk to us</span>
+      <h2 id="contact-title" className="lp-h2">Questions first? We are on WhatsApp</h2>
+      <p className="lp-sub">Ask on WhatsApp, request a call back, or book a free 15-minute walkthrough of the terminal.</p>
+      <div className="lp-contact">
+        <ContactForm kind="lead" />
+        <div className="lp-contact-side">
+          <a className="lp-btn lp-btn-wa" href={contact.whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => track("whatsapp_click", { page: "/" })}>
+            <MessageCircle size={18} aria-hidden="true" />WhatsApp us</a>
+          {contact.tel && <a className="lp-btn lp-btn-ghost" href={contact.tel} onClick={() => track("phone_click", { page: "/" })}>
+            <Phone size={17} aria-hidden="true" />Call {contact.phone}</a>}
+          <ContactForm kind="newsletter" />
+          <nav className="lp-learn" aria-label="Learn more">
+            <b>Learn before you sign up</b>
+            {[...PAGES, ...contact.learn].map(([href, label]) => <a key={href} href={href}>{label} <ArrowRight size={14} aria-hidden="true" /></a>)}
+          </nav>
+        </div>
+      </div>
+    </section>
+
     <section className="lp-section lp-reveal" aria-labelledby="final-title">
       <div className="lp-final">
         <Users size={34} color="#E8590C" aria-hidden="true" />
         <h2 id="final-title" className="lp-h2">See the market clearly, starting today</h2>
-        <p className="lp-sub" style={{ margin: "0 auto" }}>Create your account in a minute. Questions? WhatsApp us on +91 96065 68676.</p>
+        <p className="lp-sub" style={{ margin: "0 auto" }}>Create your account in a minute. Questions? WhatsApp us on {contact.phone || CONTACT_PHONE}.</p>
         <div className="lp-cta">
           <a className="lp-btn lp-btn-primary" href="#signup">Create my account <ArrowRight size={18} aria-hidden="true" /></a>
           <a className="lp-btn lp-btn-ghost" href="#signin"><MessageCircle size={17} aria-hidden="true" />I already have an account</a>
@@ -644,6 +764,12 @@ export default function Landing({ request }) {
       </div>
     </section>
 
-    <NavyArea><LegalFooter sx={{ pb: 4, bgcolor: "transparent", borderColor: "rgba(242, 245, 250, 0.10)" }} /></NavyArea>
+    <NavyArea><LegalFooter sx={{ pb: { xs: 11, md: 4 }, bgcolor: "transparent", borderColor: "rgba(242, 245, 250, 0.10)" }} /></NavyArea>
+
+    <div className="lp-mobile-bar" role="group" aria-label="Contact us">
+      {contact.tel && <a href={contact.tel} onClick={() => track("phone_click", { page: "/" })}><Phone size={17} aria-hidden="true" />Call</a>}
+      <a className="wa" href={contact.whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => track("whatsapp_click", { page: "/" })}>
+        <MessageCircle size={17} aria-hidden="true" />WhatsApp us</a>
+    </div>
   </div>;
 }

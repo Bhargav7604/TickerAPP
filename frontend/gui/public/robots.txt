@@ -1,3 +1,8 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /thank-you/
+Disallow: /unsubscribe/
+
+Sitemap: https://ticker.vlacksolutions.com/sitemap.xml

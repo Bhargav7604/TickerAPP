@@ -64,18 +64,22 @@ export const LEGAL_TEXT = {
         "Plan details: your plan, coupon use, payment status and invoices. Card, UPI and bank details are handled by the payment company and are not stored by us.",
         "What you save in the app: watchlists, settings, price alerts and similar preferences.",
         "Technical data: sign-in times, device and browser type, IP address and error logs, used to keep the service secure and working.",
+        "Website forms: when you ask for a call back, a walkthrough or the newsletter, your name, mobile number, email, what you trade, the page you used, the advert or link that brought you (if any) and the time you agreed to be contacted.",
       ] },
       { heading: "Why we use it", bullets: [
         "To create and secure your account, including the six-digit codes we send to verify your email or reset your password.",
         "To give you the service you signed up for, keep your settings and send the alerts you switch on.",
         "To manage plans, coupons, payments and invoices, and to meet tax and legal duties.",
         "To answer your questions and complaints, and to tell you about important changes to the service.",
+        "To reply to a call-back or walkthrough request, and to send the newsletter and welcome emails you asked for. Every email has an unsubscribe link.",
+        "If you accept analytics cookies: to count visits, sign-ups and enquiries, and to measure our adverts.",
       ] },
       { heading: "What we do not do", paragraphs: [
-        "We do not sell your personal data or share it for advertising. We do not read your broker account; Samatryx cannot place orders for you.",
+        "We do not sell your personal data. Analytics and advertising cookies are used only if you accept them (see Cookies below). We do not read your broker account; Samatryx cannot place orders for you.",
       ] },
       { heading: "Who we share it with", paragraphs: [
         "Only with service providers who help us run Samatryx (cloud hosting, email delivery and, when payments are on, the payment company), under confidentiality, and when the law requires it.",
+        "Only if you accept analytics cookies: Google (Analytics and Tag Manager) and Meta (Pixel) receive the pages you visit and events such as a form sent or an account created, to measure visits and adverts. If you message us on WhatsApp, WhatsApp (Meta) handles that chat under its own policy.",
       ] },
       { heading: "Where it is kept and for how long", paragraphs: [
         "Your data is stored on secure servers in India (Mumbai). We keep it while your account is open. When you delete your account we delete your personal data, except invoices and records we must keep by law, which are kept for the period the law requires.",
@@ -84,11 +88,13 @@ export const LEGAL_TEXT = {
         "See and download your data: Settings, Download my data.",
         "Correct your details by contacting us.",
         "Delete your account and data: Settings, Delete my account.",
-        "Withdraw consent to optional emails at any time.",
+        "Withdraw consent to optional emails at any time with the unsubscribe link in each email, and change your cookie choice with Cookie settings at the bottom of the website.",
         "Raise a concern with us (see Complaint Contact) and, if needed, with the Data Protection Board of India.",
       ] },
       { heading: "Cookies and storage on your device", paragraphs: [
-        "Samatryx keeps your sign-in and preferences (such as theme, chart settings and page order) in your browser's storage so the app works. We do not use advertising cookies. The TradingView charts we embed are loaded from TradingView and follow their policy.",
+        "Necessary storage: Samatryx keeps your sign-in, preferences (such as theme, chart settings and page order) and your cookie choice in your browser's storage so the app works. This is always on.",
+        "Analytics and advertising cookies: only if you choose Accept analytics in the cookie bar do we load Google Analytics, Google Tag Manager and the Meta Pixel. If you choose Only necessary, none of them load. You can change your choice at any time with Cookie settings at the bottom of the website.",
+        "The TradingView charts we embed are loaded from TradingView and follow their policy.",
       ] },
       { heading: "Security", paragraphs: [
         "Connections are encrypted, passwords are hashed, sign-in attempts are limited and an account signs in on one device at a time. No system is perfectly secure; please use a strong password that you do not use elsewhere.",

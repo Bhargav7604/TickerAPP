@@ -558,3 +558,48 @@ class DeveloperAlertSettingsAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not models.DeveloperAlertSettings.objects.exists()
+
+
+# ---- Website marketing (21 Dec 2026) ----------------------------------------------------------------------------------
+
+@admin.register(models.MarketingSettings)
+class MarketingSettingsAdmin(admin.ModelAdmin):
+    """Tracking IDs (loaded only after a visitor accepts cookies), official profiles and contact details."""
+    fieldsets = (("Tracking (loads only after cookie consent)", {"fields": ("ga4_id", "gtm_id", "meta_pixel_id", "search_console_token")}),
+                 ("Brand details (keep identical on every profile and directory)", {"fields": ("same_as", "whatsapp_number", "phone", "email")}),
+                 ("Leads", {"fields": ("lead_notify_email",)}))
+
+    def has_add_permission(self, request):
+        return not models.MarketingSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        from .marketing import clear_settings_cache
+        clear_settings_cache()
+
+
+@admin.register(models.Lead)
+class LeadAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "name", "phone", "email", "kind", "trades_in", "preferred_time", "page", "contacted")
+    list_filter = ("kind", "contacted", "trades_in")
+    list_editable = ("contacted",)
+    search_fields = ("name", "phone", "email")
+    readonly_fields = ("consent_at", "created_at", "utm", "page")
+
+
+@admin.register(models.Subscriber)
+class SubscriberAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "email", "name", "step", "next_send_at", "unsubscribed_at", "source")
+    list_filter = ("step",)
+    search_fields = ("email", "name")
+    readonly_fields = ("consent_at", "created_at", "token")
+
+
+@admin.register(models.Testimonial)
+class TestimonialAdmin(admin.ModelAdmin):
+    """Real reviews only, published with the customer's written permission."""
+    list_display = ("name", "detail", "rating", "approved", "sort", "created_at")
+    list_editable = ("approved", "sort")

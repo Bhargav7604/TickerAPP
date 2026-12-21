@@ -1,0 +1,22 @@
+[
+  {"q": "What is Samatryx Terminal?",
+   "a": "Samatryx Terminal is a market-data and analytics web app for Indian markets. It brings NIFTY, BANKNIFTY and SENSEX prices, the option chain with open interest, straddle prices, a stock scanner, money flow, live charts and price alerts into one screen, and describes what the market is doing in plain words."},
+  {"q": "Who is Samatryx Terminal for?",
+   "a": "It is for adults in India who trade or are learning to trade index options and futures, mainly NIFTY, BANKNIFTY and SENSEX. It suits people who want clear, timed data and plain descriptions rather than tips. The scanner and charts also suit people who follow index stocks."},
+  {"q": "How much does it cost, including GST?",
+   "a": "The Monthly plan is ₹1,999 a month plus 18% GST, so you pay ₹2,358.82 a month. The 12-month plan is ₹1,500 a month before GST, paid once as ₹21,240 with GST, which saves ₹5,988 a year before GST. Both plans include every tool."},
+  {"q": "Is Samatryx Terminal investment advice?",
+   "a": "No. Samatryx Terminal describes the market with timed data and plain words. It never gives buy or sell recommendations, entries, targets or stop-losses, and it is not registered with SEBI as an investment adviser or research analyst. Every trading decision you make is your own."},
+  {"q": "How fresh is the data?",
+   "a": "Prices stream live from the exchange feed while the market is open and update as trades happen. Option open interest is recorded every 3 minutes, and the at-the-money straddle every minute. Every screen shows the time of its data, so you always know how fresh it is."},
+  {"q": "What does it show when the market is closed?",
+   "a": "Every screen keeps the last values it received: the last price where the market closed, the last candles and the last open interest, each with its time. You never see 0 or an empty screen after hours, at weekends or on holidays. Live updates start again at the next open."},
+  {"q": "Can I use it on my phone?",
+   "a": "Yes. Open Samatryx in your phone's browser and add it to your home screen. Index cards, market lights and the option chain are sized for a phone, and your watchlists, settings and alerts follow you between phone and computer. An account signs in on one device at a time."},
+  {"q": "How do price alerts work?",
+   "a": "You can be alerted when price crosses yesterday's high or low, when price crosses a level you set, or when the at-the-money straddle crosses a level you set. Each alert is sent once per level per day, with the same plain facts in the app, on Telegram and by email."},
+  {"q": "How do I get started?",
+   "a": "Create your account with your name, email, mobile and what you trade, then confirm your email with the six-digit code we send. Choose a plan when online payment opens, or enter a coupon from a partner academy if you have one. Then open the terminal on the web or phone."},
+  {"q": "Can I cancel or get a refund?",
+   "a": "You can cancel any time from Settings, Plans. Cancelling stops the next renewal and your access runs to the end of the paid period. Fees are generally not refundable, but we refund a double charge, a plan that was not activated, or a long outage caused by a fault on our side."}
+]

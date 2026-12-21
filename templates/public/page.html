@@ -1,0 +1,66 @@
+{% extends "public/base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>{{ page.h1 }}</h1>
+      <p class="lead">{{ page.lead }}</p>
+      <ul class="proof">{% for point in page.proof %}<li>{{ point }}</li>{% endfor %}</ul>
+      {% if page.path != "/thank-you/" %}
+      <div class="cta-row">
+        <a class="btn btn-primary btn-lg" href="{{ page.cta.href }}" data-track="cta_click">{{ page.cta.label }}</a>
+        <a class="text-link" href="{{ site.whatsapp }}" rel="noopener" target="_blank" data-track="whatsapp_click">Ask a question on WhatsApp</a>
+      </div>
+      {% if page.path != "/pricing/" %}<p class="price-hint">Plans from <b>₹1,500 a month</b> plus GST (12-month plan) or <b>₹1,999</b> month to month. <a href="/pricing/">See pricing</a> · Refunds as per our <a href="/#legal/refund">refund policy</a>.</p>{% endif %}
+      {% endif %}
+      {% if reviews %}<figure class="hero-review"><blockquote>“{{ reviews.0.text }}”</blockquote><figcaption>{{ reviews.0.name }}{% if reviews.0.detail %}, {{ reviews.0.detail }}{% endif %}</figcaption></figure>{% endif %}
+    </div>
+    {% if lead_form and page.path == "/start/" %}<div class="hero-form">{% include "public/_lead_form.html" %}</div>{% endif %}
+  </div>
+</section>
+<div class="wrap content-grid">
+  <article class="article">
+    <aside class="in-short" aria-label="In short"><h2>In short</h2><p>{{ page.summary }}</p></aside>
+    <p class="byline">By <a href="/about/">{{ page.author }}</a> · Last updated <time datetime="{{ page.updated }}">{{ updated_text }}</time></p>
+    {% if toc %}<nav class="toc" aria-label="On this page"><h2>On this page</h2><ol>{% for section in page.sections %}<li><a href="#s{{ forloop.counter }}">{{ section.h2 }}</a></li>{% endfor %}</ol></nav>{% endif %}
+    {% if plans and page.path == "/pricing/" or plans and page.path == "/start/" %}
+    <section class="plans" aria-label="Plans">
+      {% for plan in plans %}<div class="plan{% if plan.ribbon %} plan-featured{% endif %}">
+        {% if plan.ribbon %}<span class="ribbon">{{ plan.ribbon }}</span>{% endif %}
+        <h2>{{ plan.name }}</h2>
+        <p class="plan-price"><b>{{ plan.monthlyText }}</b> / month <span>plus 18% GST</span></p>
+        {% if plan.saving %}<p class="plan-save">{{ plan.saving }}</p>{% endif %}
+        <ul>{% for feature in plan.features %}<li>{{ feature }}</li>{% endfor %}</ul>
+        <a class="btn {% if plan.ribbon %}btn-primary{% else %}btn-outline{% endif %}" href="/#signup" data-track="cta_click">Get started</a>
+        <p class="plan-total">{{ plan.priceText }}</p>
+      </div>{% endfor %}
+    </section>
+    {% endif %}
+    {% for section in page.sections %}
+    <section class="qa" id="s{{ forloop.counter }}">
+      <h2>{{ section.h2 }}</h2>
+      {% if section.answer %}<p class="answer">{{ section.answer }}</p>{% endif %}
+      {% include "public/_blocks.html" with blocks=section.blocks %}
+      {% for sub in section.h3 %}<h3>{{ sub.h3 }}</h3>{% if sub.answer %}<p class="answer">{{ sub.answer }}</p>{% endif %}{% include "public/_blocks.html" with blocks=sub.blocks %}{% endfor %}
+    </section>
+    {% if forloop.counter == 4 and page.kind == "tool" or forloop.counter == 4 and page.kind == "pillar" %}
+    <aside class="cta-band"><p><b>See it on live data.</b> Create your account and open this tool in under a minute.</p><a class="btn btn-primary" href="/#signup" data-track="cta_click">Create your account</a></aside>
+    {% endif %}
+    {% endfor %}
+    {% if lead_form and page.path != "/start/" %}{% include "public/_lead_form.html" %}{% endif %}
+    {% if reviews|length > 1 %}<section class="reviews" aria-label="What traders say"><h2>What traders say</h2>{% for review in reviews %}<figure><blockquote>“{{ review.text }}”</blockquote><figcaption>{{ review.name }}{% if review.detail %}, {{ review.detail }}{% endif %}</figcaption></figure>{% endfor %}</section>{% endif %}
+    {% if page.faqs %}
+    <section class="faq" id="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      {% for faq in page.faqs %}<details{% if forloop.first %} open{% endif %}><summary><h3>{{ faq.q }}</h3></summary><p>{{ faq.a }}</p></details>{% endfor %}
+    </section>
+    {% endif %}
+    {% if page.sources %}<section class="sources" aria-label="Sources"><h2>Sources</h2><ol>{% for source in page.sources %}<li><a href="{{ source.url }}" rel="noopener" target="_blank">{{ source.label }}</a></li>{% endfor %}</ol></section>{% endif %}
+    {% if page.path == "/free/expiry-day-checklist/" %}<p><button type="button" class="btn btn-outline" data-print>Print or save as PDF</button></p>{% endif %}
+  </article>
+  <aside class="side">
+    {% if related %}<nav class="related" aria-label="Related"><h2>Related</h2>{% for item in related %}<a href="{{ item.path }}"><b>{{ item.nav }}</b><span>{{ item.description }}</span></a>{% endfor %}</nav>{% endif %}
+    {% if page.path != "/thank-you/" %}{% include "public/_newsletter.html" %}{% endif %}
+  </aside>
+</div>
+{% endblock %}

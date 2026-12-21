@@ -828,3 +828,88 @@ class CouponUse(models.Model):
     class Meta:
         ordering = ["-used_at", "-id"]
         constraints = [models.UniqueConstraint(fields=["coupon", "user"], name="one_use_per_account")]
+
+
+# ---- Website marketing (21 Dec 2026): leads, newsletter, reviews and tracking settings --------------------------------
+
+class MarketingSettings(models.Model):
+    """Tracking IDs and official profiles for the public website. Keep one row. Nothing loads until a visitor accepts
+    cookies, and each tag loads only when its ID is filled in."""
+    ga4_id = models.CharField("Google Analytics 4 measurement ID", max_length=32, blank=True, help_text="Looks like G-XXXXXXXXXX.")
+    gtm_id = models.CharField("Google Tag Manager container ID", max_length=32, blank=True, help_text="Looks like GTM-XXXXXXX.")
+    meta_pixel_id = models.CharField("Meta Pixel ID", max_length=32, blank=True, help_text="Digits only.")
+    search_console_token = models.CharField("Search Console verification token", max_length=120, blank=True,
+                                            help_text="The content value of Google's HTML-tag verification.")
+    same_as = models.TextField("Official profiles", blank=True,
+                               help_text="One URL per line (Instagram, YouTube, LinkedIn, X, Facebook). They go into the "
+                                         "Organization schema \"sameAs\" and the site footer, so keep them identical everywhere.")
+    whatsapp_number = models.CharField("WhatsApp chat number", max_length=20, default="919606568676",
+                                       help_text="Country code and number, digits only.")
+    phone = models.CharField("Phone shown on the website", max_length=20, default="+91 96065 68676")
+    email = models.EmailField("Contact email shown on the website", blank=True)
+    lead_notify_email = models.EmailField("Send new leads to", blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return "Marketing settings"
+
+    class Meta:
+        verbose_name = verbose_name_plural = "Marketing settings"
+
+
+class Lead(models.Model):
+    """A call-back or walkthrough request from the website's short form."""
+    KINDS = (("callback", "Call back"), ("demo", "Walkthrough booking"))
+    kind = models.CharField(max_length=10, choices=KINDS, default="callback")
+    name = models.CharField(max_length=80)
+    phone = models.CharField("Mobile / WhatsApp", max_length=20)
+    email = models.EmailField(blank=True)
+    trades_in = models.CharField("What they trade", max_length=60, blank=True)
+    preferred_time = models.CharField(max_length=40, blank=True)
+    page = models.CharField("Form on page", max_length=200, blank=True)
+    utm = models.JSONField("Campaign (UTM)", default=dict, blank=True)
+    consent_at = models.DateTimeField()
+    contacted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.get_kind_display()})"
+
+    class Meta:
+        ordering = ("-created_at",)
+
+
+class Subscriber(models.Model):
+    """A newsletter subscriber who gets the five-email welcome sequence (day 0, 2, 4, 7, 10)."""
+    email = models.EmailField(unique=True)
+    name = models.CharField(max_length=80, blank=True)
+    source = models.CharField(max_length=200, blank=True)
+    consent_at = models.DateTimeField()
+    token = models.CharField(max_length=40, unique=True)
+    step = models.PositiveSmallIntegerField("Welcome emails sent", default=0)
+    next_send_at = models.DateTimeField(null=True, blank=True)
+    unsubscribed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.email
+
+    class Meta:
+        ordering = ("-created_at",)
+
+
+class Testimonial(models.Model):
+    """A real customer review, shown near the sign-up buttons only once approved. Never add invented reviews."""
+    name = models.CharField(max_length=80)
+    detail = models.CharField("Who they are", max_length=80, blank=True, help_text="e.g. 'Options trader, Pune'.")
+    text = models.TextField(max_length=400)
+    rating = models.PositiveSmallIntegerField(default=5)
+    approved = models.BooleanField(default=False, help_text="Tick only with the customer's written permission to publish.")
+    sort = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ("sort", "-created_at")

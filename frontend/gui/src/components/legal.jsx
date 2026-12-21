@@ -38,6 +38,8 @@ export function LegalFooter({ sx }) {
     <Typography variant="caption" component="p" color="text.secondary" sx={{ maxWidth: 760, mx: "auto" }}>{FOOTER_TEXT}</Typography>
     <Stack component="nav" aria-label="Legal pages" direction="row" useFlexGap flexWrap="wrap" justifyContent="center" gap="4px 16px" sx={{ mt: 1 }}>
       {LEGAL_PAGES.map(([key, label]) => <Link key={key} href={legalHref(key)} underline="hover" sx={{ fontSize: 12.5, fontWeight: 700 }}>{label}</Link>)}
+      {/* Reopens the cookie bar (site.js); it matters only once a tracking tag is set in admin. */}
+      <Link component="button" type="button" data-consent-open underline="hover" sx={{ fontSize: 12.5, fontWeight: 700, verticalAlign: "baseline" }}>Cookie settings</Link>
     </Stack>
   </Box>;
 }

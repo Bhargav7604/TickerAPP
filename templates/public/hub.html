@@ -1,0 +1,11 @@
+{% extends "public/base.html" %}
+{% block content %}
+<section class="hero hero-slim"><div class="wrap"><h1>{{ page.h1 }}</h1><p class="lead">{{ page.lead }}</p>
+  <div class="cta-row"><a class="btn btn-primary btn-lg" href="/#signup" data-track="cta_click">Create your account</a><a class="text-link" href="/pricing/">Plans from ₹1,500 a month plus GST</a></div></div></section>
+<div class="wrap">
+  <p class="byline">By <a href="/about/">Samatryx Terminal team</a> · Last updated <time datetime="{{ page.updated }}">{{ updated_text }}</time></p>
+  {% if page.facts %}<section class="facts" aria-labelledby="facts-title"><h2 id="facts-title">Key facts</h2><div class="table-wrap"><table><tbody>{% for name, value in page.facts %}<tr><th scope="row">{{ name }}</th><td>{{ value }}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+  <div class="cards">{% for item in pages %}<a class="card{% if item.kind == 'pillar' %} card-pillar{% endif %}" href="{{ item.path }}">{% if item.kind == 'pillar' %}<span class="ribbon">Start here</span>{% endif %}<h2>{{ item.h1 }}</h2><p>{{ item.description }}</p><span class="more">Read: {{ item.nav }} →</span></a>{% endfor %}</div>
+  <div class="hub-news">{% include "public/_newsletter.html" %}</div>
+</div>
+{% endblock %}

@@ -73,7 +73,7 @@ export default function LoginForm({ handleLogin, request, onToken, initialView =
       if (reply) go("verify", reply.message);
     } else if (view === "verify") {
       const reply = await call("signup/verify/", { email: form.email, code: form.code });
-      if (reply) onToken?.(reply);
+      if (reply) { window.samatryxTrack?.("sign_up", { method: "email" }); onToken?.(reply); }
     } else if (view === "forgot") {
       const reply = await call("password/forgot/", { email: form.email });
       if (reply) go("reset", reply.message);
