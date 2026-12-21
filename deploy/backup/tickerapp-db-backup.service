@@ -1,0 +1,10 @@
+[Unit]
+Description=Samatryx Terminal daily database backup (C7)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tickerapp/tickerapp-db-backup.sh
+StandardOutput=append:/var/log/tickerapp-db-backup.log
+StandardError=append:/var/log/tickerapp-db-backup.log
