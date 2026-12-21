@@ -44,7 +44,8 @@ class RiskTests(TestCase):
         result = break_even_odds(22600, 22700, 20, "CE", 3 / (365 * 24), 14, "NIFTY", "3:30 pm today")
         self.assertEqual(result["pointsNeeded"], 120)
         self.assertTrue(result["text"].startswith("NIFTY must rise 120 points"))
-        self.assertIn("That looks unlikely.", result["text"])
+        self.assertRegex(result["text"], r"Chance about \d+%\.$")  # A5: a chance, never "unlikely" or "likely"
+        self.assertNotIn("likely", result["text"])
 
     def test_protect_profit_keeps_two_thirds(self):
         result = protect_profit("buy", 100, 130, 1, 100)

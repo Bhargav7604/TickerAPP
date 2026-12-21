@@ -417,7 +417,7 @@ def get_snapshots(request):
         history = empty_snapshot_history()
 
         for snapshot in snapshots:
-            if snapshot.index_key not in history:
+            if snapshot.index_key not in history or not switches.index_on(snapshot.index_key):  # A1: BSE off hides SENSEX
                 continue
 
             history[snapshot.index_key].append(snapshot_payload(snapshot))

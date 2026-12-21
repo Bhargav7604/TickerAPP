@@ -8,6 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 from kiteconnect import KiteTicker
 
+from . import market_data
 from .instruments import resolve_spot_tokens
 from .live_cache import publish_feed
 from .market_contracts import contract_to_payload, get_master_contract, resolve_contract_rows
@@ -81,13 +82,15 @@ class SharedMarketFeed:
             tokens.add(token)
         spots = resolve_spot_tokens(frame)
         tokens.update(token for token in spots.values() if token is not None)
-        tokens = sorted(tokens)
+        # A1: only instruments of switched-on segments are subscribed (a switch change gives a new signature and a reconnect).
+        tokens = sorted(token for token in tokens if market_data.token_on(token, frame))
         extra = {}
         if self.tracker is not None:
             try:
                 extra = self.tracker.configure()
             except Exception:
                 extra = dict(self.extra_tokens)  # keep the last good board subscription
+        extra = {token: mode for token, mode in extra.items() if market_data.token_on(token, frame)}
         signature = (credentials.api_key, credentials.access_token, tuple(tokens), tuple(sorted(extra.items())))
         with self.lock:
             self.contracts = contracts

@@ -12,8 +12,8 @@ import pandas as pd
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
-from kiteconnect import KiteConnect
 
+from . import market_data
 from .market_hours import fno_close
 from .live_cache import safe_add, safe_delete, safe_get, safe_get_many, safe_set, safe_set_many
 from .market_contracts import CONTRACT_MONTH_INDEX, CONTRACT_NAMES, get_master_contract, market_today, resolve_contract_rows
@@ -251,8 +251,8 @@ def broker():
     if not credentials or not credentials.api_key or not credentials.access_token:
         return None, None
     session = hashlib.sha256((credentials.api_key + ":" + credentials.access_token).encode()).hexdigest()
-    client = KiteConnect(api_key=credentials.api_key, access_token=credentials.access_token, timeout=8)
-    return client, session
+    # A1: the client comes from the data module, which drops instruments of switched-off segments.
+    return market_data.connect(credentials.api_key, credentials.access_token), session
 
 
 def broker_entry_key(cache_id, session, key):

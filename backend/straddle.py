@@ -18,6 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
+from . import switches
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
 from .equity import QUOTE_CACHE_ID, broker, cached_broker_result, catalogue
 from .live_cache import read_feed, remember, safe_get
@@ -369,7 +370,8 @@ def watch_payload(now=None):
     if not watch or not watch.get("indices"):
         watch = remember(f"straddle:watch:recorded:{today}", WATCH_TTL, lambda: recorded_watch(today))
     order = list(OPTION_INDEXES)
-    rows = sorted(watch["indices"].values(), key=lambda entry: order.index(entry["index"]))
+    # A1: SENSEX and BANKEX leave the list while BSE is switched off.
+    rows = sorted((entry for entry in watch["indices"].values() if switches.index_on(entry["index"])), key=lambda entry: order.index(entry["index"]))
     for entry in rows:
         entry["dte"] = (dt.date.fromisoformat(entry["expiry"]) - today).days
     return {"at": watch.get("at"), "vix": watch.get("vix") or board_vix(), "indices": rows, "marketOpen": is_recording_time(now)}

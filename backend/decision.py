@@ -12,6 +12,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from . import switches
 from .equity import broker, catalogue
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
 from .live_cache import read_feed, remember, safe_get, safe_set
@@ -334,7 +335,8 @@ def decision_payload(now=None):
     calendar = expiry_calendar(today)
     contracts = resolve_contracts("current")
     feed = live_quotes()
-    cards = [card(key, now, contracts, calendar, danger_notes, feed) for key in CONTRACT_NAMES]
+    # A1: an index whose exchange is switched off (SENSEX with BSE off) has no card.
+    cards = [card(key, now, contracts, calendar, danger_notes, feed) for key in CONTRACT_NAMES if switches.index_on(key)]
     expiring = [key for key, expiries in calendar.items() if expiries and expiries[0]["label"] == "Today"]
     # On expiry day the countdown is to the expiring contracts' close (15:30); other days to the F&O close.
     close = dt.datetime.combine(today, EXPIRING_CONTRACT_CLOSE if expiring else fno_close(today), tzinfo=MARKET_TZ)

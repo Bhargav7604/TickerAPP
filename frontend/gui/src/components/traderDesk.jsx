@@ -4,6 +4,7 @@ import "../traderDesk.css";
 import { clockOf, dateOf, price, rupees } from "../traderData";
 import { ENGLISH_ONLY, LANGUAGES, readLanguage, saveLanguage, translate } from "../i18n";
 import { withArrow } from "../trend";
+import { indexOn, useSwitches } from "../switches";
 
 const TABS = [["plan", "Plan a trade"], ["trades", "My trades"], ["coach", "Coach"], ["alerts", "Alerts"], ["replay", "Replay"], ["expiry", "Expiry report"], ["money", "My money"]];
 const INDEXES = [["nifty", "NIFTY"], ["banknifty", "BANKNIFTY"], ["sensex", "SENSEX"], ["stock", "Stock F&O"]];
@@ -62,10 +63,11 @@ function PlanTab({ api, overview, onSaved }) {
   const practice = overview.practice && overview.profile.practiceMode;
   // A4: no suggested stop. Checking and saving wait for a stop the user typed.
   const ownStop = Number(form.stop) > 0;
+  const switches = useSwitches();  // A1: SENSEX leaves the list while BSE is switched off
   const money = overview.practice ? (practice ? "practice money" : "real money") : "";
   return <div className="desk-plan">
     <form className="desk-card desk-form" onSubmit={check} aria-label="Plan a trade">
-      <label>Market<select value={form.index} onChange={event => update("index", event.target.value)}>{INDEXES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <label>Market<select value={form.index} onChange={event => update("index", event.target.value)}>{INDEXES.filter(([key]) => key === "stock" || key === form.index || indexOn(key, switches)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       {form.index === "stock" ? <>
         <label>Contract symbol<input value={form.symbol} onChange={event => update("symbol", event.target.value)} placeholder="e.g. RELIANCE26NOVFUT" /></label>
         <label>Lot size<input type="number" min="1" value={form.lotSize} onChange={event => update("lotSize", event.target.value)} placeholder="from your broker" /></label>

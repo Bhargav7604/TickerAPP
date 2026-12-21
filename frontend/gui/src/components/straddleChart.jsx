@@ -13,6 +13,7 @@ import { useTheme } from "../theme";
 import { CHART, MONO, SANS } from "../ui/brand";
 import { Panel, Tag, toneColor } from "./boardUi";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
+import { indexOn, useSwitches } from "../switches";
 
 const LIVE_MS = 5000;
 const IDLE_MS = 60000;
@@ -380,11 +381,12 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
     {options.map(([key, text]) => <MenuItem key={key} value={key}>{text}</MenuItem>)}
   </TextField>;
   const age = data?.live ? Math.max(0, Math.round((now - fetchedAt) / 1000)) : null;
+  const switches = useSwitches();  // A1: SENSEX and BANKEX leave the list while BSE is switched off
   const status = data && <Tag color={data.live ? "success" : "default"}>{data.live ? "LIVE" : "RECORDED"}</Tag>;
 
   return <Panel aria-label={`${label} straddle`} sx={{ p: { xs: 1.25, md: 1.5 } }}>
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center", mb: 1.25 }}>
-      {select(`Index for chart`, index, onIndex, INDICES, 130)}
+      {select(`Index for chart`, index, onIndex, INDICES.filter(([key]) => key === index || indexOn(key, switches)), 130)}
       {select(`${label} expiry`, expiry, value => { setExpiry(value); setDay(""); }, expiries.map(item => [item, compact ? shortDate(item) : dateText(item)]), compact ? 100 : 160)}
       {data?.days?.length > 1 && select(`${label} day`, day || data.day, value => setDay(value === data.days[0] ? "" : value),
         data.days.map((item, i) => [item, i === 0 ? `${compact ? shortDate(item) : dateText(item)} (latest)` : compact ? shortDate(item) : dateText(item)]), compact ? 120 : 180)}

@@ -9,6 +9,7 @@ import {
   OI_CHANGE_WINDOWS, OI_INDEXES, readChangeWindow, readStrikeRange, saveChangeWindow, saveStrikeRange, shortOi, signClass, signedShortOi,
   STRIKE_RANGES, timeLabel,
 } from "../oiData";
+import { indexOn, useSwitches } from "../switches";
 
 const TREND_REFRESH_MS = 30000;
 const LIVE_REFRESH_MS = 3000;
@@ -236,6 +237,7 @@ function OiAnalysis({ api, boardApi }) {
   const data = tab === "trend" ? trend : tab === "chain" ? chain : null;
   const latest = trend?.rows?.[0];
   const indexLabel = OI_INDEXES.find(([key]) => key === index)[1];
+  const switches = useSwitches();  // A1: SENSEX leaves the list while BSE is switched off
 
   const status = tab === "chain" && chain?.bucketTime
     ? `chain @${clockLabel(chain.bucketTime)} · ${live && chain.marketOpen ? "live quotes every 3 sec" : live ? "closed — last print" : "last recording"}`
@@ -251,7 +253,7 @@ function OiAnalysis({ api, boardApi }) {
       {tab !== "stocks" && <div className="oi-controls">
         <label>Symbol
           <select value={index} onChange={event => setIndex(event.target.value)} aria-label="Symbol">
-            {OI_INDEXES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            {OI_INDEXES.filter(([key]) => key === index || indexOn(key, switches)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
         <label>Expiry

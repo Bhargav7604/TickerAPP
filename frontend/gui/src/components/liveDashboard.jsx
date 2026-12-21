@@ -5,10 +5,11 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import LiveChart from "./liveChart";
-import { CANDLE_SIZES, DASHBOARD_CHARTS, DEFAULT_ORDER, readOrder, readSizes, saveOrder, saveSizes } from "../dashboardData";
+import { CANDLE_SIZES, DASHBOARD_CHARTS, DEFAULT_ORDER, chartOn, readOrder, readSizes, saveOrder, saveSizes } from "../dashboardData";
 import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { withArrow } from "../trend";
+import { useSwitches } from "../switches";
 
 const QUOTES_MS = 3000;
 const CANDLES_MS = 60000;
@@ -105,6 +106,7 @@ function ChartCard({ chart, quote, interval, onInterval, api }) {
 }
 
 export default function LiveDashboard({ api }) {
+  const switches = useSwitches();
   const [order, setOrder] = useState(readOrder);
   const [sizes, setSizes] = useState(readSizes);
   const [quotes, setQuotes] = useState({});
@@ -167,7 +169,7 @@ export default function LiveDashboard({ api }) {
       onDragEnd={({ active, over }) => changeOrder(moveChart(order, active.id, over?.id))}>
       <SortableContext items={order} strategy={rectSortingStrategy}>
         <Box sx={{ display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" } }}>
-          {order.map(id => <ChartCard key={id} chart={BY_ID[id]} quote={quotes[id]} interval={sizes[id] || "5minute"} onInterval={changeSize} api={api} />)}
+          {order.filter(id => chartOn(id, switches)).map(id => <ChartCard key={id} chart={BY_ID[id]} quote={quotes[id]} interval={sizes[id] || "5minute"} onInterval={changeSize} api={api} />)}
         </Box>
       </SortableContext>
     </DndContext>

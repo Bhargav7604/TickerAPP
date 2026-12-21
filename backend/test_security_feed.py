@@ -264,11 +264,11 @@ class SnapshotMonthIsolationTests(TestCase):
         with patch("backend.snapshot_recorder.dt") as clock, patch("backend.snapshot_recorder.get_master_contract"), \
                 patch("backend.snapshot_recorder.resolve_contract_rows", return_value=futures), \
                 patch("backend.snapshot_recorder.resolve_atm_option_rows", return_value=options), \
-                patch("backend.snapshot_recorder.KiteConnect") as broker, patch("backend.snapshot_recorder.log"):
+                patch("backend.market_data.KiteConnect") as broker, patch("backend.snapshot_recorder.log"):
             clock.datetime.now.return_value = now
-            broker.return_value.quote.side_effect = lambda *symbols: {symbol: quote for symbol in symbols}
+            broker.return_value.quote.side_effect = lambda names: {symbol: quote for symbol in names}
             record_market_snapshot()
-            self.assertEqual(len(broker.return_value.quote.call_args.args), 2)
+            self.assertEqual(len(broker.return_value.quote.call_args.args[0]), 2)  # through the A1 data module
         for month in ["current", "next", "far"]:
             self.assertEqual(MarketSnapshot.objects.filter(contract_month=month, instrument_type__in=["CE", "PE"]).count(), 2)
         self.assertEqual(MarketSnapshot.objects.count(), 9)

@@ -5,8 +5,10 @@ DEFAULTS = {"nse_shares": True, "nse_fno": True, "bse": True, "mcx": True, "glob
             "practice_mode": False, "swing_alerts": False}
 CACHE_KEY = "feature-switches-v1"
 CACHE_SECONDS = 5
-# Kite exchange codes and the switch that covers each. Anything else is off.
-EXCHANGE_SWITCH = {"NSE": "nse_shares", "NFO": "nse_fno", "BSE": "bse", "BFO": "bse", "MCX": "mcx"}
+# Kite exchange codes and the switch that covers each. NSE currency and commodity derivatives (CDS, NCO) count as NSE F&O,
+# BSE currency (BCD) as BSE, and GLOBAL indices as global prices. Anything else is off.
+EXCHANGE_SWITCH = {"NSE": "nse_shares", "NFO": "nse_fno", "CDS": "nse_fno", "NCO": "nse_fno", "BSE": "bse", "BFO": "bse", "BCD": "bse",
+                   "MCX": "mcx", "GLOBAL": "global_prices"}
 # Index keys used across the app and the exchange that lists each.
 BSE_INDEXES = {"sensex", "bankex"}
 

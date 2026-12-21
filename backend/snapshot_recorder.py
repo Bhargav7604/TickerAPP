@@ -3,7 +3,7 @@ import math
 import traceback
 from zoneinfo import ZoneInfo
 
-from kiteconnect import KiteConnect
+from . import market_data
 from kiteconnect.exceptions import TokenException
 
 from .market_hours import fno_close_minutes
@@ -144,8 +144,7 @@ def record_market_snapshot():
         if not future_instruments:
             return
 
-        kite = KiteConnect(api_key=kite_settings.api_key)
-        kite.set_access_token(kite_settings.access_token)
+        kite = market_data.connect(kite_settings.api_key, kite_settings.access_token)  # A1: the one data gateway
         future_quotes = kite.quote(*future_instruments.keys())
         bucket_time = current_bucket_time(now).replace(tzinfo=None)
         saved_count = 0

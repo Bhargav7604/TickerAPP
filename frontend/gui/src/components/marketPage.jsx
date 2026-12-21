@@ -7,6 +7,7 @@ import { mono, PageShell, StickyHead } from "../ui/Glass";
 import { withArrow } from "../trend";
 import { AdvanceDonut, BreadthColumns, DriverBars, IndexSpark } from "./marketGraphs";
 import { GlobalCues } from "./globalCues";
+import { useSwitches } from "../switches";
 
 export { GLOBAL_GROUPS, globalQuotesUrl } from "./globalCues";
 
@@ -222,6 +223,7 @@ function Breadth({ stocks }) {
 
 export default function MarketPage({ api }) {
   const { snapshot, error, loading } = useBoard(api);
+  const switches = useSwitches();
   const [pick, setPick] = useState(null);
   const stocks = useMemo(() => snapshot?.stocks || [], [snapshot]);
   const flows = useMemo(() => sectorFlow(stocks), [stocks]);
@@ -255,7 +257,7 @@ export default function MarketPage({ api }) {
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1.3fr)" }, gap: 1.5, mb: 1.5 }}>
         <Panel title="Market mood" note="breadth · VIX · PCR · sector money">{mood && <Mood mood={mood} flat={Math.max(0, stocks.length - mood.adv - mood.dec)} />}</Panel>
-        <Panel title="Global cues" note="US closed overnight · Asia live · Europe from 13:30 IST"><GlobalCues height={{ xs: 520, md: 430 }} /></Panel>
+        {switches.globalPrices && <Panel title="Global cues" note="US closed overnight · Asia live · Europe from 13:30 IST"><GlobalCues height={{ xs: 520, md: 430 }} /></Panel>}
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1fr)" }, gap: 1.5, mb: 1.5 }}>
         <Panel title="Sector heatmap" note="average move · click to trace its money"><SectorHeat stocks={stocks} flows={flows} onTrace={trace} /></Panel>

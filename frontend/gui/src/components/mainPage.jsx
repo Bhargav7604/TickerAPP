@@ -19,6 +19,7 @@ import { makeNewsApi } from "../newsData";
 import { makeStraddleApi } from "../straddleData";
 import { MARKETS, makeCommodityApi, readMarket, saveMarket } from "../commodityData";
 import { LegalFooter } from "./legal";
+import { getSwitches, subscribeSwitches } from "../switches";
 
 // Old links keep working: #market and #index open Home.
 const PAGE_ALIASES = { market: "dashboard", index: "dashboard" };
@@ -50,7 +51,8 @@ class MainPage extends Component {
       currentPage,
       menuOpen: false,
       // A link to an Indian-market page opens the Indian market even if Commodity was chosen last time.
-      market: INDIA_ONLY.includes(currentPage) ? "india" : readMarket()
+      market: INDIA_ONLY.includes(currentPage) || !getSwitches().mcx ? "india" : readMarket(),
+      mcx: getSwitches().mcx,
     }
     this.equityApi = props.equityApi || makeEquityApi(props.request);
     this.indexOptionsApi = props.indexOptionsApi || makeEquityApi(props.request, "index-options");
@@ -67,8 +69,14 @@ class MainPage extends Component {
     this.commodityHomeApi = { decision: signal => this.commodityApi.decision(signal) };
   }
 
-  componentDidMount() { window.addEventListener("hashchange", this.syncPage); }
-  componentWillUnmount() { window.removeEventListener("hashchange", this.syncPage); }
+  componentDidMount() {
+    window.addEventListener("hashchange", this.syncPage);
+    // A1: with MCX switched off the Commodity market disappears and the Indian market shows.
+    this.unsubscribeSwitches = subscribeSwitches(values => {
+      this.setState(state => ({ mcx: values.mcx, market: values.mcx ? state.market : "india" }));
+    });
+  }
+  componentWillUnmount() { window.removeEventListener("hashchange", this.syncPage); this.unsubscribeSwitches?.(); }
   syncPage = () => {
     const currentPage = pageFromHash();
     if (INDIA_ONLY.includes(currentPage) && this.state.market === "commodity") saveMarket("india");
@@ -168,7 +176,7 @@ class MainPage extends Component {
           <Navbar changePage={this.changePage} currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh}
             onMenu={() => this.setState({ menuOpen: true })} menuOpen={this.state.menuOpen} />
           <Box component="nav" aria-label="Market" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", px: { xs: 2, md: 3 }, pt: { xs: 1.5, md: 2 } }}>
-            <Segmented label="Choose market" value={market} onChange={this.changeMarket} options={MARKETS} highlight />
+            {this.state.mcx && <Segmented label="Choose market" value={market} onChange={this.changeMarket} options={MARKETS} highlight />}
             <Typography variant="caption" color="text.secondary">
               {market === "commodity" ? "MCX futures · 09:00–23:30/23:55 IST" : "NSE · BSE 09:15–15:30 · F&O to 15:45 IST"}
             </Typography>

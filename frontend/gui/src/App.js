@@ -10,6 +10,7 @@ import LoginForm from "./components/loginForm.jsx";
 import { alertLotThreshold, describeAlertThresholds, DEFAULT_ALERT_LOT_THRESHOLDS } from "./alertThresholds";
 import MentorView from "./components/mentorView";
 import LegalPage, { legalPageFromHash } from "./components/legal";
+import { setSwitches } from "./switches";
 
 toast.configure();
 
@@ -340,6 +341,7 @@ class App extends Component {
       const json = await this.request("current-user/", "GET", null, true, false);
 
       if (json.type === "success") {
+        setSwitches(json.switches);
         this.setState({ username: json.username });
         this.startDashboardData();
       }
@@ -541,7 +543,8 @@ class App extends Component {
         return;
       }
 
-      this.request("current-user/", "GET", null, true, false);
+      // The same check carries the feature switches (A1), so a switch change reaches open screens within seconds.
+      Promise.resolve(this.request("current-user/", "GET", null, true, false)).then(json => setSwitches(json?.switches)).catch(() => {});
     }, AUTH_CHECK_INTERVAL_MS);
   }
 
@@ -565,6 +568,7 @@ class App extends Component {
       const user_json = await this.request("current-user/", "GET", null, true, false);
 
       if (user_json.type === "success") {
+        setSwitches(user_json.switches);
         this.setState({
           username: user_json.username
         });

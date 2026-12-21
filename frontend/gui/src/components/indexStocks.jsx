@@ -3,6 +3,7 @@ import "../indexStocks.css";
 import StockHeatmap from "./stockHeatmap";
 import { BUILDUP_NAMES, HEATMAP_INDEXES, clock, price, readStockIndex, readStockView, saveStockIndex, saveStockView, signedNumber, signedPct, signedPctBare, tone, whole } from "../indexStocksData";
 import { withArrow } from "../trend";
+import { indexOn, useSwitches } from "../switches";
 
 const LIVE_MS = 3000;  // the server keeps stock quotes for 3 seconds
 const TICK_MS = 1200;
@@ -226,6 +227,7 @@ const HEATMAP_ONLY = "nifty500";
 
 function IndexStocks({ api }) {
   const [index, setIndex] = useState(readStockIndex);
+  const switches = useSwitches();  // A1: SENSEX leaves the tabs while BSE is switched off
   const [view, setView] = useState(readStockView);
   const [openRequest, setOpenRequest] = useState(null);
   const shownView = index === HEATMAP_ONLY ? "heatmap" : view;
@@ -246,7 +248,7 @@ function IndexStocks({ api }) {
       </div>
       <div className="ix-controls">
         <div className="ix-tabs" role="tablist" aria-label="Index">
-          {HEATMAP_INDEXES.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={index === key}
+          {HEATMAP_INDEXES.filter(([key]) => key === index || indexOn(key, switches)).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={index === key}
             className={index === key ? "active" : ""} onClick={() => chooseIndex(key)}>{label}</button>)}
         </div>
         <div className="ix-tabs" role="group" aria-label="View">

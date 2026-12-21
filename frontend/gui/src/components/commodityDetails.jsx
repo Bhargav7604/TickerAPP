@@ -11,6 +11,7 @@ import { levelsOf } from "../boardData";
 import { mono, Segmented } from "../ui/Glass";
 import { useTheme } from "../theme";
 import { CHART, LINE_COLORS, MONO } from "../ui/brand";
+import { useSwitches } from "../switches";
 
 const OVERVIEW_MS = 3000;
 const HISTORY_MS = 60000;
@@ -195,6 +196,8 @@ function NetLotsPanel({ api }) {
 // ---- international prices ----------------------------------------------------------------------------------------
 function InternationalPrices() {
   const { theme } = useTheme();
+  const { globalPrices } = useSwitches();  // A1: TradingView's global prices only while that switch is on
+  if (!globalPrices) return null;
   return <Paper component="section" aria-label="International prices" sx={{ gridArea: "activity", p: 2, minWidth: 0, display: "flex", flexDirection: "column" }}>
     <Title note="Brent, WTI, COMEX metals and the rupee from TradingView">International prices</Title>
     <Box sx={{ position: "relative", flex: 1, minHeight: 380 }}>
