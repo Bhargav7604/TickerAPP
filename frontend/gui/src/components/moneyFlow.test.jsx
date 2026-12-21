@@ -61,7 +61,11 @@ test("shows the read line, sectors, five conditions, tunnels and strong tables",
   expect(bulls).toHaveLength(Math.min(14, A.strongB.length));
   expect(bulls[0]).toHaveAccessibleName(A.strongB[0].sym);
   expect(bulls[0]).toHaveTextContent(`${A.mem[A.strongB[0].sym].bull.size}/${A.nAvail}`);
-  expect(bulls[0]).toHaveTextContent(A.strongB[0].sector);   // the sector is shown in full under the name
+  expect(within(bulls[0]).queryByText(A.strongB[0].sector)).not.toBeInTheDocument();   // no sector column: the stock card shows it
+  // Breadth and the day chart sit under the diagram, not inside it.
+  const diagram = screen.getByRole("group", { name: "Bullish names" }).parentElement.parentElement;
+  expect(diagram).not.toContainElement(screen.getByRole("region", { name: "Market breadth" }));
+  expect(diagram).not.toContainElement(screen.getByRole("region", { name: "The day" }));
   expect(within(screen.getByRole("list", { name: "Names with checks down" })).getAllByRole("listitem")).toHaveLength(Math.min(14, A.strongS.length));
   expect(screen.getByRole("region", { name: "Market breadth" })).toHaveTextContent("Sensex 30");
   expect(screen.getByText(/rule: top 10 per condition/)).toBeInTheDocument();

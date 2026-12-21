@@ -13,7 +13,7 @@ const STRONG_CAP = 14;
 const SERIES_CAP = 500;
 const MAX_DOTS = 320;
 const FLOW_COLUMNS = "minmax(150px, 1.3fr) minmax(120px, 1.4fr) 70px 78px 56px 56px 64px 132px minmax(170px, 1.4fr)";
-// The name gets the room; its sector sits on a second line, so neither is cut short.
+// No sector column: the name gets the room, and clicking it opens the stock card with its sector (21 Dec review).
 const STRONG_COLUMNS = "minmax(0, 1fr) auto 40px 34px 64px";
 
 const clockOf = seconds => new Date((seconds || Date.now() / 1000) * 1000)
@@ -211,7 +211,7 @@ function StrongTable({ side, A, lock, onPick, onHover }) {
   const title = <Box component="span" sx={{ color: bull ? UP : DOWN, fontWeight: 900, letterSpacing: 1 }}>{bull ? `▲ ${upLabel(A)}` : `▼ ${downLabel(A)}`}</Box>;
   return <Panel title={title} aria-label={bull ? upLabel(A) : downLabel(A)} note={`${list.length} names · ${A.need}+ of ${A.nAvail} conditions`}>
     <Box sx={{ display: "grid", gridTemplateColumns: STRONG_COLUMNS, gap: 1, fontSize: 10.5, color: "text.secondary", fontWeight: 700, textTransform: "uppercase", pb: 0.5, borderBottom: 1, borderColor: "divider" }}>
-      <span>Name · sector</span><span>Agree</span><span>N</span><span>Build</span><Box component="span" sx={{ textAlign: "right" }}>Chg</Box>
+      <span>Name</span><span>Agree</span><span>N</span><span>Build</span><Box component="span" sx={{ textAlign: "right" }}>Chg</Box>
     </Box>
     <Box role="list" aria-label={bull ? "Names with checks up" : "Names with checks down"}>
     {list.length ? list.slice(0, STRONG_CAP).map(st => {
@@ -221,10 +221,7 @@ function StrongTable({ side, A, lock, onPick, onHover }) {
         onMouseEnter={() => onHover({ sym: st.sym })} onMouseLeave={() => onHover(null)}
         sx={{ display: "grid", gridTemplateColumns: STRONG_COLUMNS, gap: 1, alignItems: "center", fontSize: 12.5, py: 0.45, px: 0.25,
           borderBottom: 1, borderColor: "divider", bgcolor: traced ? "action.selected" : "transparent", "&:hover": { bgcolor: "action.hover" } }}>
-        <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: 0.25 }}><NameButton st={st} onPick={onPick} /><SegBadges st={st} /></Box>
-          <Box sx={{ color: "text.secondary", fontSize: 11.5, lineHeight: 1.3 }}>{st.sector}</Box>
-        </Box>
+        <Box sx={{ minWidth: 0, display: "flex", alignItems: "center", flexWrap: "wrap", rowGap: 0.25 }}><NameButton st={st} onPick={onPick} /><SegBadges st={st} /></Box>
         <Box component="span" sx={{ display: "inline-flex", gap: "3px" }}>
           {available.map(cond => <Box key={cond.id} component="i" title={`${cond.name}: ${M.has(cond.id) ? `in the ${side} list` : "not in the list"}`}
             sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: M.has(cond.id) ? (bull ? UP : DOWN) : "transparent", border: 1,
@@ -369,11 +366,11 @@ export default function MoneyFlow({ api }) {
         <Box component="span" sx={{ color: A.strongS.length ? DOWN : "text.primary" }}>{read.bears}</Box>{" "}{read.tape}</Typography>
     </Box>
 
-    {/* Four columns with room for the flow lines only on wide screens (the sidebar takes up to 252px); two below that.
-        Narrower gaps leave the checks lists on the right enough room to show names and sectors in full on a laptop. */}
+    {/* The diagram: sectors → checks → bullish / bearish / neutral → the checks lists, with flow lines on wide screens
+        (four columns; two below that). Only panels the lines connect sit inside it; breadth and the day chart are below. */}
     <Box ref={board} sx={{ position: "relative", display: "grid", alignItems: "start", rowGap: 1.5, columnGap: { xs: 1.5, xl: 4 },
       gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))",
-        xl: "minmax(220px, 270px) minmax(300px, 360px) minmax(220px, 260px) minmax(400px, 1fr)" } }}>
+        xl: "minmax(220px, 270px) minmax(300px, 360px) minmax(200px, 240px) minmax(400px, 1fr)" } }}>
       <FlowLines paths={paths} highlight={highlight} />
       <Box sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
         <SectorsPanel A={A} lock={lock} onLock={setLock} onHover={setHover} />
@@ -392,13 +389,17 @@ export default function MoneyFlow({ api }) {
           </Box>
           <Typography sx={{ ...mono, fontSize: 22, fontWeight: 900, color: "text.secondary" }}>{A.leaning.neutral}</Typography>
         </Box>
-        <BreadthPanel stocks={rows} unpriced={unpricedRows} />
-        <DayChart series={series} need={A.need} />
       </Stack>
       <Stack spacing={1.25} sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
         <StrongTable side="bull" A={A} lock={lock} onPick={setPick} onHover={setHover} />
         <StrongTable side="bear" A={A} lock={lock} onPick={setPick} onHover={setHover} />
       </Stack>
+    </Box>
+
+    {/* Not part of the diagram, so they sit under it (21 Dec 2026 review). */}
+    <Box sx={{ display: "grid", gap: 1.5, mt: 2, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
+      <BreadthPanel stocks={rows} unpriced={unpricedRows} />
+      <DayChart series={series} need={A.need} />
     </Box>
 
     <SectorFlowTable flows={flows} lock={lock} onLock={setLock} onPick={setPick} />
