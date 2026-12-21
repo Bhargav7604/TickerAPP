@@ -48,8 +48,9 @@ function SidebarContent({ expanded, onToggle, toggleLabel, toggleIcon, onExpand,
   return <Box sx={{ height: "100%", display: "flex", flexDirection: "column" }}>
     <Box sx={{ flex: "none", display: "flex", flexDirection: expanded ? "row" : "column", alignItems: "center", justifyContent: expanded ? "space-between" : "center", gap: 1, pt: 1.5, pb: 1, px: expanded ? 2.25 : 0 }}>
       <ButtonBase aria-label="Samatryx Terminal home" onClick={() => onOpen("dashboard")} sx={{ borderRadius: 2, flex: "none" }}>
-        {/* The files carry the logo's clear space, so these heights keep it above its smallest allowed size. */}
-        <Box component="img" src={expanded ? logo : symbol} alt="" sx={{ height: expanded ? 42 : 52, ml: expanded ? -1 : 0, display: "block" }} />
+        {/* The brand kit's files as supplied: 156 px wide keeps the logo above its 140 px minimum, and the space around it
+            stays at least one grid cell (about 10 px), the brand book's clear space. */}
+        <Box component="img" src={expanded ? logo : symbol} alt="" sx={{ height: expanded ? 36 : 34, my: 0.5, display: "block" }} />
       </ButtonBase>
       <Tooltip title={toggleLabel} placement="right">
         <IconButton aria-label={toggleLabel} aria-expanded={expanded} onClick={onToggle} sx={{ width: 40, height: 40, borderRadius: 3, color: "text.secondary" }}>{toggleIcon}</IconButton>

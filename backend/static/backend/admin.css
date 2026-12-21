@@ -1550,12 +1550,13 @@ body:not(.ql-admin-login) #content {
 
 .ql-admin-logo {
   display: block;
-  margin-left: -8px;
+  margin: 4px 0;
 }
 
+/* The brand kit's logo as supplied: 156 px wide, above the 140 px minimum. */
 .ql-admin-logo img {
   display: block;
-  height: 44px;
+  height: 36px;
   width: auto;
 }
 
@@ -1582,8 +1583,8 @@ body:not(.ql-admin-login) #content {
 
 .ql-login-logo {
   display: block;
-  height: 76px;
-  margin: -8px 0 0 -13px;
+  height: 60px;
+  margin: 0 0 8px;
   max-width: 100%;
   width: auto;
 }

@@ -86,7 +86,7 @@ export default function LoginForm({ handleLogin, request, onToken }) {
     <Fade in appear timeout={320}>
       <Paper component="section" aria-label="Samatryx Terminal sign-in" sx={{ width: "100%", maxWidth: 1000, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" }, overflow: "hidden", borderRadius: "16px" }}>
         <Box sx={{ p: { xs: 3, sm: 5 }, display: "flex", flexDirection: "column" }}>
-          <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ alignSelf: "flex-start", height: 64, ml: "-11px", mb: 3.5 }} />
+          <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ alignSelf: "flex-start", height: 52, mb: 3.5 }} />
           <Typography variant="h1" component="h1" sx={{ mb: 3 }}>{titles[view]}</Typography>
           {notice && <Typography role="status" color="text.secondary" sx={{ mb: 2 }}>{notice}</Typography>}
           {error && <Typography role="alert" color="error.main" sx={{ mb: 2, fontWeight: 600 }}>{error}</Typography>}

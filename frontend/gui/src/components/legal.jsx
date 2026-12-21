@@ -48,7 +48,7 @@ export default function LegalPage({ page }) {
         <ArrowLeft size={15} aria-hidden="true" />Back to Samatryx Terminal
       </Link>
       <Paper component="article" aria-label={title} sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: "16px" }}>
-        <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ height: 44, ml: "-8px", mb: 2.5 }} />
+        <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ height: 40, mb: 2.5 }} />
         <Typography variant="h1" component="h1" sx={{ mb: 2 }}>{title}</Typography>
         <Stack spacing={1.5}>
           <Blank>Kiran will supply the lawyer-approved text for this page.</Blank>

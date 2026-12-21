@@ -87,7 +87,7 @@ export default function Navbar({ changePage = () => {}, currentPage, handleDashb
       </Tooltip>
       <Box component="button" type="button" onClick={() => changePage("dashboard")} aria-label="Samatryx Terminal home"
         sx={{ display: "flex", alignItems: "center", border: 0, background: "none", p: 0.5, cursor: "pointer", borderRadius: 2, flex: "none" }}>
-        <Box component="img" src={logo} alt="" sx={{ height: 42, display: "block" }} />
+        <Box component="img" src={logo} alt="" sx={{ height: 36, display: "block" }} />
       </Box>
       <Box sx={{ flex: 1 }} />
       {!OWN_REFRESH.includes(currentPage) && handleDashboardRefresh && <Tooltip title="Refresh market data">
