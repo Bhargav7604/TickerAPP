@@ -176,8 +176,10 @@ function StockDetail({ stock }) {
     <div>
       <h3>Futures{futures ? ` · ${futures.symbol}` : ""}</h3>
       {futures ? <dl>
-        <dt>Price</dt><dd>{price(futures.ltp)}</dd><dt>OI</dt><dd>{whole(futures.oi)}</dd>
-        <dt>OI change</dt><dd className={tone(futures.oiChange)}>{signedNumber(futures.oiChange)} ({signedPctBare(futures.oiChangePct)})</dd>
+        <dt>Price</dt><dd>{price(futures.ltp)}</dd><dt>{futures.allMonths ? "OI (all months)" : "OI"}</dt><dd>{whole(futures.oi)}</dd>
+        <dt>OI change</dt>{futures.oiCheck
+          ? <dd>Being checked</dd>
+          : <dd className={tone(futures.oiChange)}>{signedNumber(futures.oiChange)} ({signedPctBare(futures.oiChangePct)})</dd>}
         <dt>Build-up</dt><dd>{futures.buildup || "Waiting for yesterday's OI"}</dd>
       </dl> : <p className="ix-muted">This stock has no futures contract.</p>}
     </div>

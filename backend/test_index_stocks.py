@@ -27,7 +27,7 @@ def history(symbol="HDFCBANK", futures_symbol="HDFCBANK26NOVFUT", oi=1000):
 
 def board_snapshot(*rows):
     """B8: the saved board snapshot (feed 7) Index Stocks now reads its stock prices, sectors and counts from."""
-    fields = ["sym", "sector", "ltp", "prev", "open", "high", "low", "vwap", "volume"]
+    fields = ["sym", "sector", "ltp", "prev", "open", "high", "low", "vwap", "volume", "oi", "prevOi", "oiCheck"]
     return {"fields": fields, "rows": [[row.get(field) for field in fields] for row in rows], "asOf": 1793600000, "session": SESSION}
 
 
@@ -146,6 +146,15 @@ class PayloadTests(TestCase):
         self.assertIsNone(data["leading"])
         self.assertEqual(data["spot"], {"ltp": 56500.0, "change": 500.0, "changePct": 0.89})
         self.assertEqual((data["sessionDate"], data["levelsReady"], data["missing"], data["message"]), (SESSION, 1, [], ""))
+
+    def test_futures_oi_is_the_all_month_total_from_the_snapshot(self):
+        rows = [dict(zip(SNAPSHOT["fields"], row)) for row in SNAPSHOT["rows"]]
+        rows[0].update(oi=11600, prevOi=12000)   # HDFCBANK on a rollover day: total −3.3%, not the near month's fall
+        futures = next(row for row in self.payload(board_snapshot(*rows))["stocks"] if row["symbol"] == "HDFCBANK")["futures"]
+        self.assertEqual((futures["oi"], futures["oiChangePct"], futures["allMonths"], futures["oiCheck"]), (11600, -3.33, True, False))
+        rows[0].update(oi=4000, oiCheck=True)
+        futures = next(row for row in self.payload(board_snapshot(*rows))["stocks"] if row["symbol"] == "HDFCBANK")["futures"]
+        self.assertEqual((futures["oiCheck"], futures["oiChangePct"], futures["buildup"]), (True, None, None))   # "Being checked"
 
     def test_missing_quotes_and_offline_broker(self):
         data = self.payload(board_snapshot(*[dict(zip(SNAPSHOT["fields"], row)) for row in SNAPSHOT["rows"] if row[0] != "PNB"]))

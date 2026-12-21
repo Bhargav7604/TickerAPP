@@ -135,12 +135,13 @@ class UniverseTests(TestCase):
             [{"date": dt.datetime(2026, 11, 13), "oi": 4000}] if oi else candles)
         with patch("backend.board_universe.universe", return_value=build_universe(frame(), MEMBERS, today)):
             self.assertEqual(refresh_universe_stats(client, at(8, 0), pause=0), 7)
-            self.assertEqual(UniverseStats.objects.get(symbol="RELIANCE").fut_oi, {"2026-11-13": 4000})
+            self.assertEqual(UniverseStats.objects.get(symbol="RELIANCE").fut_oi,   # B9: each listed month's own history
+                             {"RELIANCE26NOVFUT": {"2026-11-13": 4000}, "RELIANCE26DECFUT": {"2026-11-13": 4000}})
             self.assertEqual(refresh_universe_stats(client, at(8, 5), pause=0), 0)  # already done today
             UniverseStats.objects.all().delete()
             client.historical_data.side_effect = TokenException("expired")
             self.assertEqual(refresh_universe_stats(client, at(8, 10), pause=0), 0)
-            self.assertEqual(client.historical_data.call_count, 1 + 9)
+            self.assertEqual(client.historical_data.call_count, 1 + 10)   # B9: RELIANCE has two listed months
 
 
 class TrackerTests(TestCase):
@@ -152,15 +153,16 @@ class TrackerTests(TestCase):
         self.tokens = self.tracker.configure(at(9, 0))
 
     def test_subscribes_futures_in_full_mode_and_the_rest_in_quote_mode(self):
-        self.assertEqual(self.tokens[101], "full")
+        # B9: every listed month of a stock future is followed (current and next here); expired months are not.
+        self.assertEqual((self.tokens[101], self.tokens[102]), ("full", "full"))
         self.assertEqual((self.tokens[11], self.tokens[256265]), ("quote", "quote"))
-        self.assertNotIn(102, self.tokens)
+        self.assertNotIn(99, self.tokens)
 
     def test_money_flow_adds_up_ticks_and_minute_bars(self):
         self.assertEqual(minute_of(at(9, 20, 5)), 5)
         self.assertEqual(minute_of(at(9, 1)), 0)
         self.tracker.on_ticks([tick(11, 100, 1000, average=100.4)], at(9, 20, 5))
-        self.tracker.on_ticks([tick(11, 101, 1100), tick(101, 101.5, oi=5000), tick(256265, 22600, close=22500)], at(9, 20, 30))
+        self.tracker.on_ticks([tick(11, 101, 1100), tick(101, 101.5, oi=4200), tick(102, 102, oi=800), tick(256265, 22600, close=22500)], at(9, 20, 30))
         self.tracker.on_ticks([tick(11, 100.5, 1300)], at(9, 21, 10))
         self.tracker.on_ticks([tick(11, 100.5, 1350)], at(9, 21, 20))  # same price keeps the last direction
         state = self.tracker.state["RELIANCE"]
@@ -168,7 +170,7 @@ class TrackerTests(TestCase):
         self.assertEqual(state.bars, {5: [100, 101, 100, 101, 100, 10100], 6: [100.5, 100.5, 100.5, 100.5, 250, -25125.0]})
         UniverseStats.objects.create(symbol="RELIANCE", stats_on=MONDAY, avg_volume=5e6, high_52w=110, low_52w=80,
                                      recent=[["2026-11-12", 1, 2, 1, 2, 9], ["2026-11-13", 100, 105, 98, 99, 9], ["2026-11-16", 1, 1, 1, 1, 1]],
-                                     fut_symbol="RELIANCE26NOVFUT", fut_oi={"2026-11-13": 4000})
+                                     fut_symbol="RELIANCE26NOVFUT", fut_oi={"RELIANCE26NOVFUT": {"2026-11-13": 3500}, "RELIANCE26DECFUT": {"2026-11-13": 500}})
         with patch("backend.board_tracker.time.time", return_value=time.time()):
             data = self.tracker.snapshot(at(9, 21, 30))
         row = dict(zip(data["fields"], data["rows"][0]))
@@ -196,7 +198,7 @@ class TrackerTests(TestCase):
         reliance, tcs = self.tracker.state["RELIANCE"], self.tracker.state["TCS"]
         self.assertEqual((reliance.ltp, reliance.lc, reliance.uc), (100, 90, 110))
         self.assertEqual((tcs.ltp, tcs.prev, tcs.vwap, tcs.volume, tcs.uc), (4000, 3950, 4001, 77, 4345))
-        self.assertEqual((self.tracker.state["ANGELONE"].oi, self.tracker.circuits_on, self.tracker.session), (777, MONDAY, MONDAY))
+        self.assertEqual((self.tracker.state["ANGELONE"].fut_oi, self.tracker.circuits_on, self.tracker.session), ({103: 777}, MONDAY, MONDAY))
 
     def test_backfill_fills_only_minutes_before_live_ticks(self):
         self.tracker.on_ticks([tick(11, 100, 1000)], at(9, 20, 5))
@@ -367,3 +369,45 @@ class EndpointTests(TestCase):
         rows = {row["index"]: row for row in expiry_calendar(options, MONDAY)}
         self.assertEqual((rows["NIFTY"]["cycle"], rows["NIFTY"]["lot"], rows["NIFTY"]["daysTo"]), ("Weekly", 65, 1))
         self.assertEqual((rows["BANKNIFTY"]["cycle"], rows["BANKNIFTY"]["next"][0]), ("Monthly", "2026-11-23"))
+
+
+class FuturesOiTotalTests(TestCase):
+    """B9: stock OI is current + next + far month in shares, each against its own previous close."""
+
+    def setUp(self):
+        universe = patch("backend.board_tracker.universe", return_value=build_universe(frame(), MEMBERS, MONDAY))
+        universe.start()
+        self.addCleanup(universe.stop)
+        self.tracker = BoardTracker()
+        self.tracker.configure(at(9, 0))
+        UniverseStats.objects.create(symbol="RELIANCE", stats_on=MONDAY, recent=[["2026-11-13", 100, 105, 98, 99, 9]], fut_symbol="RELIANCE26NOVFUT",
+                                     fut_oi={"RELIANCE26NOVFUT": {"2026-11-13": 10000}, "RELIANCE26DECFUT": {"2026-11-13": 2000}})
+
+    def row(self, near, next_month):
+        self.tracker.on_ticks([tick(11, 100, 1000), tick(101, 100.5, oi=near), tick(102, 101, oi=next_month)], at(9, 30))
+        with patch("backend.board_tracker.time.time", return_value=time.time()):
+            data = self.tracker.snapshot(at(9, 30, 30))
+        return dict(zip(data["fields"], data["rows"][0]))
+
+    def test_a_rollover_day_does_not_create_a_false_large_fall(self):
+        # Positions move from November to December: the near month alone falls 66%, the total barely moves.
+        row = self.row(near=3400, next_month=8200)
+        self.assertEqual((row["oi"], row["prevOi"], row["oiCheck"]), (11600, 12000, None))
+        from .models import AdminNotice
+        self.assertFalse(AdminNotice.objects.filter(kind="oi_check").exists())
+
+    def test_a_change_above_60_percent_is_flagged_and_raised_to_admin_once(self):
+        from .models import AdminNotice
+        row = self.row(near=3000, next_month=1000)   # total 4,000 against 12,000: −66.7%
+        self.assertEqual((row["oi"], row["prevOi"], row["oiCheck"]), (4000, 12000, True))
+        self.row(near=3000, next_month=1000)
+        notices = AdminNotice.objects.filter(kind="oi_check", key="RELIANCE")
+        self.assertEqual(notices.count(), 1)
+        self.assertIn("-66.7%", notices.get().message)
+
+    def test_a_contract_listed_today_counts_from_zero_and_a_missing_history_is_not_guessed(self):
+        from .board_universe import previous_total_oi
+        history = {"A26NOVFUT": {"2026-11-13": 900}, "A26JANFUT": {"2026-11-16": 50}}
+        self.assertEqual(previous_total_oi(history, MONDAY, ["A26NOVFUT", "A26JANFUT"]), 900)
+        self.assertIsNone(previous_total_oi(history, MONDAY, ["A26NOVFUT", "A26DECFUT"]))
+        self.assertIsNone(previous_total_oi({"2026-11-13": 900}, MONDAY, ["A26NOVFUT"]))   # old single-contract shape

@@ -90,7 +90,8 @@ export default function StockDrawer({ sym, snapshot, scan = {}, analysis, api, o
         <Row label="Support" value={fp(levels?.sup)} color={UP} />
         <Row label="Resistance" value={fp(levels?.res)} color={DOWN} />
         {st.fno
-          ? <><Row label="Futures OI" value={isNum(st.oi) ? st.oi.toLocaleString("en-IN") : "--"} /><Row label="OI change" value={fpc(st.oc)} color={toneColor(st.oc)} /></>
+          ? <><Row label="Futures OI (all months)" value={isNum(st.oi) ? st.oi.toLocaleString("en-IN") : "--"} />
+            <Row label="OI change" value={st.oiCheck ? "Being checked" : fpc(st.oc)} color={st.oiCheck ? undefined : toneColor(st.oc)} /></>
           : <><Row label="Volume" value={isNum(st.volume) ? st.volume.toLocaleString("en-IN") : "--"} /><Row label="Vs normal pace" value={isNum(st.surge) ? `${st.surge.toFixed(1)}×` : "--"} /></>}
         <Row label="Day high / low" value={`${fp(st.high)} / ${fp(st.low)}`} />
         <Row label="Prev close" value={fp(st.prev)} />

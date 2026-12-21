@@ -114,16 +114,23 @@ def pivots(candle):
             "r1": rounded(values["R1"]), "r2": rounded(values["R2"]), "prevHigh": high, "prevLow": low}
 
 
-def futures_reading(fut, history, previous):
+def futures_reading(fut, history, previous, totals=None):
+    """The stock's futures: price from the nearest contract; OI, when the shared snapshot has it (B9), is the total across
+    current, next and far month against the same contracts' previous close, and a flagged change reads "Being checked"."""
     if not fut or fut.get("ltp") is None:
         return None
     reading = {"symbol": fut["symbol"], "ltp": fut["ltp"], "oi": fut.get("oi"), "oiChange": None, "oiChangePct": None,
-               "buildup": None, "code": None}
-    previous_oi = None
-    if history and previous and history.futures_symbol == fut["symbol"]:
+               "buildup": None, "code": None, "oiCheck": False, "allMonths": False}
+    current_oi, previous_oi = fut.get("oi"), None
+    if totals is not None:
+        current_oi, previous_oi = totals.get("oi"), totals.get("prevOi")
+        reading.update(oi=current_oi, allMonths=True, oiCheck=bool(totals.get("oiCheck")))
+        if reading["oiCheck"]:
+            return reading
+    elif history and previous and history.futures_symbol == fut["symbol"]:
         previous_oi = history.futures_oi.get(previous[0])
-    if previous_oi and fut.get("oi") is not None:
-        change = fut["oi"] - previous_oi
+    if previous_oi and current_oi is not None:
+        change = current_oi - previous_oi
         reading["oiChange"] = round(change)
         reading["oiChangePct"] = rounded(change / previous_oi * 100)
         price_change = fut["ltp"] - fut["close"] if fut.get("close") else None
@@ -132,12 +139,12 @@ def futures_reading(fut, history, previous):
     return reading
 
 
-def stock_row(member, cash, fut, history, session_date):
+def stock_row(member, cash, fut, history, session_date, totals=None):
     ltp, close = cash["ltp"], cash["close"]
     change_pct = percent(ltp, close)
     vwap, open_, high, low = cash.get("vwap"), cash.get("open"), cash.get("high"), cash.get("low")
     previous = previous_candle(history, session_date)
-    futures = futures_reading(fut, history, previous)
+    futures = futures_reading(fut, history, previous, totals)
 
     def side(up, down):
         return "bull" if up else "bear" if down else "flat"
@@ -254,7 +261,9 @@ def index_payload(index_key, now=None):
         fut = data(fut_keys[member.symbol]) if member.symbol in fut_keys else None
         if fut:
             fut = {**fut, "symbol": futures[member.symbol][0]}
-        rows.append(stock_row(member, quote, fut, histories.get(member.symbol), session_date))
+        board = snapshot.get(member.symbol) or {}
+        totals = {key: board.get(key) for key in ("oi", "prevOi", "oiCheck")} if board.get("oi") is not None else None
+        rows.append(stock_row(member, quote, fut, histories.get(member.symbol), session_date, totals))
     rows.sort(key=lambda row: -row["changePct"])
     for rank, row in enumerate(rows, start=1):
         row["rank"] = rank

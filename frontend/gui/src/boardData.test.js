@@ -135,3 +135,13 @@ test("B8: one rule everywhere; up + down + unchanged + not available = total, fr
   expect(nifty.up + nifty.down + nifty.flat + nifty.na).toBe(nifty.n);
   expect(moveOf(snapshot.bySym.E)).toBe("up");   // a 0.08% rise is up, not unchanged
 });
+
+test("B9: a flagged futures OI change reads as being checked and is left out of OI build-up", () => {
+  const fields = ["sym", "flags", "ltp", "prev", "oi", "prevOi", "oiCheck"];
+  const checked = stockFrom(fields, ["IDEA", 2, 7, 7.2, 4000, 12000, true]);
+  expect(checked.oiCheck).toBe(true);
+  expect(Number.isNaN(checked.oc)).toBe(true);
+  const normal = stockFrom(fields, ["IDEA", 2, 7, 7.2, 11600, 12000, null]);
+  expect(normal.oc).toBeCloseTo(-3.33, 2);
+  expect(normal.b).toBe("LU");
+});

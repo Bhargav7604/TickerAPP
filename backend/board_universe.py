@@ -37,15 +37,25 @@ def cash_name(symbol, series):
     return symbol if not series or series == "EQ" else f"{symbol}-{series}"
 
 
-def nearest_stock_futures(frame, today):
-    """{name: row} for each stock's nearest unexpired future."""
+FUTURE_MONTHS = 3  # B9: current, next and far month
+
+
+def nearest_stock_futures(frame, today, months=1):
+    """{name: row} for each stock's nearest unexpired future; with months > 1, {name: [rows]} nearest first."""
     if "stock_derivative" in frame:
         stock = frame["stock_derivative"].eq(True)
     else:
         stock = ~frame["name"].isin(["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"])
     futures = frame[stock & frame["exchange"].eq("NFO") & frame["segment"].eq("NFO-FUT")
                     & frame["instrument_type"].eq("FUT") & (frame["expiry"] >= pd.Timestamp(today))]
-    return {row["name"]: row for _, row in futures.sort_values("expiry").drop_duplicates("name").iterrows()}
+    if months == 1:
+        return {row["name"]: row for _, row in futures.sort_values("expiry").drop_duplicates("name").iterrows()}
+    result = {}
+    for _, row in futures.sort_values("expiry").iterrows():
+        rows = result.setdefault(row["name"], [])
+        if len(rows) < months:
+            rows.append(row)
+    return result
 
 
 def build_universe(frame, members, today):
@@ -53,6 +63,7 @@ def build_universe(frame, members, today):
     cash = frame[frame["exchange"].eq("NSE") & frame["segment"].eq("NSE") & frame["instrument_type"].eq("EQ")]
     cash_rows = {row["tradingsymbol"]: row for _, row in cash.iterrows()}
     futures = nearest_stock_futures(frame, today)
+    months = nearest_stock_futures(frame, today, FUTURE_MONTHS)
     n500 = members.get("nifty500", {})
     large, mid = set(members.get("nifty100", {})), set(members.get("midcap150", {}))
     n50, sensex = set(members.get("nifty", {})), set(members.get("sensex", {}))
@@ -71,6 +82,9 @@ def build_universe(frame, members, today):
             "flags": flags, "token": int(row["instrument_token"]), "quoteSymbol": row["tradingsymbol"],
             "fut": None if future is None else {"symbol": future["tradingsymbol"], "token": int(future["instrument_token"]),
                                                 "lot": int(future["lot_size"]), "expiry": future["expiry"].date().isoformat()},
+            # B9: every listed month, so OI is the total across current, next and far month.
+            "futs": [{"symbol": row["tradingsymbol"], "token": int(row["instrument_token"]), "lot": int(row["lot_size"]),
+                      "expiry": row["expiry"].date().isoformat()} for row in months.get(symbol, [])],
         })
     indices = []
     for key, (exchange, tradingsymbol, label) in BOARD_INDICES.items():
@@ -123,6 +137,22 @@ def previous_candle(recent, session):
     return before[-1] if before else None
 
 
+def previous_total_oi(fut_oi, session, symbols):
+    """B9: the previous close OI of every listed month added up, each contract against its own previous close (in shares).
+    fut_oi is {contract: {date: oi}}. A contract with history but none before the session was listed this session (0);
+    a contract with no history at all, or the old single-contract shape, gives None."""
+    if not symbols or not isinstance(fut_oi, dict):
+        return None
+    total = 0
+    for symbol in symbols:
+        history = fut_oi.get(symbol)
+        if not isinstance(history, dict):
+            return None
+        dates = sorted(date for date in history if date < session.isoformat())
+        total += history[dates[-1]] if dates else 0
+    return total
+
+
 def previous_oi(fut_oi, session):
     dates = sorted(date for date in (fut_oi or {}) if date < session.isoformat())
     return fut_oi[dates[-1]] if dates else None
@@ -137,32 +167,32 @@ def refresh_universe_stats(client=None, now=None, max_calls=STATS_CALLS_PER_RUN,
         if not client:
             return 0
     stocks, indices = universe(now)
-    targets = [(stock["symbol"], stock["token"], stock["fut"]) for stock in stocks] \
-        + [(index["name"], index["token"], None) for index in indices]
+    targets = [(stock["symbol"], stock["token"], stock.get("futs") or ([stock["fut"]] if stock["fut"] else [])) for stock in stocks] \
+        + [(index["name"], index["token"], []) for index in indices]
     fresh = set(UniverseStats.objects.filter(stats_on=today).values_list("symbol", flat=True))
     start = dt.datetime.combine(today - dt.timedelta(days=HISTORY_DAYS), dt.time.min)
     end = now.replace(tzinfo=None)
     calls = saved = 0
-    for symbol, token, future in targets:
+    for symbol, token, futures in targets:
         if symbol in fresh:
             continue
-        if calls + (2 if future else 1) > max_calls:
+        if calls + 1 + len(futures) > max_calls:
             break
         try:
             candles = client.historical_data(token, start, end, "day")
             calls += 1
             time.sleep(pause)
             fut_oi = {}
-            if future:
+            for future in futures:   # B9: {contract: {date: closing OI}} for current, next and far month
                 rows = client.historical_data(future["token"], end - dt.timedelta(days=12), end, "day", oi=True)
                 calls += 1
                 time.sleep(pause)
-                fut_oi = {row["date"].date().isoformat(): row["oi"] for row in rows if row.get("oi")}
+                fut_oi[future["symbol"]] = {row["date"].date().isoformat(): row["oi"] for row in rows if row.get("oi")}
         except Exception as exc:
             if type(exc).__name__ in ("TokenException", "PermissionException"):
                 break  # the Zerodha session has expired; try again after the next login
             continue
         UniverseStats.objects.update_or_create(symbol=symbol, defaults={
-            "stats_on": today, **summarise_candles(candles, today), "fut_symbol": future["symbol"] if future else "", "fut_oi": fut_oi})
+            "stats_on": today, **summarise_candles(candles, today), "fut_symbol": futures[0]["symbol"] if futures else "", "fut_oi": fut_oi})
         saved += 1
     return saved

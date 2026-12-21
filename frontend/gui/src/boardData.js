@@ -56,7 +56,9 @@ export function stockFrom(fields, values, paceFrac) {
   st.n50 = Boolean(st.flags & FLAG.N50);
   st.sx = Boolean(st.flags & FLAG.SX);
   st.pc = pctOf(st.ltp, st.prev);
-  st.oc = st.fno ? pctOf(st.oi, st.prevOi) : NaN;
+  // B9: OI is the total of current, next and far month; a change above 60% is "Being checked" and not used anywhere.
+  st.oiCheck = Boolean(st.oiCheck);
+  st.oc = st.fno && !st.oiCheck ? pctOf(st.oi, st.prevOi) : NaN;
   st.b = finite(st.oc) ? (st.pc >= 0 ? (st.oc >= 0 ? "LB" : "SC") : (st.oc >= 0 ? "SB" : "LU")) : (st.pc >= 0 ? "UP" : "DN");
   st.value = (finite(st.vwap) ? st.vwap : st.ltp) * (st.volume || 0);
   st.gap = pctOf(st.open, st.prev);

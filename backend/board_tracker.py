@@ -11,7 +11,7 @@ import time
 from django.utils import timezone
 
 from .board_signals import (CORE, INDICATORS, SESSION_MINUTES, finite, indicators, pct, sector_flow)
-from .board_universe import BOARD_INDICES, previous_candle, previous_oi, universe
+from .board_universe import BOARD_INDICES, previous_candle, previous_total_oi, universe
 from .levels import NOT_AVAILABLE, levels, notify, saved_levels
 from .logger import log
 from .market_calendar import is_trading_day, previous_trading_day
@@ -30,7 +30,8 @@ QUOTE_PAUSE = 1.05
 BACKFILL_PAUSE = 0.4
 PATH_STEP = 3  # minutes per point of each index's intraday line on the Market page (125 points a day)
 STOCK_FIELDS = ("sym", "sector", "cap", "flags", "ltp", "prev", "open", "high", "low", "vwap", "volume", "avgVol",
-                "prevH", "prevL", "hi52", "lo52", "oi", "prevOi", "flow", "flow30", "p30", "lc", "uc", "lot", "company", "prevC")
+                "prevH", "prevL", "hi52", "lo52", "oi", "prevOi", "flow", "flow30", "p30", "lc", "uc", "lot", "company", "prevC", "oiCheck")
+OI_CHECK_PCT = 60  # B9: a larger change in total futures OI is shown as "Being checked" and raised to admin
 
 
 def index_instrument(index):
@@ -63,7 +64,7 @@ def in_session(moment):
 
 class StockState:
     __slots__ = ("ltp", "open", "high", "low", "prev", "vwap", "volume", "last_volume", "last_price", "sign",
-                 "bars", "flow", "oi", "fut_prev", "lc", "uc", "live", "backfilled")
+                 "bars", "flow", "oi", "fut_oi", "fut_prev", "lc", "uc", "live", "backfilled")
 
     def __init__(self):
         self.ltp = self.open = self.high = self.low = self.prev = self.vwap = self.volume = None
@@ -72,6 +73,7 @@ class StockState:
         self.bars = {}  # minute -> [open, high, low, close, volume, flow]
         self.flow = 0.0
         self.oi = self.fut_prev = self.lc = self.uc = None
+        self.fut_oi = {}  # B9: futures token -> OI (shares) for each listed month
         self.live = False
         self.backfilled = False
 
@@ -82,6 +84,7 @@ class BoardTracker:
         self.stocks = []
         self.indices = []
         self.by_token = {}  # token -> ("stock", symbol) | ("fut", symbol) | ("index", key)
+        self.oi_flagged = set()  # B9: (symbol, session) already raised to admin
         self.state = {}
         self.index_state = {}
         self.index_paths = {}  # key -> {minute: last price}
@@ -105,8 +108,8 @@ class BoardTracker:
             by_token = {}
             for stock in stocks:
                 by_token[stock["token"]] = ("stock", stock["symbol"])
-                if stock["fut"]:
-                    by_token[stock["fut"]["token"]] = ("fut", stock["symbol"])
+                for future in stock.get("futs") or ([stock["fut"]] if stock["fut"] else []):
+                    by_token[future["token"]] = ("fut", stock["symbol"])
                 self.state.setdefault(stock["symbol"], StockState())
             for index in indices:
                 by_token[index["token"]] = ("index", index["key"])
@@ -153,7 +156,7 @@ class BoardTracker:
                 elif kind == "fut":
                     state = self.state[key]
                     if finite(tick.get("oi")):
-                        state.oi = tick["oi"]
+                        state.fut_oi[tick["instrument_token"]] = tick["oi"]
                 else:
                     self.stock_tick(self.state[key], tick, price, minute)
             self.last_tick = time.time()
@@ -192,7 +195,10 @@ class BoardTracker:
         now = now or dt.datetime.now(MARKET_TZ)
         with self.lock:
             names = {f"NSE:{stock['quoteSymbol']}": ("stock", stock["symbol"]) for stock in self.stocks}
-            names.update({f"NFO:{stock['fut']['symbol']}": ("fut", stock["symbol"]) for stock in self.stocks if stock["fut"]})
+            fut_tokens = {f"NFO:{future['symbol']}": future["token"] for stock in self.stocks
+                          for future in stock.get("futs") or ([stock["fut"]] if stock["fut"] else [])}
+            names.update({f"NFO:{future['symbol']}": ("fut", stock["symbol"]) for stock in self.stocks
+                          for future in stock.get("futs") or ([stock["fut"]] if stock["fut"] else [])})
             names.update({f"{self.index_exchange(index)}:{index['name']}": ("index", index["key"]) for index in self.indices})
         quotes = {}
         keys = list(names)
@@ -213,8 +219,9 @@ class BoardTracker:
                                                  "low": ohlc.get("low"), "prev": ohlc.get("close")}
                 elif kind == "fut":
                     state = self.state[key]
-                    if state.oi is None or not self.live_now():
-                        state.oi = quote.get("oi") or state.oi
+                    token = fut_tokens.get(name)
+                    if quote.get("oi") is not None and (token not in state.fut_oi or not self.live_now()):
+                        state.fut_oi[token] = quote["oi"]
                 elif kind == "stock":
                     state = self.state[key]
                     state.lc, state.uc = quote.get("lower_circuit_limit") or state.lc, quote.get("upper_circuit_limit") or state.uc
@@ -349,6 +356,24 @@ class BoardTracker:
         self.stats_cache = (time.time(), cached)
         return cached
 
+    def futures_oi(self, stock, state, stat):
+        """B9: total futures OI across current, next and far month (shares, so lot-size changes do not distort it), against
+        the same contracts' previous close. A change above OI_CHECK_PCT is flagged "Being checked" and raised to admin."""
+        futures = stock.get("futs") or ([stock["fut"]] if stock["fut"] else [])
+        if not futures:
+            return {"oi": None, "prevOi": None, "oiCheck": None}
+        values = [state.fut_oi.get(future["token"]) for future in futures]
+        total = sum(values) if all(value is not None for value in values) else None
+        previous = previous_total_oi(stat.fut_oi, self.session, [future["symbol"] for future in futures]) if stat and self.session else None
+        check = bool(total is not None and previous and abs(total / previous - 1) * 100 > OI_CHECK_PCT)
+        if check and (stock["symbol"], self.session) not in self.oi_flagged:
+            self.oi_flagged.add((stock["symbol"], self.session))
+            from .levels import notify
+            notify("oi_check", stock["symbol"], f"{stock['symbol']}: total futures OI (all months) changed "
+                   f"{(total / previous - 1) * 100:+.1f}% against the previous close ({previous:,.0f} to {total:,.0f} shares). "
+                   "Shown to users as \"Being checked\".", self.session)
+        return {"oi": total, "prevOi": previous, "oiCheck": check or None}
+
     def rows(self, now, stats):
         """Plain stock dicts for the snapshot and the scanner. Call with the lock held."""
         minute = self.current_minute(now)
@@ -368,8 +393,7 @@ class BoardTracker:
                 "low": state.low, "vwap": state.vwap, "volume": state.volume,
                 "avgVol": stat.avg_volume if stat else None, "prevH": prev_candle[2] if prev_candle else None,
                 "prevL": prev_candle[3] if prev_candle else None, "hi52": stat.high_52w if stat else None,
-                "lo52": stat.low_52w if stat else None, "oi": state.oi,
-                "prevOi": previous_oi(stat.fut_oi, self.session) if stat and stock["fut"] and self.session else None,
+                "lo52": stat.low_52w if stat else None, **self.futures_oi(stock, state, stat),
                 "flow": round(state.flow), "flow30": round(flow30), "p30": state.bars[max(back)][3] if back else None,
                 "lc": state.lc, "uc": state.uc, "lot": stock["fut"]["lot"] if stock["fut"] else None,
                 "prevC": prev_candle[4] if prev_candle else None,
