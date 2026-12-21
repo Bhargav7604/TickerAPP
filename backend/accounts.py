@@ -32,6 +32,8 @@ CODE_SENT = "We sent a six-digit code to {email}. It works for 10 minutes."
 RESET_SENT = "If an account uses this email, we sent it a six-digit code. It works for 10 minutes."
 BAD_CODE = "The code is wrong or has expired. Ask for a new one."
 MOBILE = re.compile(r"^(\+91)?[6-9]\d{9}$")
+# Sign-up asks what the person trades (21 Dec 2026). Keys are stored on the account; labels are shown.
+TRADES = {"index_options": "Index options", "stock_fno": "Stock F&O", "shares": "Shares", "commodities": "Commodities", "currency": "Currency"}
 
 
 def reply(message, status=400, kind="error", **extra):
@@ -67,8 +69,14 @@ def send_code(email, purpose, user=None):
     OneTimeCode.objects.create(email=email.lower(), purpose=purpose, code_hash=make_password(code),
                                expires_at=timezone.now() + dt.timedelta(minutes=CODE_MINUTES))
     what = "verify your email" if purpose == "signup" else "reset your password"
-    return send_email(email, f"Your Samatryx Terminal code to {what} is {code}. It works for {CODE_MINUTES} minutes. "
-                             "If you did not ask for it, ignore this email.")
+    if send_email(email, f"Your Samatryx Terminal code to {what} is {code}. It works for {CODE_MINUTES} minutes. "
+                         "If you did not ask for it, ignore this email."):
+        return True
+    from django.conf import settings
+    if settings.DEBUG and getattr(settings, "PRINT_EMAILS_TO_CONSOLE", False):   # local trial runs only (dev settings)
+        print(f"[local only] Samatryx Terminal code for {email} to {what}: {code}", flush=True)
+        return True
+    return False
 
 
 def check_code(email, purpose, code):
@@ -113,6 +121,8 @@ def signup(request):
     email = str(data.get("email", "")).strip().lower()
     mobile = re.sub(r"[\s-]", "", str(data.get("mobile", "")))
     password = str(data.get("password", ""))
+    trades = data.get("trades") if isinstance(data.get("trades"), list) else []
+    trades = [key for key in TRADES if key in {str(item) for item in trades}]
     try:
         validate_email(email)
     except ValidationError:
@@ -121,6 +131,8 @@ def signup(request):
         return reply("Enter your name.")
     if not MOBILE.match(mobile):
         return reply("Enter a 10-digit Indian mobile number.")
+    if not trades:
+        return reply("Choose what you trade.")
     problems = password_problems(password, User(username=email, email=email, full_name=name))
     if problems:
         return reply(problems)
@@ -130,10 +142,10 @@ def signup(request):
     if not send_allowed(request, email):
         return reply("Too many codes asked for. Try again in an hour.", 429)
     user = existing or User(username=email, email=email)
-    user.full_name, user.mobile, user.email_verified = name, mobile, False
+    user.full_name, user.mobile, user.email_verified, user.trades_in = name, mobile, False, ",".join(trades)
     user.joined_at = user.joined_at or timezone.now()
-    # C2: while payments are off a new account works like the others; once they are on it needs a plan first.
-    user.valid_until = None if not switches.is_on("payments") else dt.datetime.now(MARKET_TZ).date() - dt.timedelta(days=1)
+    # 21 Dec 2026: after sign-up comes the plan step; a new account opens the terminal once it has a plan or a coupon.
+    user.valid_until = dt.datetime.now(MARKET_TZ).date() - dt.timedelta(days=1)
     user.set_password(password)
     user.save()
     if not send_code(email, "signup", user):

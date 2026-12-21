@@ -7,8 +7,42 @@ const page = (payments, subscription = null) => ({ type: "success", payments, me
 
 test("C2: with payments off the plans show and the pay button stays off", async () => {
   render(<Plans api={{ plans: jest.fn(async () => page(false)) }} />);
-  expect(await screen.findByText("Payments are not open yet.")).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Pay ₹499.00" })).toBeDisabled();
+  expect(await screen.findByText("Online payment opens soon. If you have a coupon, you can start now.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Payment opens soon" })).toBeDisabled();
+  expect(screen.getByText("₹499.00")).toBeInTheDocument();
+  expect(screen.getByText("for 30 days, including GST")).toBeInTheDocument();
+});
+
+test("pricing cards show the monthly price excluding GST, the months, the features and the ribbon", async () => {
+  const plan = { id: 2, name: "Annual", price: 14145.84, periodDays: 365, description: "", monthlyPrice: 999, months: 12,
+    features: ["Live option chain", "Price alerts"], ribbon: "Best value" };
+  render(<Plans api={{ plans: jest.fn(async () => ({ ...page(true), plans: [plan] })) }} />);
+  const card = await screen.findByRole("article", { name: "Annual plan" });
+  expect(card).toHaveTextContent("₹999/ Month");
+  expect(card).toHaveTextContent("(Excluding GST)");
+  expect(card).toHaveTextContent("For 12 Months");
+  expect(card).toHaveTextContent("Live option chain");
+  expect(card).toHaveTextContent("Best value");
+  expect(card).toHaveTextContent("₹14,145.84 charged every 12 months, including GST.");
+  expect(screen.getByRole("button", { name: "Subscribe" })).toBeEnabled();
+});
+
+test("a coupon code is sent once and its reply reaches the app", async () => {
+  const reply = { type: "success", message: "Coupon applied. Samatryx Terminal is free for you until 19 Jan 2027.", accessUntilText: "19 Jan 2027",
+    community: { required: true, link: "https://chat.whatsapp.com/example" } };
+  const api = { plans: jest.fn(async () => page(false)), coupon: jest.fn().mockRejectedValueOnce(new Error("This coupon code is not valid.")).mockResolvedValue(reply) };
+  const onCoupon = jest.fn();
+  render(<Plans api={api} planRequired newAccount onCoupon={onCoupon} />);
+  expect(screen.getByRole("heading", { name: "Choose your plan" })).toBeInTheDocument();
+  fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+  expect(await screen.findByText("Enter a coupon code.")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Coupon code"), { target: { value: "WRONG" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+  expect(await screen.findByText("This coupon code is not valid.")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Coupon code"), { target: { value: "tidi academy" } });
+  fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+  await waitFor(() => expect(onCoupon).toHaveBeenCalledWith(reply));
+  expect(api.coupon).toHaveBeenLastCalledWith("tidi academy");
 });
 
 test("C2: pay, see the invoice, and cancel with access until the paid date", async () => {
@@ -22,7 +56,7 @@ test("C2: pay, see the invoice, and cancel with access until the paid date", asy
   const onPaid = jest.fn();
   render(<Plans api={api} planRequired onPaid={onPaid} />);
   expect(screen.getByText("Your plan has ended. Choose a plan to continue.")).toBeInTheDocument();
-  fireEvent.click(await screen.findByRole("button", { name: "Pay ₹499.00" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
   expect(await screen.findByText("Payment received.")).toBeInTheDocument();
   expect(api.subscribe).toHaveBeenCalledWith(1);
   expect(onPaid).toHaveBeenCalled();

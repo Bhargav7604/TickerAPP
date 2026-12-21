@@ -31,12 +31,26 @@ test("C1: a new person creates an account, enters the emailed code and is signed
   type("Mobile", "9845012345");
   type("Password", "river-maple-4821");
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose what you trade.");   // 21 Dec 2026: required
+  fireEvent.click(screen.getByRole("button", { name: "Index options" }));
+  fireEvent.click(screen.getByRole("button", { name: "Commodities" }));
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
   expect(await screen.findByRole("heading", { name: "Check your email" })).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("We sent a 6-digit code");
   type("Six-digit code", "123456");
   fireEvent.click(screen.getByRole("button", { name: "Verify" }));
   await waitFor(() => expect(onToken).toHaveBeenCalledWith({ type: "success", jwtToken: "token" }));
-  expect(request).toHaveBeenCalledWith("signup/", "POST", { name: "Asha Rao", email: "asha@example.test", mobile: "9845012345", password: "river-maple-4821" }, false, false, true);
+  expect(request).toHaveBeenCalledWith("signup/", "POST", { name: "Asha Rao", email: "asha@example.test", mobile: "9845012345", password: "river-maple-4821",
+    trades: ["index_options", "commodities"] }, false, false, true);
+});
+
+test("Get started opens straight on sign-up, which says so when sign-up is not open yet", async () => {
+  const request = jest.fn(async () => ({ type: "success", open: false }));
+  render(<LoginForm handleLogin={jest.fn()} request={request} initialView="signup" />);
+  expect(screen.getByRole("heading", { name: "Create your Samatryx Terminal account" })).toBeInTheDocument();
+  expect(await screen.findByText("Sign-up is not open yet. Please check back soon.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "#");
 });
 
 test("C1: forgot password sends a code and sets a new password without help", async () => {

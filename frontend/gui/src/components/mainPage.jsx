@@ -188,7 +188,7 @@ class MainPage extends Component {
     }
     // C2: plans page; after the paid date it is the only page that opens, besides Settings.
     if (this.state.currentPage === "plans" || (this.props.planRequired && !["settings", "plans"].includes(this.state.currentPage))) {
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Plans...</div>}><Plans api={this.accountApi} planRequired={this.props.planRequired} onPaid={this.props.onPlanChange} /></Suspense>;
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Plans...</div>}><Plans api={this.accountApi} planRequired={this.props.planRequired} onPaid={this.props.onPlanChange} onCoupon={this.props.onCoupon} /></Suspense>;
     }
     const section = sectionOf(this.state.currentPage);
     const tabs = SECTIONS[section] || [];

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django import forms
 from django.contrib import admin, messages
 from django.http import HttpResponseRedirect
@@ -136,7 +138,7 @@ class TickerUserAdmin(admin.ModelAdmin):
             "fields": ("username", "password", "valid_until"),
         }),
         ("Sign-up details (C1)", {
-            "fields": ("full_name", "email", "mobile", "email_verified", "joined_at"),
+            "fields": ("full_name", "email", "mobile", "trades_in", "email_verified", "joined_at", "community_joined_at"),
         }),
         ("Contract Selection", {
             "fields": (
@@ -431,11 +433,60 @@ class ChargeRateAdmin(admin.ModelAdmin):
     ordering = ("exchange", "segment", "charge", "-start_date")
 
 
+class PlanAdminForm(forms.ModelForm):
+    """Fill in the monthly price (excluding GST) and the charged price and days are worked out; or fill those in directly."""
+
+    class Meta:
+        model = models.Plan
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["price"].required = False
+        self.fields["period_days"].required = False
+
+    def clean(self):
+        data = super().clean()
+        if data.get("monthly_price") is None and data.get("price") is None:
+            self.add_error("monthly_price", "Fill in the price per month (excluding GST).")
+        if data.get("price") is None:
+            data["price"] = Decimal("0")   # worked out from the monthly price on save
+        if not data.get("period_days"):
+            data["period_days"] = 30
+        return data
+
+
 @admin.register(models.Plan)
 class PlanAdmin(admin.ModelAdmin):
-    """C2: plan names and prices are kept here, never in code."""
-    list_display = ("name", "price", "period_days", "active", "sort_order")
+    """C2: plan names and prices are kept here, never in code. The pricing cards show the monthly price excluding GST."""
+    form = PlanAdminForm
+    list_display = ("name", "monthly_price", "months", "price", "period_days", "ribbon", "active", "sort_order")
     list_editable = ("active", "sort_order")
+    fields = ("name", "monthly_price", "months", "price", "period_days", "features", "ribbon", "description", "active", "sort_order")
+
+
+class CouponUseInline(admin.TabularInline):
+    model = models.CouponUse
+    extra = 0
+    can_delete = False
+    fields = ("user", "used_at", "free_until")
+    readonly_fields = ("user", "used_at", "free_until")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    """Codes typed on the plan step after sign-up. Case and spaces do not matter (TIDI ACADEMY = tidiacademy)."""
+    list_display = ("code", "free_days", "active", "valid_until", "max_uses", "used", "community_link")
+    list_editable = ("active",)
+    fields = ("code", "free_days", "community_link", "active", "valid_until", "max_uses", "note")
+    inlines = [CouponUseInline]
+
+    @admin.display(description="Used")
+    def used(self, obj):
+        return obj.uses.count()
 
 
 @admin.register(models.Subscription)

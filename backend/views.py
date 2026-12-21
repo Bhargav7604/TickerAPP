@@ -130,8 +130,9 @@ PLAN_REQUIRED = "Your plan has ended. Choose a plan to continue."
 
 def user_validity_error(user):
     if user.valid_until and user.valid_until < dt.datetime.now(MARKET_TZ).date():
-        if switches.is_on("payments"):
-            # C2: with payments on, an expired account can still sign in and renew from the plans page.
+        if switches.is_on("payments") or user.joined_at:
+            # C2: with payments on, an expired account can still sign in and renew from the plans page. People who signed
+            # up themselves always can, since the plan step also takes coupons (21 Dec 2026).
             return JsonResponse({"type": "PlanRequired", "message": PLAN_REQUIRED}, status=402)
         return JsonResponse({
             "type": "UserException",
@@ -304,7 +305,9 @@ def login_view(request):
         if validity_error and not plan_required:
             return validity_error
 
-        return JsonResponse({"type": "success", "jwtToken": issue_token(user), "message": "Logged in !", "planRequired": plan_required}, status=200)
+        from .plans import community_status
+        return JsonResponse({"type": "success", "jwtToken": issue_token(user), "message": "Logged in !", "planRequired": plan_required,
+                             "community": community_status(user)}, status=200)
 
     except Exception as e:
         traceback.print_exc()
@@ -340,8 +343,10 @@ def current_user(request):
             if validity_error and validity_error.status_code != 402:
                 return validity_error
             # C2: planRequired sends the browser to the plans page; C1: the name the person signed up with.
+            from .plans import community_status
             return JsonResponse({"type": "success", "message": "Valid User !", "username": user.username, "name": user.full_name,
-                                 "email": user.email or "", "planRequired": bool(validity_error), "switches": switches.public()}, status=200)
+                                 "email": user.email or "", "planRequired": bool(validity_error), "community": community_status(user),
+                                 "switches": switches.public()}, status=200)
 
         except Exception as e:
             traceback.print_exc()

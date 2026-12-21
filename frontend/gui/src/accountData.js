@@ -20,6 +20,8 @@ export function makeAccountApi(request, baseUrl = "") {
   return {
     plans: signal => call("plans/", "GET", null, signal),
     subscribe: planId => call("plans/subscribe/", "POST", { planId }),
+    coupon: code => call("plans/coupon/", "POST", { code }),
+    communityJoined: () => call("plans/community/", "POST", {}),
     cancel: () => call("plans/cancel/", "POST", {}),
     invoice: number => download(`plans/invoices/${encodeURIComponent(number)}/`, `${number}.html`),
     exportData: () => download("me/export/", "samatryx-terminal-my-data.json"),

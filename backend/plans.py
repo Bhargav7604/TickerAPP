@@ -20,11 +20,14 @@ from django.views.decorators.http import require_GET, require_http_methods
 from . import switches
 from .dates import date_text
 from .market_contracts import MARKET_TZ
+from .throttle import blocked_minutes, record_failure
 from .views import protected
 
 PAYMENTS_OFF = "Payment is not switched on yet."
 NO_PROVIDER = "No payment company is set up yet."
 REMINDER_DAYS = 3
+COUPON_LIMIT, COUPON_WINDOW = 10, dt.timedelta(hours=1)
+BAD_COUPON = "This coupon code is not valid."
 
 
 class TestProvider:
@@ -53,7 +56,17 @@ def user_from(request):
 
 
 def plan_payload(plan):
-    return {"id": plan.id, "name": plan.name, "price": float(plan.price), "periodDays": plan.period_days, "description": plan.description}
+    return {"id": plan.id, "name": plan.name, "price": float(plan.price), "periodDays": plan.period_days, "description": plan.description,
+            "monthlyPrice": float(plan.monthly_price) if plan.monthly_price is not None else None, "months": plan.months,
+            "features": [line.strip() for line in plan.features.splitlines() if line.strip()], "ribbon": plan.ribbon}
+
+
+def community_status(user):
+    """After a coupon with a WhatsApp community link, the person taps Join before going on."""
+    from .models import CouponUse
+    use = CouponUse.objects.filter(user=user).exclude(coupon__community_link="").select_related("coupon").first()
+    needed = bool(use) and user.community_joined_at is None
+    return {"required": needed, "link": use.coupon.community_link if use else ""}
 
 
 def subscription_payload(subscription, day=None):
@@ -112,10 +125,70 @@ def plans(request):
         return failure
     subscription = Subscription.objects.filter(user=user).select_related("plan").first()
     return JsonResponse({"type": "success", "payments": switches.is_on("payments"), "message": "" if switches.is_on("payments") else PAYMENTS_OFF,
-                         "plans": [plan_payload(plan) for plan in Plan.objects.filter(active=True)],
+                         "plans": [plan_payload(plan) for plan in Plan.objects.filter(active=True)], "community": community_status(user),
                          "subscription": subscription_payload(subscription),
                          "accessUntil": user.valid_until.isoformat() if user.valid_until else None,
                          "invoices": [invoice_payload(invoice) for invoice in Invoice.objects.filter(user=user)[:24]]})
+
+
+@never_cache
+@require_GET
+def public_plans(request):
+    """The landing page's pricing cards (no sign-in)."""
+    from .models import Plan
+    return JsonResponse({"type": "success", "plans": [plan_payload(plan) for plan in Plan.objects.filter(active=True)]})
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def redeem_coupon(request):
+    """The plan step's coupon box. A code works once per account and gives its days of free access from today."""
+    from .models import Coupon, CouponUse, User
+    user, failure = user_from(request)
+    if failure:
+        return failure
+    key = f"coupon:{user.pk}"
+    wait = blocked_minutes(key)
+    if wait:
+        return JsonResponse({"type": "error", "message": f"Too many wrong codes. Try again in {wait} minute{'s' if wait != 1 else ''}."}, status=429)
+    try:
+        code = str(json.loads(request.body or "{}").get("code", ""))
+    except ValueError:
+        code = ""
+    if not Coupon.key_of(code):
+        return JsonResponse({"type": "error", "message": "Enter a coupon code."}, status=400)
+    day = today()
+    with transaction.atomic():
+        coupon = Coupon.objects.select_for_update().filter(key=Coupon.key_of(code), active=True).first()
+        if not coupon or (coupon.valid_until and coupon.valid_until < day):
+            record_failure(key, limit=COUPON_LIMIT, window=COUPON_WINDOW, block=COUPON_WINDOW)
+            return JsonResponse({"type": "error", "message": BAD_COUPON}, status=400)
+        if CouponUse.objects.filter(coupon=coupon, user=user).exists():
+            return JsonResponse({"type": "error", "message": "You have already used this coupon."}, status=400)
+        if coupon.max_uses is not None and coupon.uses.count() >= coupon.max_uses:
+            return JsonResponse({"type": "error", "message": "This coupon code has been fully used."}, status=400)
+        free_until = day + dt.timedelta(days=coupon.free_days - 1)
+        CouponUse.objects.create(coupon=coupon, user=user, free_until=free_until)
+        user = User.objects.select_for_update().get(pk=user.pk)
+        if not user.valid_until or user.valid_until < free_until:
+            user.valid_until = free_until
+            user.save(update_fields=["valid_until"])
+    return JsonResponse({"type": "success", "message": f"Coupon applied. Samatryx Terminal is free for you until {date_text(user.valid_until)}.",
+                         "accessUntil": user.valid_until.isoformat(), "accessUntilText": date_text(user.valid_until),
+                         "community": community_status(user)})
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def community_joined(request):
+    """The person tapped Join on the WhatsApp community step (we cannot see whether they joined)."""
+    user, failure = user_from(request)
+    if failure:
+        return failure
+    if user.community_joined_at is None:
+        user.community_joined_at = timezone.now()
+        user.save(update_fields=["community_joined_at"])
+    return JsonResponse({"type": "success", "community": community_status(user)})
 
 
 @csrf_exempt

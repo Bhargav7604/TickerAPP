@@ -8,9 +8,10 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 
 from . import plans
+from .throttle import clear as clear_throttle
 from .market_contracts import MARKET_TZ
-from .models import (DeveloperAlertSettings, FeatureSwitches, Invoice, OneTimeCode, Plan, Subscription, Trade, TraderProfile, User,
-                     UserData)
+from .models import (Coupon, CouponUse, DeveloperAlertSettings, FeatureSwitches, Invoice, OneTimeCode, Plan, Subscription, Trade,
+                     TraderProfile, User, UserData)
 
 GOOD_PASSWORD = "river-maple-4821"
 
@@ -55,7 +56,7 @@ class ApiCase(TestCase):
         return user
 
 
-SIGNUP = {"name": "Asha Rao", "email": "asha@example.test", "mobile": "98450 12345", "password": GOOD_PASSWORD}
+SIGNUP = {"name": "Asha Rao", "email": "asha@example.test", "mobile": "98450 12345", "password": GOOD_PASSWORD, "trades": ["index_options"]}
 
 
 class SignUpTests(ApiCase):
@@ -243,3 +244,84 @@ class ErrorAlertTests(ApiCase):
             self.assertFalse(notify("worker job record_straddles", exc))
         self.assertEqual(self.mail.sent[0][0], "dev@example.test")
         self.assertIn("RuntimeError: quote batch failed", self.mail.sent[0][1])
+
+
+class JoinWithCouponTests(ApiCase):
+    """21 Dec 2026: sign up (with what you trade), then the plan step; TIDI ACADEMY gives 30 days free, then the
+    WhatsApp community step."""
+
+    def setUp(self):
+        super().setUp()
+        switch(signup=True)
+
+    def join(self, **extra):
+        self.assertEqual(self.post("/api/signup/", {**SIGNUP, **extra}).status_code, 200)
+        verified = self.post("/api/signup/verify/", {"email": SIGNUP["email"], "code": self.mail.last_code()}).json()
+        return verified, {"HTTP_AUTHORIZATION": "jwt-token " + verified["jwtToken"]}
+
+    def test_sign_up_asks_what_you_trade(self):
+        refused = self.post("/api/signup/", {**SIGNUP, "trades": []})
+        self.assertEqual((refused.status_code, refused.json()["message"]), (400, "Choose what you trade."))
+        self.join(trades=["shares", "index_options", "nonsense"])
+        self.assertEqual(User.objects.get(email=SIGNUP["email"]).trades_in, "index_options,shares")
+
+    def test_tidi_academy_gives_30_days_free_then_the_whatsapp_step(self):
+        verified, headers = self.join()
+        self.assertTrue(verified["planRequired"])                                 # the plan step comes first
+        self.assertEqual(self.client.get("/api/trader/", **headers).json()["type"], "PlanRequired")
+        self.assertTrue(self.client.get("/api/current-user/", **headers).json()["planRequired"])
+        wrong = self.post("/api/plans/coupon/", {"code": "FREE100"}, headers)
+        self.assertEqual((wrong.status_code, wrong.json()["message"]), (400, "This coupon code is not valid."))
+        used = self.post("/api/plans/coupon/", {"code": " tidi  academy "}, headers)   # case and spaces do not matter
+        self.assertEqual(used.status_code, 200, used.content)
+        day = dt.datetime.now(MARKET_TZ).date()
+        self.assertEqual(used.json()["accessUntil"], (day + dt.timedelta(days=29)).isoformat())
+        self.assertIn("free for you until", used.json()["message"])
+        self.assertEqual(used.json()["community"], {"required": True, "link": "https://chat.whatsapp.com/Bwmyk1jddPi7ol6tDvRueY"})
+        self.assertEqual(self.client.get("/api/trader/", **headers).status_code, 200)   # the terminal opens
+        self.assertFalse(self.client.get("/api/current-user/", **headers).json()["planRequired"])
+        # Once per account.
+        again = self.post("/api/plans/coupon/", {"code": "TIDI ACADEMY"}, headers)
+        self.assertEqual((again.status_code, again.json()["message"]), (400, "You have already used this coupon."))
+        # The WhatsApp step stays until Join is tapped, also after signing in again.
+        signed_in = self.post("/api/login/", {"username": SIGNUP["email"], "password": GOOD_PASSWORD}).json()
+        self.assertTrue(signed_in["community"]["required"])
+        headers = {"HTTP_AUTHORIZATION": "jwt-token " + signed_in["jwtToken"]}
+        joined = self.post("/api/plans/community/", {}, headers).json()
+        self.assertFalse(joined["community"]["required"])
+        self.assertIsNotNone(User.objects.get(email=SIGNUP["email"]).community_joined_at)
+        self.assertFalse(self.client.get("/api/current-user/", **headers).json()["community"]["required"])
+
+    def test_coupon_limits(self):
+        _, headers = self.join()
+        Coupon.objects.create(code="old one", active=False)
+        Coupon.objects.create(code="ended", valid_until=dt.date(2026, 1, 1))
+        full = Coupon.objects.create(code="ten only", max_uses=1)
+        CouponUse.objects.create(coupon=full, user=self.make_user("first"), free_until=dt.date(2027, 1, 1))
+        self.assertEqual(self.post("/api/plans/coupon/", {"code": "OLD ONE"}, headers).status_code, 400)
+        self.assertEqual(self.post("/api/plans/coupon/", {"code": "ended"}, headers).status_code, 400)
+        self.assertEqual(self.post("/api/plans/coupon/", {"code": "ten only"}, headers).json()["message"], "This coupon code has been fully used.")
+        self.assertEqual(self.post("/api/plans/coupon/", {"code": ""}, headers).json()["message"], "Enter a coupon code.")
+        # Guessing is limited: ten wrong codes in an hour, then a wait.
+        for _ in range(8):
+            self.post("/api/plans/coupon/", {"code": "GUESS"}, headers)
+        self.assertEqual(self.post("/api/plans/coupon/", {"code": "TIDI ACADEMY"}, headers).status_code, 429)
+        # A coupon without a community link has no WhatsApp step.
+        clear_throttle(f"coupon:{User.objects.get(email=SIGNUP['email']).pk}")
+        User.objects.filter(email=SIGNUP["email"]).update(valid_until=dt.date(2026, 1, 1))
+        Coupon.objects.create(code="NO GROUP", free_days=7)
+        reply = self.post("/api/plans/coupon/", {"code": "no group"}, headers).json()
+        self.assertEqual(reply["community"], {"required": False, "link": ""})
+
+    def test_pricing_cards_from_admin_with_gst_worked_out(self):
+        Plan.objects.create(name="Go Annual", monthly_price="999.00", months=12, features="Market mood\n\nOI analysis \n", ribbon="Best value")
+        Plan.objects.create(name="Hidden", price="1.00", active=False)
+        cards = self.client.get("/api/plans/public/").json()["plans"]                # no sign-in needed
+        self.assertEqual(len(cards), 1)
+        card = cards[0]
+        self.assertEqual((card["monthlyPrice"], card["months"], card["features"], card["ribbon"]), (999.0, 12, ["Market mood", "OI analysis"], "Best value"))
+        self.assertEqual((card["price"], card["periodDays"]), (14145.84, 365))    # 999 × 12 + 18% GST, a year of access
+
+    def test_admin_made_accounts_keep_their_old_expiry_message(self):
+        self.make_user("staff", valid_until=dt.date(2026, 1, 1))
+        self.assertEqual(self.login("staff")["message"], "User validity expired. Contact admin.")

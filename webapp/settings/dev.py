@@ -1,8 +1,13 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 DEBUG = True
+
+# Local trial runs only (never production, which does not load this file): with SAMATRYX_PRINT_EMAILS=1 and no email
+# server set up, sign-up and password codes are written to the server log instead of being emailed.
+PRINT_EMAILS_TO_CONSOLE = os.environ.get("SAMATRYX_PRINT_EMAILS") == "1"
 
 ALLOWED_HOSTS = []
 

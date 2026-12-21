@@ -4,9 +4,10 @@ import { ArrowLeft } from "lucide-react";
 import logo from "../assets/brand/samatryx_horizontal_colour-on-light.svg";
 import logoOnDark from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
 import { useTheme } from "../theme";
+import { LEGAL_TEXT, LEGAL_UPDATED } from "../legalText";
 
-// Instructions v1.0, A7: six legal pages anyone can open without signing in, linked from the footer
-// (signed-in pages and the sign-in page; sign-up and payment pages get the same links when they are built).
+// Instructions v1.0, A7: six legal pages anyone can open without signing in, linked from the footer (landing, sign-in,
+// sign-up, plan and signed-in pages). 21 Dec 2026: general terms until the lawyer-reviewed text replaces them.
 export const LEGAL_PAGES = [
   ["terms", "Terms"], ["privacy", "Privacy"], ["refund", "Refund"],
   ["risk-notice", "Risk Notice"], ["methodology", "Methodology"], ["complaints", "Complaint Contact"],
@@ -21,11 +22,13 @@ export const legalPageFromHash = (hash = window.location.hash) => {
   return LEGAL_PAGES.some(([page]) => page === key) ? key : null;
 };
 
-/** A marked blank: the place for text Kiran supplies. Nothing is made up here. */
-function Blank({ children }) {
-  return <Box role="note" sx={{ p: 2, border: "2px dashed", borderColor: "warning.main", borderRadius: 2, bgcolor: "var(--ui-warning-bg)" }}>
-    <Typography component="p" sx={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: "warning.main", mb: 0.5 }}>BLANK · TEXT TO COME</Typography>
-    <Typography variant="body2">{children}</Typography>
+function Section({ heading, paragraphs = [], bullets = [] }) {
+  return <Box component="section" aria-label={heading}>
+    <Typography variant="h2" component="h2" sx={{ fontSize: "1.05rem", mb: 0.75 }}>{heading}</Typography>
+    {paragraphs.map(text => <Typography key={text} variant="body2" sx={{ mb: 1, lineHeight: 1.65 }}>{text}</Typography>)}
+    {bullets.length > 0 && <Box component="ul" sx={{ m: 0, pl: 2.5, "& li": { mb: 0.6, fontSize: 14, lineHeight: 1.6 } }}>
+      {bullets.map(text => <li key={text}>{text}</li>)}
+    </Box>}
   </Box>;
 }
 
@@ -41,21 +44,20 @@ export function LegalFooter({ sx }) {
 
 export default function LegalPage({ page }) {
   const { theme } = useTheme();
-  const title = (LEGAL_PAGES.find(([key]) => key === page) || LEGAL_PAGES[0])[1];
+  const [key, title] = LEGAL_PAGES.find(([name]) => name === page) || LEGAL_PAGES[0];
+  const text = LEGAL_TEXT[key];
   return <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
     <Box component="main" sx={{ flex: 1, width: "100%", maxWidth: 820, mx: "auto", px: 2, py: 4 }}>
-      <Link href="#dashboard" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: 13, fontWeight: 700, mb: 2 }}>
+      <Link href="#" underline="hover" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontSize: 13, fontWeight: 700, mb: 2 }}>
         <ArrowLeft size={15} aria-hidden="true" />Back to Samatryx Terminal
       </Link>
       <Paper component="article" aria-label={title} sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: "16px" }}>
         <Box component="img" src={theme === "dark" ? logoOnDark : logo} alt="Samatryx Terminal" sx={{ height: 40, mb: 2.5 }} />
-        <Typography variant="h1" component="h1" sx={{ mb: 2 }}>{title}</Typography>
-        <Stack spacing={1.5}>
-          <Blank>Kiran will supply the lawyer-approved text for this page.</Blank>
-          {page === "complaints" && <>
-            <Blank>Support email: to come from Kiran.</Blank>
-            <Blank>Complaint contact (name and address): to come from Kiran.</Blank>
-          </>}
+        <Typography variant="h1" component="h1" sx={{ mb: 0.5 }}>{title}</Typography>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>Last updated {LEGAL_UPDATED}</Typography>
+        <Typography sx={{ mb: 2.5, lineHeight: 1.65 }}>{text.intro}</Typography>
+        <Stack spacing={2.25}>
+          {text.sections.map(section => <Section key={section.heading} {...section} />)}
         </Stack>
       </Paper>
     </Box>

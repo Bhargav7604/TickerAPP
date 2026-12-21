@@ -1,4 +1,4 @@
-import { Component } from "react";
+import { Component, lazy, Suspense } from "react";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import { BellRing, X } from "lucide-react";
 import { toast } from "react-toastify";
@@ -11,7 +11,17 @@ import { pullAccountData, startAccountSync } from "./accountSync";
 import { alertLotThreshold, describeAlertThresholds, DEFAULT_ALERT_LOT_THRESHOLDS } from "./alertThresholds";
 import MentorView from "./components/mentorView";
 import LegalPage, { legalPageFromHash } from "./components/legal";
+import { makeAccountApi } from "./accountData";
 import { getSwitches, setSwitches } from "./switches";
+
+// 21 Dec 2026: visitors who are not signed in see the landing page first; the plan and WhatsApp community steps follow
+// sign-up. Loaded only when needed, so the terminal itself stays as light as before.
+const Landing = lazy(() => import("./components/landing"));
+const ChoosePlan = lazy(() => import("./components/onboarding").then(module => ({ default: module.ChoosePlan })));
+const CommunityStep = lazy(() => import("./components/onboarding").then(module => ({ default: module.CommunityStep })));
+const NO_COMMUNITY = { required: false, link: "" };
+/** Which page a visitor who is not signed in sees: the landing page, sign-up or sign-in. */
+export const visitorPage = (hash = window.location.hash) => (!hash || hash === "#" || hash === "#home" ? "landing" : hash === "#signup" ? "signup" : "signin");
 
 toast.configure();
 
@@ -205,6 +215,7 @@ class App extends Component {
     // `
 
     this.URL = process.env.NODE_ENV === "production" ? "" : "http://localhost:8000";
+    this.accountApi = makeAccountApi(this.request, this.URL);
     debugLog(process.env.NODE_ENV, this.URL);
 
     this.state = {
@@ -212,6 +223,10 @@ class App extends Component {
       username: "",
       accountReady: false,   // C3: screens open once the account's watchlists and settings are in this browser
       planRequired: false,   // C2: after the paid date only the plans and account pages open
+      community: NO_COMMUNITY,   // after a coupon with a WhatsApp community: the Join step
+      accessUntilText: "",
+      accountView: false,   // the plan step's Account button: the terminal's settings and plans pages
+      email: "",
       feedStatus: "checking",
       lots: {},
       spotPrices: emptySpotPrices(),
@@ -355,7 +370,7 @@ class App extends Component {
   // C1/C3: after a sign-in (password, or the email code for a new account) or a page load with a saved sign-in.
   startSession = async user => {
     setSwitches(user.switches);
-    this.setState({ username: user.username, planRequired: Boolean(user.planRequired) });
+    this.setState({ username: user.username, email: user.email || "", planRequired: Boolean(user.planRequired), community: user.community || NO_COMMUNITY });
     const ready = pullAccountData(this.request, user.username).catch(() => null);
     const snapshot = await Promise.race([ready, new Promise(resolve => setTimeout(() => resolve(null), 3000))]);
     this.stopAccountSync?.();
@@ -373,6 +388,12 @@ class App extends Component {
   }
 
   handleHashChange = () => this.setState({ legalPage: legalPageFromHash() });
+
+  // A coupon was applied (plan step, or Plans in the terminal): the terminal opens, after the WhatsApp step if it has one.
+  handleCoupon = reply => this.setState({ planRequired: false, accountView: false, community: reply?.community || NO_COMMUNITY,
+    accessUntilText: reply?.accessUntilText || "" });
+
+  handleCommunityDone = () => this.setState({ community: NO_COMMUNITY });
 
   componentWillUnmount = () => {
     window.removeEventListener("hashchange", this.handleHashChange);
@@ -606,6 +627,9 @@ class App extends Component {
       loggedIn: false,
       accountReady: false,
       planRequired: false,
+      community: NO_COMMUNITY,
+      accessUntilText: "",
+      accountView: false,
       feedStatus: "offline",
       spotPrices: emptySpotPrices(),
       snapshotHeartbeat: emptySnapshotHeartbeat(),
@@ -1167,20 +1191,38 @@ class App extends Component {
     }
 
     if (!this.state.loggedIn) {
-      page = <LoginForm
-        handleLogin={this.handleLogin}
-        request={this.request}
-        onToken={this.completeLogin}
-      />
+      const visitor = visitorPage();
+      page = visitor === "landing"
+        ? <Suspense fallback={<div className="eq-empty" role="status">Loading…</div>}><Landing request={this.request} /></Suspense>
+        : <LoginForm
+          key={visitor}
+          initialView={visitor}
+          handleLogin={this.handleLogin}
+          request={this.request}
+          onToken={this.completeLogin}
+        />
 
     } else if (!this.state.accountReady) {
       page = <div className="eq-empty" role="status">Loading your account…</div>;
+
+    } else if (this.state.community.required) {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading…</div>}>
+        <CommunityStep api={this.accountApi} link={this.state.community.link} accessUntilText={this.state.accessUntilText}
+          onDone={this.handleCommunityDone} onLogout={this.handleLogout} />
+      </Suspense>;
+
+    } else if (this.state.planRequired && !this.state.accountView) {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading…</div>}>
+        <ChoosePlan api={this.accountApi} email={this.state.email} onPaid={() => this.setState({ planRequired: false })} onCoupon={this.handleCoupon}
+          onAccount={() => { window.location.hash = "settings"; this.setState({ accountView: true }); }} onLogout={this.handleLogout} />
+      </Suspense>;
 
     } else {
       page = <MainPage
         showGuide
         planRequired={this.state.planRequired}
         onPlanChange={() => this.setState({ planRequired: false })}
+        onCoupon={this.handleCoupon}
         request={this.request}
         URL={this.URL}
         username={this.state.username}

@@ -1,3 +1,6 @@
+import re
+from decimal import ROUND_HALF_UP, Decimal
+
 from django.db import models
 from django.utils import timezone
 from django.contrib.auth.hashers import check_password, make_password
@@ -32,6 +35,10 @@ class User(models.Model):
     mobile = models.CharField(max_length=15, blank=True, default="")
     email_verified = models.BooleanField(default=False)
     joined_at = models.DateTimeField(blank=True, null=True)
+    # Sign-up: what the person trades (comma-separated keys from accounts.TRADES), and when they tapped Join on the
+    # WhatsApp community step after using a coupon.
+    trades_in = models.CharField("What they trade", max_length=120, blank=True, default="")
+    community_joined_at = models.DateTimeField("Tapped Join WhatsApp community", blank=True, null=True)
 
 
     nifty_expiry = models.DateField(default=timezone.now)
@@ -674,14 +681,32 @@ class OneTimeCode(models.Model):
 
 
 class Plan(models.Model):
-    """C2: plan names and prices live here, never in code."""
+    """C2: plan names and prices live here, never in code.
 
+    The pricing cards show "₹<monthly price> / Month (Excluding GST), For <months> Months". When the monthly price is
+    filled in, the amount charged (monthly price × months + GST) and the days of access are worked out from it on save."""
+
+    GST_RATE = Decimal("0.18")
     name = models.CharField(max_length=60)
-    price = models.DecimalField("Price (₹, including GST)", max_digits=10, decimal_places=2)
+    monthly_price = models.DecimalField("Price per month (₹, excluding GST)", max_digits=10, decimal_places=2, blank=True, null=True,
+                                        help_text="Shown on the pricing card. Fill this in and the two fields below are worked out on save.")
+    months = models.PositiveSmallIntegerField("Months per payment", default=1, help_text="Shown as “For 12 Months”.")
+    price = models.DecimalField("Price (₹, including GST)", max_digits=10, decimal_places=2,
+                                help_text="The amount charged per payment. Worked out when the monthly price is filled in.")
     period_days = models.PositiveSmallIntegerField("Days of access per payment", default=30)
     description = models.CharField(max_length=240, blank=True, default="")
+    features = models.TextField(blank=True, default="", help_text="One feature per line, listed on the pricing card.")
+    ribbon = models.CharField(max_length=30, blank=True, default="", help_text="Optional corner ribbon, e.g. “Most popular”.")
     active = models.BooleanField(default=True)
     sort_order = models.PositiveSmallIntegerField(default=0)
+
+    def save(self, *args, **kwargs):
+        if self.monthly_price is not None:
+            self.monthly_price = Decimal(str(self.monthly_price))
+            self.months = max(1, int(self.months or 1))
+            self.price = (self.monthly_price * self.months * (1 + self.GST_RATE)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            self.period_days = round(self.months * 365 / 12)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.name} (₹{self.price})"
@@ -753,3 +778,46 @@ class DeveloperAlertSettings(models.Model):
     class Meta:
         verbose_name = "Developer error alerts"
         verbose_name_plural = "Developer error alerts"
+
+
+class Coupon(models.Model):
+    """A code typed on the plan step after sign-up. TIDI ACADEMY (set up 21 Dec 2026) gives 30 days free."""
+
+    code = models.CharField(max_length=40, help_text="As people type it, e.g. TIDI ACADEMY. Case and spaces do not matter.")
+    key = models.CharField(max_length=40, unique=True, editable=False)
+    free_days = models.PositiveSmallIntegerField("Days of free access", default=30)
+    community_link = models.URLField("WhatsApp community link", blank=True, default="",
+                                     help_text="When filled in, people who use this code must tap Join on this link before they continue.")
+    active = models.BooleanField(default=True)
+    valid_until = models.DateField("Last day it can be used", blank=True, null=True)
+    max_uses = models.PositiveIntegerField("Most uses", blank=True, null=True, help_text="Blank: no limit.")
+    note = models.CharField(max_length=120, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @staticmethod
+    def key_of(code):
+        return re.sub(r"[^A-Z0-9]", "", str(code or "").upper())[:40]
+
+    def save(self, *args, **kwargs):
+        self.code = " ".join(str(self.code).split()).upper()
+        self.key = self.key_of(self.code)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.code
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class CouponUse(models.Model):
+    """One per account and code: an account can use a code once."""
+
+    coupon = models.ForeignKey(Coupon, on_delete=models.PROTECT, related_name="uses")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="coupon_uses")
+    used_at = models.DateTimeField(auto_now_add=True)
+    free_until = models.DateField()
+
+    class Meta:
+        ordering = ["-used_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["coupon", "user"], name="one_use_per_account")]
