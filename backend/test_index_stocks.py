@@ -162,7 +162,15 @@ class PayloadTests(TestCase):
         counts = data["breadth"]
         self.assertEqual((counts["up"], counts["down"], counts["flat"], counts["notAvailable"], counts["total"]), (1, 1, 0, 1, 3))
         with patch("backend.index_stocks.broker", return_value=(None, None)):
-            self.assertIn("not connected", index_payload("banknifty", NOW)["message"])
+            self.assertIn("not available right now", index_payload("banknifty", NOW)["message"])  # nothing saved at all
+        # 21 Dec 2026: no session (market closed, session expired) still shows the saved board's last prices.
+        self.payload()  # the futures quote is kept as the last good result
+        with patch("backend.index_stocks.broker", return_value=(None, None)), \
+                patch("backend.breadth.read_feed", return_value=(SNAPSHOT, 1)), \
+                patch("backend.index_stocks.nearest_futures", return_value={"HDFCBANK": ("HDFCBANK26NOVFUT", 21)}):
+            closed = index_payload("banknifty", NOW)
+        self.assertEqual(([row["symbol"] for row in closed["stocks"]], closed["message"]), (["HDFCBANK", "PNB", "SBIN"], ""))
+        self.assertEqual(closed["stocks"][0]["futures"]["code"], "LB")
 
     def test_api_requires_login_and_a_known_index(self):
         self.assertEqual(self.client.get("/api/index-stocks/").status_code, 400)

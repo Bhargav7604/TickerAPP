@@ -12,9 +12,9 @@ import threading
 from django.http import JsonResponse
 from kiteconnect import KiteConnect
 
-from . import switches
+from . import sources, switches
 
-SOURCE = "Zerodha Kite Connect"
+SOURCE = sources.SUPPLIER
 # A token's exchange comes from the contract list; failing that, from its low byte (Kite's segment code).
 # Indices (9) are listed by NSE, BSE, MCX and GLOBAL, so an index missing from the contract list counts as NSE.
 SEGMENT_EXCHANGE = {1: "NSE", 2: "NFO", 3: "CDS", 4: "BSE", 5: "BFO", 6: "BCD", 7: "MCX", 8: "MCXSX", 9: "NSE", 12: "NCO"}

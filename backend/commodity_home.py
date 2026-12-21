@@ -17,7 +17,7 @@ from .board_universe import previous_candle, previous_oi
 from .commodities import CONTINUOUS_PREFIX, KEY_PREFIX, STATS_PREFIX, compact, mcx_session, price_message
 from . import commodity_math as cm
 from .decision import DISCLAIMER, FUTURES_DOWN, FUTURES_UP, LATE_AFTER, NO_POSITION_CHANGE, direction, light, trap
-from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result
+from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, last_broker_results
 from .index_stocks import quote_batches
 from .live_dashboard import instrument
 from .logger import log
@@ -38,15 +38,20 @@ def contract_rows(master_contract=None):
     return resolve_contract_rows(master_contract, COMMODITY_NAMES, "MCX")
 
 
+def last_quotes(keys):
+    """21 Dec 2026: without a session (or after a broker error) the last quotes received, so cards keep the last price."""
+    return {key[len(KEY_PREFIX) + 4:]: {**entry["data"], "fetchedAt": entry["at"]} for key, entry in last_broker_results(QUOTE_CACHE_ID, keys).items()}
+
+
 def live_quotes(rows, extra_names=()):
     """{tradingsymbol: compact quote with "fetchedAt"}, the cache's retry hint, or ({}, None) without a broker.
 
     extra_names ("CDS:USDINR26NOVFUT") ride in the same cached fetch: the cache allows one broker call per request.
     """
     client, session = broker()
-    if not client:
-        return {}, None, False
     keys = sorted({KEY_PREFIX + "MCX:" + row["tradingsymbol"] for row in rows.values()} | {KEY_PREFIX + name for name in extra_names})
+    if not client:
+        return last_quotes(keys), None, False
 
     def fetch(missing):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
@@ -57,7 +62,7 @@ def live_quotes(rows, extra_names=()):
     except Exception as exc:
         # An expired Zerodha session must not take the page down: show the cards without live prices.
         log(f"Commodity quotes unavailable ({type(exc).__name__}).", "ERROR")
-        return {}, None, False
+        return last_quotes(keys), None, False
     quotes = {key[len(KEY_PREFIX) + 4:]: {**entry["data"], "fetchedAt": entry["at"]} for key, entry in entries.items() if entry.get("data")}
     return quotes, cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL), True
 

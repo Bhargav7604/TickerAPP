@@ -207,6 +207,17 @@ def today_snapshot_bounds():
     return start, end
 
 
+def latest_snapshot_bounds():
+    """21 Dec 2026: the day of the latest recorded index snapshot: today once the market runs, else the last session, so
+    the chart keeps the last day's values on weekends, holidays and before the open instead of an empty screen."""
+    latest = MarketSnapshot.objects.filter(index_key__in=list(CONTRACT_NAMES)).order_by("-bucket_time") \
+        .values_list("bucket_time", flat=True).first()
+    if latest is None:
+        return today_snapshot_bounds()
+    start = dt.datetime.combine(latest.date(), dt.time.min)
+    return start, start + dt.timedelta(days=1)
+
+
 def protected(request, allow_expired=False):
     """[payload, user] for a valid sign-in, else the error reply. allow_expired: plan and account pages stay open after the
     paid date (C2), so an expired account can renew, download its data or delete itself."""
@@ -377,7 +388,8 @@ def market_data(request):
     fresh = age is not None and age < 10
     status = payload.get("status", "offline") if fresh else "offline"
     symbols = payload.get("contracts", {}).get(month, {})
-    ticks = payload.get("ticks", {}) if status == "live" else {}
+    # Not live (market closed, feed stopped): the last ticks the feed received, so cards keep the last price with its time.
+    ticks = payload.get("ticks", {}) if status == "live" else (payload.get("lastTicks") or payload.get("ticks") or {})
     quotes = {}
     spots = {}
     for key in CONTRACT_NAMES:
@@ -394,6 +406,7 @@ def market_data(request):
         "symbols": symbols,
         "quotes": quotes,
         "spotPrices": spots,
+        "lastTickAt": None if status == "live" else (payload.get("lastTickAt") or payload.get("lastMessage")),
     })
 
 
@@ -432,7 +445,7 @@ def get_snapshots(request):
         return res
 
     try:
-        start, end = today_snapshot_bounds()
+        start, end = latest_snapshot_bounds()
         snapshots = MarketSnapshot.objects.filter(
             bucket_time__gte=start,
             bucket_time__lt=end,

@@ -7,13 +7,14 @@ together with its time, so all pages show the same number with the same time.
 import datetime as dt
 import time
 
+from . import sources
 from .live_cache import safe_get_many, safe_set_many
 from .market_contracts import MARKET_TZ
 
 PREFIX = "price-store:"
-TTL = 18 * 3600  # long enough to show the last price after the close
-STREAM = "Zerodha Kite Connect (stream)"
-QUOTE = "Zerodha Kite Connect (quote)"
+TTL = 10 * 24 * 3600  # 21 Dec 2026: the last price where the market closed stays through weekends and holidays
+STREAM = sources.STREAM
+QUOTE = sources.QUOTE
 
 
 def _key(name):
@@ -82,4 +83,4 @@ def public(entry):
     """What a page shows: the price, its time (epoch seconds and HH:MM:SS IST) and source."""
     if not entry:
         return None
-    return {"price": entry["price"], "time": entry["time"], "clock": clock(entry), "source": entry["source"], "contract": entry["contract"]}
+    return {"price": entry["price"], "time": entry["time"], "clock": clock(entry), "source": sources.public(entry["source"]), "contract": entry["contract"]}

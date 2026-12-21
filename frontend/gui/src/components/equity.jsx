@@ -95,7 +95,7 @@ function Depth({ contract, quote, pending, onClose, indexOptions }) {
     </header>
     <div className="eq-depth-price"><strong>{formatPrice(quote?.ltp)}</strong><span className={directionClass(quote?.changePct)}>{formatChange(quote?.changePct)}</span></div>
     {/* D3: the badge replaces the old "Delayed" word, which now means a feed delayed by design. */}
-    <div className="eq-quote-time">{quote?.fetchedAt ? <DataBadge time={quote.fetchedAt} source="Zerodha Kite Connect (quote)" />
+    <div className="eq-quote-time">{quote?.fetchedAt ? <DataBadge time={quote.fetchedAt} source="Exchange feed (quote)" />
       : <>Quote {quoteTime(quote)} IST{quote?.stale ? " / Late" : ""}</>}</div>
     <h3>Market depth <span>(lots)</span></h3>
     <table><thead><tr><th scope="col">Qty</th><th scope="col">Bid</th><th scope="col">Ask</th><th scope="col">Qty</th></tr></thead>

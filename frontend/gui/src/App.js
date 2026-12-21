@@ -118,22 +118,23 @@ const emptySpotPrices = () => ({
   banknifty: null,
   sensex: null
 });
+// No price yet shows as a dash, never as 0 (21 Dec 2026).
 const emptyTickData = () => ({
   symbol: null,
-  cmp: 0,
-  netChange: 0,
-  pctChange: 0,
-  vwap: 0,
-  oi: 0,
-  oiDayHigh: 0,
-  oiDayLow: 0,
-  netDemand: 0,
-  ratio: 0,
-  lotSize: 0,
-  lot: 0,
-  open: 0,
-  high: 0,
-  low: 0,
+  cmp: null,
+  netChange: null,
+  pctChange: null,
+  vwap: null,
+  oi: null,
+  oiDayHigh: null,
+  oiDayLow: null,
+  netDemand: null,
+  ratio: null,
+  lotSize: null,
+  lot: null,
+  open: null,
+  high: null,
+  low: null,
   volumeTraded: null,
   avgTradedPrice: null,
   lastUpdated: null
@@ -1122,12 +1123,13 @@ class App extends Component {
     const symbols = json.symbols || {};
     INDEX_KEYS.forEach(key => {
       const contract = symbols[key];
-      const tick = json.feedStatus === "live" ? json.quotes?.[key] : null;
+      // Not live (market closed, feed stopped): the server sends the last ticks, so cards keep the last price.
+      const tick = json.quotes?.[key];
       nextState[INDEX_DATA_KEYS[key]] = tick && contract
         ? this.formatTickData(tick, Number(contract.lotSize), contract.symbol)
         : emptyTickData();
       const price = Number(json.spotPrices?.[key]);
-      nextState.spotPrices[key] = json.feedStatus === "live" && Number.isFinite(price) && price > 0 ? price : null;
+      nextState.spotPrices[key] = Number.isFinite(price) && price > 0 ? price : null;
     });
     // Contracts change a few times a month; replacing settings every second re-rendered the whole app.
     if (Object.keys(symbols).length && JSON.stringify(symbols) !== JSON.stringify(this.state.settings.symbols || {})) {
@@ -1153,8 +1155,10 @@ class App extends Component {
       }
       if (json.type === "success" && json.contractMonth === this.state.settings.contractMonth) {
         this.applyMarketData(json);
+      } else if (json.type === "success") {
+        this.clearLiveData();  // another contract month's prices never show under this one
       } else {
-        this.clearLiveData();
+        this.setState({ feedStatus: "offline" });  // a failed request keeps the last prices on screen
       }
     } finally {
       clearTimeout(timeout);

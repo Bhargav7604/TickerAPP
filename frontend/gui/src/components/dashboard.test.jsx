@@ -91,13 +91,14 @@ test("five-minute axis and full-session range remain available", () => {
   expect(within(svg).getByText("15:30")).toBeInTheDocument();
 });
 
-test("offline prices are shown as missing, not misleading zero quotes", () => {
+test("a closed market or stopped feed keeps the last prices on screen", () => {
+  // 21 Dec 2026: the last price where the market closed stays, never a dash, with no "reconnecting" banner.
   setup({ feedStatus: "offline", spotPrices: {} });
   const comparison = screen.getByRole("region", { name: "Index comparison" });
   const nifty = within(comparison).getByRole("article", { name: /^NIFTY FUT [A-Z]{3} overview$/ });
-  expect(nifty.querySelector(".market-card-price b")).toHaveTextContent(/^\-$/);
-  expect(nifty.querySelector('[data-column="netLots"] dd')).toHaveTextContent(/^\-$/);
-  expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+  expect(nifty.querySelector(".market-card-price b")).not.toHaveTextContent(/^\-$/);
+  expect(nifty.querySelector('[data-column="netLots"] dd')).not.toHaveTextContent(/^\-$/);
+  expect(screen.queryByText(/Reconnecting/)).not.toBeInTheDocument();
 });
 
 test("snapshot preview groups each index over the matching futures and net-lot columns", () => {
@@ -191,7 +192,7 @@ test("candles come from the broker when available and only for the charted contr
   const candle = (index, open, close) => ({ time: start + index * 300, open, high: Math.max(open, close) + 10, low: Math.min(open, close) - 10, close, volume: 5 });
   const loadCandles = jest.fn(async () => ({ type: "success", symbol: "NIFTY26OCTFUT", candles: [candle(0, 25150, 25180), candle(1, 25180, 25170)] }));
   setup({ loadCandles });
-  expect(await screen.findByText("Zerodha 5-minute futures candles")).toBeInTheDocument();
+  expect(await screen.findByText("5-minute futures candles")).toBeInTheDocument();
   expect(loadCandles).toHaveBeenCalledWith("nifty", "current", expect.anything());
   expect(screen.getByRole("img", { name: /NIFTY FUT OCT and/ }).querySelectorAll("rect")).toHaveLength(2);
 });

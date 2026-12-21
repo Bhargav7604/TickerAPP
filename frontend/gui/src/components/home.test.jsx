@@ -11,7 +11,7 @@ const card = (key, label, overrides = {}) => ({
   trap: null, light: { color: "green", label: "Signals mostly agree", reasons: ["Price direction and big players agree."] },
   range: { low: 22150, high: 23100, spot: 22540, iv: 15, support: 22500, resistance: 23000, text: `${label} will most likely stay between 22,150 and 23,100 until expiry on 3 Nov 2026 (about a 2 in 3 chance).` },
   expiry: { date: "2026-11-03", isToday: false, cycle: "weekly", text: "Weekly options expire 3 Nov" }, numbers: { pcrs: { expiry: "2026-11-03", expiryText: "3 Nov 2026", time: NOW, clock: "14:48", items: [{ key: "all", label: "PCR (all strikes)", value: 1.1, text: "1.10" }, { key: "atm", label: "PCR (ATM ±2)", value: 1.3, text: "1.30" }, { key: "change", label: "PCR (change in OI)", value: null, text: "Not available" }] } },
-  spot: { price: 22540.5, time: NOW, clock: "14:50:07", source: "Zerodha Kite Connect (stream)", closeDate: null },
+  spot: { price: 22540.5, time: NOW, clock: "14:50:07", source: "Exchange feed (stream)", closeDate: null },
   futures: { label: `${label} FUT NOV`, symbol: `${label}26NOVFUT`, price: 22601.25, expiry: "2026-11-24", expiryText: "Futures expire 24 Nov" }, ...overrides,
 });
 

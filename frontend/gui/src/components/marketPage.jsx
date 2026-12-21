@@ -175,7 +175,7 @@ function NiftyMap({ snapshot, onPick }) {
       {tile.w > 44 && tile.h > 28 && <><Typography sx={{ fontSize: 11, fontWeight: 800, lineHeight: 1.1 }}>{tile.st.sym}</Typography>
         <Typography sx={{ ...mono, fontSize: 10.5 }}>{fpc(tile.st.pc)}</Typography></>}
     </Box>)}
-    {!tiles.length && <Typography color="text.secondary" sx={{ p: 2, fontSize: 13 }}>Nifty 50 prices load with the market data.</Typography>}
+    {!tiles.length && <Typography color="text.secondary" sx={{ p: 2, fontSize: 13 }}>Nifty 50 prices are not available right now.</Typography>}
   </Box>;
 }
 
@@ -248,7 +248,7 @@ export default function MarketPage({ api }) {
           <StatusChip snapshot={snapshot} error={error} />
         </Box>
         <Typography variant="body2" color="text.secondary">
-          {stocks.length ? `${stocks.length} NIFTY 500 and F&O stocks${asOf ? ` · as of ${asOf} IST` : ""}` : loading ? "Loading market data…" : "Market data appears once Zerodha is connected."}
+          {stocks.length ? `${stocks.length} NIFTY 500 and F&O stocks${asOf ? ` · as of ${asOf} IST` : ""}` : loading ? "Loading market data…" : "Prices are not available right now."}
         </Typography>
       </Box>
       <Autocomplete size="small" options={stocks} getOptionLabel={st => st.sym} sx={{ width: { xs: "100%", sm: 260 } }}
@@ -275,7 +275,7 @@ export default function MarketPage({ api }) {
         <Panel title="Breadth by group" note="advancing / declining"><Breadth stocks={stocks} unpriced={snapshot?.unpriced || []} /></Panel>
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-        Prices from Zerodha; global quotes from TradingView. FII/DII flows and delivery % are not available from Zerodha and are left out. Information only, not investment advice.
+        Prices from the exchange feed; global quotes from TradingView. FII/DII flows and delivery % are not available and are left out. Information only, not investment advice.
       </Typography>
     </>}
     <StockDrawer sym={pick} snapshot={snapshot} api={api} onClose={() => setPick(null)} />

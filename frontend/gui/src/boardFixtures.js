@@ -150,7 +150,7 @@ export function makeBoardPreviewApi() {
       const now = Date.now() / 1000;
       return later({ type: "success", serverNow: now, liveSeconds: 10, stoppedSeconds: 60, delayedMinutes: 0, graceSeconds: 30,
         open: { equity: true, mcx: true }, feeds: { stream: now - 2, board: now - 2 },
-        sources: { stream: "Zerodha Kite Connect (stream)", board: "Zerodha Kite Connect (stream)", quote: "Zerodha Kite Connect (quote)" } });
+        sources: { stream: "Exchange feed (stream)", board: "Exchange feed (stream)", quote: "Exchange feed (quote)" } });
     },
     scanner: bars => later(makeScanner(bars, snapshot)),
     candles: sym => {

@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .market_calendar import is_trading_day
-from . import pcr, price_store, switches
+from . import pcr, price_store, sources, switches
 from .equity import broker, catalogue
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
 from .live_cache import read_feed, remember, safe_get, safe_set
@@ -282,7 +282,7 @@ def spot_reading(key):
             return None
         before = DailyLevel.objects.filter(instrument=name, date__lt=row.date).order_by("-date").first()
         previous = before.close if before else None
-        reading = {"price": row.close, "time": None, "clock": None, "source": row.source, "contract": name, "closeDate": row.date.isoformat()}
+        reading = {"price": row.close, "time": None, "clock": None, "source": sources.public(row.source), "contract": name, "closeDate": row.date.isoformat()}
     price = reading["price"]
     reading["change"] = ({"value": round(price - previous, 2), "pct": round((price / previous - 1) * 100, 2), "since": "yesterday"}
                          if previous else None)

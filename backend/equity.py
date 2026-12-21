@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from . import market_data, price_store
+from . import last_values, market_data, price_store
 from .market_hours import fno_close
 from .live_cache import safe_add, safe_delete, safe_get, safe_get_many, safe_set, safe_set_many
 from .market_contracts import CONTRACT_MONTH_INDEX, CONTRACT_NAMES, get_master_contract, market_today, resolve_contract_rows
@@ -288,6 +288,22 @@ def broker_entry_key(cache_id, session, key):
     return f"broker:{cache_id}:{session[:16]}:" + hashlib.blake2b(key.encode(), digest_size=12).hexdigest()
 
 
+LAST_GOOD_TTL = 10 * 24 * 3600  # a long weekend plus holidays
+
+
+def last_entry_key(cache_id, key):
+    """The last good result of a key from any session: kept after the session expires, unlike broker_entry_key."""
+    return f"broker-last:{cache_id}:" + hashlib.blake2b(key.encode(), digest_size=12).hexdigest()
+
+
+def last_broker_results(cache_id, keys):
+    """21 Dec 2026: the last good result of each key, {key: {"at", "data"}}. Pages show these while the market is closed,
+    the broker session has expired or the broker fails, so a price never turns into 0 or an empty screen."""
+    names = {key: last_entry_key(cache_id, key) for key in keys}
+    found = safe_get_many(list(names.values())) if names else {}
+    return {key: found[name] for key, name in names.items() if found.get(name) and found[name].get("data") is not None}
+
+
 def _fresh(entry, ttl, now):
     return entry is not None and now - entry["at"] < ttl
 
@@ -326,10 +342,16 @@ def cached_broker_result(cache_id, session, keys, ttl, fetch):
                     # An omitted broker result is stored as None ("unavailable"), never replaced with an old value.
                     fresh = {key: {"at": fetched_at, "data": values.get(key)} for key in missing}
                     safe_set_many({names[key]: value for key, value in fresh.items()}, BROKER_RETENTION)
+                    safe_set_many({last_entry_key(cache_id, key): value for key, value in fresh.items() if value["data"] is not None},
+                                  LAST_GOOD_TTL)
                     entries.update(fresh)
             except Exception:
                 safe_set(cooldown, 1, BROKER_ERROR_COOLDOWN)
-                raise
+                # An expired session or a broker error: the last good results, if there are any, instead of an error.
+                fallback = {**last_broker_results(cache_id, missing), **{key: entries[key] for key in missing if key in entries}}
+                if not fallback:
+                    raise
+                entries.update(fallback)
             finally:
                 safe_delete(lock)
             break
@@ -337,6 +359,9 @@ def cached_broker_result(cache_id, session, keys, ttl, fetch):
             break
         time.sleep(0.1)
         entries.update(load(missing))
+    absent = [key for key in keys if key not in entries]
+    if absent:
+        entries.update(last_broker_results(cache_id, absent))  # cooling down after an error, or still being fetched
     return {key: value for key, value in entries.items() if key in names}
 
 
@@ -383,7 +408,11 @@ def quotes(request, index_options=False):
         rows = selected_rows(ids, index_options)
         client, session = broker()
         if not client:
-            return JsonResponse({"type": "success", "quotes": {}, "status": "offline", "spot": spot, "message": "Zerodha session is not connected. Refresh it in admin."})
+            # No session (market closed, session expired): the last quotes received, with their time.
+            last = last_broker_results(QUOTE_CACHE_ID, ids)
+            data = {key: {**value["data"], "fetchedAt": value["at"], "stale": True} for key, value in last.items()}
+            return JsonResponse({"type": "success", "quotes": data, "status": "closed" if data else "offline", "spot": spot,
+                                 "message": "" if data else "Live prices are not available right now."})
         lots = {row["exchange"] + ":" + row["tradingsymbol"]: int(row["lot_size"]) for _, row in rows.iterrows()}
         def fetch(missing):
             raw = client.quote(missing)
@@ -409,12 +438,25 @@ def chart_interval(request):
 
 
 def candle_response(row, interval="5"):
+    """Candles for one contract; without a session or after a broker error, the last candles received (21 Dec 2026)."""
+    key = f"candles:{row['exchange']}:{row['tradingsymbol']}:{CHART_INTERVALS[interval][0]}"
+    try:
+        payload = candle_payload(row, interval)
+    except Exception:
+        last = last_values.shown(key)
+        if last is None:
+            raise
+        return JsonResponse({"type": "success", **last})
+    return JsonResponse({"type": "success", **last_values.with_last(key, payload, lambda data: bool(data["candles"]))})
+
+
+def candle_payload(row, interval="5"):
     """Candles for one contract through the shared rate-limited cache: the latest session's 1, 5 or 15 minute
     candles (today's while the market is open; the last trading day before it opens, on weekends and holidays),
     or about six months of daily candles."""
     client, session = broker()
     if not client:
-        return JsonResponse({"type": "success", "candles": [], "message": "Connect Zerodha to load the chart."})
+        return {"candles": [], "message": "The chart is not available right now."}
     kite_interval, ttl = CHART_INTERVALS[interval]
     now = dt.datetime.now(IST)
     if interval == "day":
@@ -441,9 +483,9 @@ def candle_response(row, interval="5"):
     candles = entries.get(key, {}).get("data") or []
     session_day = (pd.Timestamp(candles[-1]["time"], unit="s", tz="Asia/Kolkata").date().isoformat()
                    if candles and interval != "day" else None)
-    return JsonResponse({"type": "success", "symbol": row["tradingsymbol"], "interval": interval, "candles": candles,
-                         "session": session_day, "retryAfterMs": cache_retry_ms(HISTORY_CACHE_ID, entries, [key], ttl),
-                         "message": "" if key in entries else "Loading chart. Please wait."})
+    return {"symbol": row["tradingsymbol"], "interval": interval, "candles": candles,
+            "session": session_day, "retryAfterMs": cache_retry_ms(HISTORY_CACHE_ID, entries, [key], ttl),
+            "message": "" if key in entries else "Loading chart. Please wait."}
 
 
 @never_cache

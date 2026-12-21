@@ -17,8 +17,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .decision import market_open
-from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result
-from .index_stocks import KEY_PREFIX, LABELS, QUOTE_TTL, compact_quote, percent, quote_batches, quote_name, rounded
+from . import breadth as shared_breadth
+from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms
+from .index_stocks import KEY_PREFIX, LABELS, QUOTE_TTL, broker_or_last, compact_quote, percent, quote_batches, quote_name, rounded, snapshot_cash
 from .logger import log
 from .market_contracts import MARKET_TZ
 from .models import IndexConstituent, IndexWeights
@@ -136,8 +137,6 @@ def contribution_payload(index_key, now=None):
         return {**base, "message": "Sector contribution appears after the morning weight update."}
     members = list(IndexConstituent.objects.filter(index_key=index_key))
     client, session = broker()
-    if not client:
-        return {**base, "message": "Live prices are not connected. Please try again in a few minutes."}
     cash_keys = {member.symbol: KEY_PREFIX + quote_name(member) for member in members}
     spot_key = KEY_PREFIX + SPOT_KEYS[index_key]
     keys = [spot_key, *cash_keys.values()]
@@ -146,8 +145,15 @@ def contribution_payload(index_key, now=None):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
         return {KEY_PREFIX + name: compact_quote(quote) for name, quote in raw.items()}
 
-    entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
-    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL)
+    entries = broker_or_last(client, session, keys, QUOTE_TTL, fetch)
+    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL) if client else None
+    # A stock with no quote at all takes its last price and previous close from the saved board snapshot.
+    board, _ = shared_breadth.snapshot_rows()
+    for member in members:
+        if not (entries.get(cash_keys[member.symbol]) or {}).get("data"):
+            cash = snapshot_cash(board.get(member.symbol))
+            if cash:
+                entries[cash_keys[member.symbol]] = {"at": 0, "data": cash}
 
     def data(key):
         return (entries.get(key) or {}).get("data") or {}

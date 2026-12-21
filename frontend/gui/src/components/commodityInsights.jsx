@@ -150,7 +150,7 @@ export default function CommodityInsights({ api }) {
   return <Paper component="section" aria-label="Commodity analytics" sx={{ gridArea: "bar", p: 2, minWidth: 0 }}>
     <Typography variant="overline" component="h2" color="text.secondary">Commodity analytics</Typography>
     <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25 }}>
-      Expected range, trend, volatility, contango and rollover, money per lot and cross-commodity reads, worked out from Zerodha prices and a year of daily history.
+      Expected range, trend, volatility, contango and rollover, money per lot and cross-commodity reads, worked out from exchange prices and a year of daily history.
     </Typography>
     {(error || data?.message) && <Typography variant="body2" color="text.secondary" role="status" sx={{ mb: 1 }}>{error || data.message}</Typography>}
     <Box sx={{ display: "grid", gap: 1.25, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, mb: 1.5 }}>
@@ -164,7 +164,7 @@ export default function CommodityInsights({ api }) {
     </Box>
     {!data && !error && <Typography variant="body2" color="text.secondary" role="status">Working out commodity analytics…</Typography>}
     <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-      Volatility and ranges use the last 20 sessions of Zerodha's continuous futures history; lot sizes follow the MCX contract specifications. Information only, not a recommendation.
+      Volatility and ranges use the last 20 sessions of continuous futures history; lot sizes follow the MCX contract specifications. Information only, not a recommendation.
     </Typography>
   </Paper>;
 }

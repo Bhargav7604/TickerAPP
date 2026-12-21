@@ -14,6 +14,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from . import sources
 from .market_calendar import equity_open, mcx_trading_day
 from .market_contracts import MARKET_TZ
 
@@ -22,12 +23,12 @@ DEFAULTS = {"liveSeconds": 10, "stoppedSeconds": 60, "delayedMinutes": 0}
 GRACE_SECONDS = 30          # an interval card's update may arrive this late before it counts as missed
 STREAM_FEED, BOARD_FEED = 1, 7
 SOURCES = {
-    "stream": "Zerodha Kite Connect (stream)",
-    "board": "Zerodha Kite Connect (stream)",
-    "quote": "Zerodha Kite Connect (quote)",
-    "oi": "Zerodha Kite Connect (quote, every 3 minutes)",
-    "commodity": "Zerodha Kite Connect (MCX quote, every 5 minutes)",
-    "candles": "Zerodha Kite Connect (5-minute candles)",
+    "stream": sources.STREAM,
+    "board": sources.STREAM,
+    "quote": sources.QUOTE,
+    "oi": sources.OI,
+    "commodity": sources.COMMODITY,
+    "candles": sources.CANDLES,
 }
 
 

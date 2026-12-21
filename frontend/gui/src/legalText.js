@@ -147,7 +147,7 @@ export const LEGAL_TEXT = {
     intro: "How Samatryx Terminal gets its data and works out what it shows. All times are in Indian Standard Time (IST).",
     sections: [
       { heading: "Where the data comes from", bullets: [
-        "Indian prices, open interest and candles: exchange data received through Zerodha's Kite Connect service, streamed live while the market is open.",
+        "Indian prices, open interest and candles: exchange data received through our market-data provider, streamed live while the market is open.",
         "Global prices and the Dow futures chart: TradingView widgets loaded in your browser.",
         "Index member lists, the F&O ban list and filings: NSE's published files.",
         "News: headlines and links from the publishers' public feeds.",

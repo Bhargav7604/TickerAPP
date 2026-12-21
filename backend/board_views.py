@@ -10,8 +10,8 @@ from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
 from .board_tracker import SCANNER_IDS, SESSION_CLOSE, SESSION_OPEN, SNAPSHOT_ID
-from . import price_store
-from .market_calendar import public_holidays
+from . import last_values, price_store
+from .market_calendar import equity_open, public_holidays
 from .board_universe import universe
 from .equity import HISTORY_CACHE_ID, broker, cache_retry_ms, cached_broker_result
 from .live_cache import read_feed, read_feed_body
@@ -83,10 +83,10 @@ def board_snapshot(request):
     body, age = read_feed_body(SNAPSHOT_ID)
     if body is None:
         return JsonResponse({"type": "success", "status": "offline", "rows": [], "fields": [], "indices": [], **extra,
-                             "message": "Market data is starting up. Prices appear once Zerodha is connected."})
+                             "message": "Prices are not available right now."})
     # The worker's JSON goes out as it was published: no decoding and re-encoding of ~200 KB on every request.
-    stale = {"status": "stale", "message": "The market feed has paused. Showing the last prices received; they refresh when it reconnects."} \
-        if age > STALE_SECONDS else {}
+    # An old snapshot is shown as it is: the last prices with their time (the data badge says Closed or Stopped).
+    stale = ({"status": "stale" if equity_open(dt.datetime.now(MARKET_TZ)) else "closed"}) if age > STALE_SECONDS else {}
     return json_reply('{"type":"success","message":""}', body, json.dumps(extra, default=str), json.dumps(stale))
 
 
@@ -111,6 +111,19 @@ def board_scanner(request):
 
 
 def candles_payload(symbol, now=None):
+    """Three-minute candles of one board stock. Without a session or after a broker error, the last candles received (21 Dec 2026)."""
+    key = f"board-candles:{symbol}"
+    try:
+        payload = _candles_payload(symbol, now)
+    except Exception:
+        last = last_values.shown(key)
+        if last is None:
+            raise
+        return last
+    return payload if payload is None else last_values.with_last(key, payload, lambda data: bool(data["candles"]))
+
+
+def _candles_payload(symbol, now=None):
     """Three-minute candles of one board stock for the session on screen, for its stock card."""
     now = now or dt.datetime.now(MARKET_TZ)
     stock = next((stock for stock in universe(now)[0] if stock["symbol"] == symbol), None)
@@ -118,7 +131,7 @@ def candles_payload(symbol, now=None):
         return None
     client, session = broker()
     if not client:
-        return {"symbol": symbol, "candles": [], "message": "Connect Zerodha to load the chart."}
+        return {"symbol": symbol, "candles": [], "message": "The chart is not available right now."}
     snapshot, _ = published(SNAPSHOT_ID)
     day = dt.date.fromisoformat(snapshot["session"]) if snapshot and snapshot.get("session") else now.date()
     start = dt.datetime.combine(day, SESSION_OPEN)

@@ -24,7 +24,7 @@ export default function StockFno({ api }) {
     <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
       <StatusChip snapshot={snapshot} error={error} />
       <Typography variant="body2" color="text.secondary">
-        {futures.length ? `${futures.length} stock futures · OI change against the previous close` : loading ? "Loading stock futures…" : "Stock futures appear once market data is connected."}
+        {futures.length ? `${futures.length} stock futures · OI change against the previous close` : loading ? "Loading stock futures…" : "Stock futures prices are not available right now."}
       </Typography>
     </Box>
     <BoardMessage snapshot={snapshot} error={error} />
@@ -47,7 +47,7 @@ export default function StockFno({ api }) {
         </Panel>;
       })}
     </Box>
-    <Panel title="Expiry & lot sizes" note="from Zerodha's contract list">
+    <Panel title="Expiry & lot sizes" note="from the exchange contract list">
       <Box role="table" aria-label="Index expiries and lot sizes" sx={{ overflowX: "auto" }}>
         <Box role="row" sx={{ display: "grid", gridTemplateColumns: "110px 80px minmax(180px, 1fr) 56px 56px", gap: 1, fontSize: 11, fontWeight: 700, color: "text.secondary", minWidth: 500 }}>
           <span role="columnheader">Index</span><span role="columnheader">Cycle</span><span role="columnheader">Next expiries</span>
@@ -61,7 +61,7 @@ export default function StockFno({ api }) {
         </Box>)}
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-        Expiries move to the previous trading day when they fall on a holiday. The F&O ban list is not available from Zerodha.
+        Expiries move to the previous trading day when they fall on a holiday. The F&O ban list is not available on this screen.
       </Typography>
     </Panel>
     <StockDrawer sym={pick} snapshot={snapshot} api={api} onClose={() => setPick(null)} />

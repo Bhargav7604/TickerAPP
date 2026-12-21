@@ -210,7 +210,7 @@ export default function MarketChart({ dashboard, sx }) {
           ? <><LegendDot color={COLORS.up} shape="box">{metricLabel} up</LegendDot><LegendDot color={COLORS.down} shape="box">down (right)</LegendDot></>
           : <LegendDot color={COLORS.metric}>{metricLabel} (right)</LegendDot>}
         {type === "candles" && <Typography variant="caption" color="text.secondary" sx={{ ml: { sm: "auto" } }}>
-          {fromBroker ? "Zerodha 5-minute futures candles" : "Candles built from 5-minute snapshots"}
+          {fromBroker ? "5-minute futures candles" : "Candles built from 5-minute snapshots"}
         </Typography>}
       </Stack>
 

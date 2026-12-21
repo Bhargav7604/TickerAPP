@@ -50,10 +50,9 @@ def _is_market_time(value):
 
 
 def _today_bounds():
-    today = dt.datetime.now(MARKET_TZ).date()
-    start = dt.datetime.combine(today, dt.time.min)
-    end = start + dt.timedelta(days=1)
-    return start, end
+    """The latest recorded session (today once the market runs), so AC/DD keeps the last day on weekends and holidays."""
+    from .views import latest_snapshot_bounds
+    return latest_snapshot_bounds()
 
 
 def _snapshot_to_point(snapshot):

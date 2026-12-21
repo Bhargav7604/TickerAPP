@@ -115,7 +115,7 @@ test("the sector smart-money table shows verdicts and locks a sector on the boar
   expect(rows).toHaveLength(flows.length + 1);
   expect(rows[1]).toHaveAccessibleName(flows[0].sector);
   expect(rows[1]).toHaveTextContent(FLOW_TAGS[flows[0].tag]);
-  expect(screen.getByRole("region", { name: "Sector smart-money flow" })).toHaveTextContent(/Delivery % is not available from Zerodha/);
+  expect(screen.getByRole("region", { name: "Sector smart-money flow" })).toHaveTextContent(/Delivery % is not available, so/);
   fireEvent.click(rows[2]);
   expect(screen.getByText(`Tracing ${flows[1].sector}`)).toBeInTheDocument();
   expect(rows[2]).toHaveAttribute("aria-selected", "true");

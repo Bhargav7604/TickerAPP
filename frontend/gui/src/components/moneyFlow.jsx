@@ -280,7 +280,7 @@ function SectorFlowTable({ flows, lock, onLock, onPick }) {
     </Box>
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
       Money flow adds up traded value, positive when a trade prints on an up-tick and negative on a down-tick. <b>Smart money in</b> = strong
-      inflow + most stocks above VWAP + long build-up beating short build-up. Delivery % is not available from Zerodha, so the verdict
+      inflow + most stocks above VWAP + long build-up beating short build-up. Delivery % is not available, so the verdict
       rests on flow, VWAP and futures build-up. LB/SB = F&O stocks in long vs short build-up.
     </Typography>
   </Panel>;

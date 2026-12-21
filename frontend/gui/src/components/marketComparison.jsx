@@ -20,10 +20,10 @@ const stickyCell = selected => ({
 const tableText = { "& td": { ...mono, fontSize: 13.5, fontWeight: 700, whiteSpace: "nowrap" }, "& th": { verticalAlign: "middle" } };
 
 function readIndex(dashboard, key) {
-  const offline = dashboard.props.feedStatus === "offline";
+  // Closed market or stopped feed: the last values stay on screen; the data badge carries their time.
   const data = dashboard.getData(key);
   const expiry = dashboard.getCurrentExpiry(key);
-  const live = value => offline ? null : value;
+  const live = value => value;
   const values = {
     spot: data.spot,
     difference: data.futuresSpotDifference,
@@ -40,7 +40,7 @@ function readIndex(dashboard, key) {
     // B2: these rows are futures, so they carry the full contract name ("NIFTY FUT DEC"), never the bare index name.
     contract: key.toUpperCase() + " FUT" + (expiry ? " " + MONTHS[Number(expiry.slice(5, 7)) - 1].toUpperCase() : ""),
     title: dashboard.getCurrentSymbol(key) + " | Expiry " + dashboard.formatExpiry(expiry),
-    price: dashboard.formatValue(offline ? null : data.cmp),
+    price: dashboard.formatValue(data.cmp),
     changeText: `${dashboard.formatSignedValue(change)} (${dashboard.formatSignedBare(live(data.pctChange))}%)`,
     changeClass: dashboard.valueClass(change),
     show: id => {

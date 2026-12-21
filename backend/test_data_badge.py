@@ -64,4 +64,4 @@ class DataStatusEndpointTests(TestCase):
         self.assertEqual((data["liveSeconds"], data["stoppedSeconds"], data["delayedMinutes"]), (10, 60, 0))
         self.assertEqual(set(data["feeds"]), {"stream", "board"})
         self.assertEqual(set(data["open"]), {"equity", "mcx"})
-        self.assertIn("Zerodha Kite Connect", data["sources"]["stream"])
+        self.assertEqual(data["sources"]["stream"], "Exchange feed (stream)")

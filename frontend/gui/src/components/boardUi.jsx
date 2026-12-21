@@ -36,7 +36,7 @@ export function StatusChip({ snapshot, error }) {
   if (badge) return <DataBadge feed="board" />;
   const status = error ? "offline" : snapshot?.status || "waiting";
   const label = { live: "LIVE", closed: snapshot?.session ? `CLOSED · ${formatDate(snapshot.session, false)}` : "CLOSED",
-    stale: "PAUSED", waiting: "WAITING", offline: "OFFLINE" }[status] || status.toUpperCase();
+    stale: "STOPPED", waiting: "WAITING", offline: "OFFLINE" }[status] || status.toUpperCase();
   const color = status === "live" ? "success" : status === "closed" ? "default" : "warning";
   return <Chip size="small" color={color} variant={status === "live" ? "filled" : "outlined"} label={label}
     sx={{ fontWeight: 800, letterSpacing: 0.5, height: 22 }} />;

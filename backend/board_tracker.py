@@ -461,11 +461,23 @@ class BoardTracker:
             "indices": indices, **self.extras,
         }
 
+    def last_good(self, feed_id):
+        """The last saved payload of a board feed that had prices in it, or None."""
+        row = LiveMarketFeed.objects.filter(pk=feed_id).values_list("payload", flat=True).first() or {}
+        return row if row.get("rows") else None
+
     def publish_snapshot(self, now=None, force=False):
         if not force and time.time() - self.last_publish < SNAPSHOT_EVERY:
             return False
         self.last_publish = time.time()
         payload = self.snapshot(now)
+        if not payload["rows"]:
+            # No prices yet (worker restarted, new day before the first tick, feed not connected): keep showing the last
+            # snapshot that had prices, with its own time and session, instead of replacing it with an empty board.
+            last = self.last_good(SNAPSHOT_ID)
+            if last:
+                publish_feed(SNAPSHOT_ID, {**last, "status": "closed" if payload["status"] == "closed" else "waiting"})
+                return True
         publish_feed(SNAPSHOT_ID, payload)
         if force or time.time() - self.last_db_publish >= SNAPSHOT_DB_EVERY:
             self.last_db_publish = time.time()
@@ -500,6 +512,8 @@ class BoardTracker:
 
     def publish_scanner(self, now=None):
         results, sectors = self.scanner(now)
+        if not any(payload["rows"] for payload in results.values()) and self.last_good(SCANNER_IDS[1]):
+            return 0  # no prices yet: the last scanner results stay as they were saved
         for size, payload in results.items():
             publish_feed(SCANNER_IDS[size], payload)
             LiveMarketFeed.objects.update_or_create(pk=SCANNER_IDS[size], defaults={"payload": payload, "updated_at": timezone.now()})

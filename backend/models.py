@@ -129,6 +129,13 @@ class LiveMarketFeed(models.Model):
     updated_at = models.DateTimeField(default=timezone.now)
 
 
+class LastValue(models.Model):
+    """The last good answer of a market endpoint (21 Dec 2026), shown when the market is closed or prices are not coming."""
+    key = models.CharField(max_length=200, primary_key=True)
+    payload = models.JSONField(default=dict)
+    saved_at = models.DateTimeField(default=timezone.now)
+
+
 class MarketSnapshot(models.Model):
     INDEX_CHOICES = (
         ("nifty", "NIFTY"),
@@ -518,7 +525,7 @@ class DailyLevel(models.Model):
     high = models.FloatField()
     low = models.FloatField()
     close = models.FloatField()
-    source = models.CharField(max_length=80, default="Zerodha Kite Connect (day candle)")
+    source = models.CharField(max_length=80, default="Exchange feed (day candle)")
     saved_at = models.DateTimeField(auto_now=True)
 
     class Meta:

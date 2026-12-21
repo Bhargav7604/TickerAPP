@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import pandas as pd
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 
@@ -14,6 +15,7 @@ from .board_jobs import maintain_board
 from .board_signals import ema, group_bars, indicators, rsi, sector_flow, supertrend
 from .board_tracker import SCANNER_IDS, SNAPSHOT_ID, BoardTracker, minute_of
 from .board_universe import build_universe, previous_candle, previous_oi, refresh_universe_stats, summarise_candles
+from .live_cache import feed_key
 from .live_feed import SharedMarketFeed
 from .market_contracts import MARKET_TZ
 from .models import KiteSettings, LiveMarketFeed, UniverseStats, User
@@ -253,6 +255,22 @@ class TrackerTests(TestCase):
         self.assertIn("vwap", details)
         self.assertEqual(self.tracker.extras["sectorFlow"][0]["sector"], "Oil & Gas")
 
+    def test_a_restarted_worker_keeps_the_last_board_instead_of_an_empty_one(self):
+        # 21 Dec 2026: after a restart or before the first tick of a day, pages keep the last prices where the market closed.
+        for m in range(5):
+            self.tracker.on_ticks([tick(11, 100 + m, 1000 + m * 100, average=100.5)], at(15, 25 + m, 10))
+        self.tracker.publish_snapshot(at(15, 30), force=True)
+        self.tracker.publish_scanner(at(15, 30))
+        fresh = BoardTracker()
+        fresh.configure(at(9, 0))
+        fresh.publish_snapshot(at(9, 5), force=True)
+        self.assertEqual(fresh.publish_scanner(at(9, 5)), 0)
+        published_at, body = cache.get(feed_key(SNAPSHOT_ID))
+        shown = json.loads(body)
+        self.assertEqual((shown["rows"][0][0], shown["status"]), ("RELIANCE", "waiting"))
+        self.assertEqual(LiveMarketFeed.objects.get(pk=SNAPSHOT_ID).payload["rows"][0][0], "RELIANCE")
+        self.assertEqual(LiveMarketFeed.objects.get(pk=SCANNER_IDS[3]).payload["rows"][0][0], "RELIANCE")
+
 
 class JobTests(TestCase):
     def test_upkeep_seeds_once_a_day_then_fills_gaps_and_stats(self):
@@ -330,7 +348,7 @@ class EndpointTests(TestCase):
         with patch("backend.board_views.get_master_contract", return_value=frame()):
             empty = self.client.get("/api/board/snapshot/", **self.headers).json()
         self.assertEqual((empty["status"], empty["rows"]), ("offline", []))
-        self.assertIn("Zerodha", empty["message"])
+        self.assertNotIn("Zerodha", empty["message"])  # A1: customers never see the broker name
         rows = [["S%03d" % i, "IT", "Large", 1, 100.0 + i] for i in range(60)]
         LiveMarketFeed.objects.create(pk=SNAPSHOT_ID, payload={"status": "live", "fields": ["sym"], "rows": rows, "indices": []})
         with patch("backend.board_views.get_master_contract", return_value=frame()):
@@ -340,8 +358,12 @@ class EndpointTests(TestCase):
             data = self.client.get("/api/board/snapshot/", **self.headers).json()
         self.assertEqual((data["status"], len(data["rows"]), data["holidays"]["2026-11-24"]), ("live", 60, "Guru Nanak Jayanti"))
         LiveMarketFeed.objects.filter(pk=SNAPSHOT_ID).update(updated_at=timezone.now() - dt.timedelta(minutes=2))
-        with patch("backend.board_views.get_master_contract", return_value=frame()):
-            self.assertEqual(self.client.get("/api/board/snapshot/", **self.headers).json()["status"], "stale")
+        for market_open, status in ((True, "stale"), (False, "closed")):
+            with patch("backend.board_views.get_master_contract", return_value=frame()), \
+                    patch("backend.board_views.equity_open", return_value=market_open):
+                old = self.client.get("/api/board/snapshot/", **self.headers).json()
+            # The last prices stay with their time; no "feed has paused" message.
+            self.assertEqual((old["status"], len(old["rows"]), old["message"]), (status, 60, ""))
         self.assertEqual(self.client.get("/api/board/scanner/", {"bars": 2}, **self.headers).status_code, 400)
         self.assertIn("starts", self.client.get("/api/board/scanner/", {"bars": 5}, **self.headers).json()["message"])
         LiveMarketFeed.objects.create(pk=SCANNER_IDS[1], payload={"rows": [["X", "+" * 13, {}, 1, 2]], "bars": 1})

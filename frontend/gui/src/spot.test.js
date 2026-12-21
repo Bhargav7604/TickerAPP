@@ -1,7 +1,7 @@
 import { decodeSnapshot } from "./boardData";
 import { futuresLabel, spotPrice, spotText, spotTime } from "./spot";
 
-const spot = { price: 26105.9, time: 1766381525, clock: "10:42:05", source: "Zerodha Kite Connect (stream)", contract: "NIFTY 50" };
+const spot = { price: 26105.9, time: 1766381525, clock: "10:42:05", source: "Exchange feed (stream)", contract: "NIFTY 50" };
 
 test("B1: one way to show an index spot and its IST time", () => {
   expect(spotPrice(spot)).toBe("26,105.90");

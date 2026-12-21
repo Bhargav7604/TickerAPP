@@ -249,9 +249,9 @@ function OiAnalysis({ api, boardApi, initialTab = "trend" }) {
 
   // D3: the data trust badge. Recorded OI is a 3-minute card; live chain quotes follow the 10/60-second rule.
   const badgeFor = tab === "stocks" ? { feed: "board" }
-    : tab === "chain" ? (live && chain?.live ? { time: chain?.bucketTime, source: "Zerodha Kite Connect (quote)" }
-      : { time: chain?.bucketTime, interval: 3, source: "Zerodha Kite Connect (quote, every 3 minutes)" })
-    : { time: latest?.time, interval: 3, source: "Zerodha Kite Connect (quote, every 3 minutes)" };
+    : tab === "chain" ? (live && chain?.live ? { time: chain?.bucketTime, source: "Exchange feed (quote)" }
+      : { time: chain?.bucketTime, interval: 3, source: "Exchange feed (quote, every 3 minutes)" })
+    : { time: latest?.time, interval: 3, source: "Exchange feed (quote, every 3 minutes)" };
   const badge = useBadge(badgeFor);
 
   return <main className="oi-page" data-stopped={badge?.stopped ? "true" : undefined} style={badge?.stopped ? { filter: "grayscale(1)", opacity: 0.7 } : undefined}>
@@ -309,10 +309,9 @@ function OiAnalysis({ api, boardApi, initialTab = "trend" }) {
 
     {error && <p className="oi-notice oi-error" role="alert">{error}</p>}
     {data?.message && <p className="oi-notice">{data.message}</p>}
-    {data?.liveMessage && <p className="oi-notice">Live quotes unavailable ({data.liveMessage}) Showing the last recorded snapshot.</p>}
     {data?.baseline === "today's first snapshot" && <p className="oi-notice">OI change is measured from today's first recorded snapshot until previous-day OI is downloaded.</p>}
 
-    {tab === "stocks" && (boardApi ? <StockFno api={boardApi} /> : <p className="oi-notice">Stock F&O data is not connected on this screen.</p>)}
+    {tab === "stocks" && (boardApi ? <StockFno api={boardApi} /> : <p className="oi-notice">Stock F&O data is not available on this screen.</p>)}
 
     {tab === "trend" && trend && !trend.message && <>
       <section className="oi-stats" aria-label="Latest OI summary">

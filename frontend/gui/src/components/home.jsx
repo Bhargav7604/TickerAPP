@@ -101,7 +101,7 @@ function Fact({ label, icon: Icon, color, children }) {
 const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks, market }) {
   const [open, setOpen] = useState(false);
   // D3: index cards follow the index stream; commodity cards are 5-minute MCX cards.
-  const badgeFor = market === "commodity" ? { time: card.asOf, interval: 5, segment: "mcx", source: "Zerodha Kite Connect (MCX quote, every 5 minutes)" } : { feed: "stream" };
+  const badgeFor = market === "commodity" ? { time: card.asOf, interval: 5, segment: "mcx", source: "Exchange feed (MCX quote, every 5 minutes)" } : { feed: "stream" };
   const badge = useBadge(badgeFor);
   const Direction = DIRECTION_ICONS[card.direction.code] || ArrowRight;
   const change = card.change;

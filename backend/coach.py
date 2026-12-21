@@ -4,7 +4,7 @@ import datetime as dt
 from collections import defaultdict
 
 from .market_contracts import MARKET_TZ
-from . import switches
+from . import sources, switches
 from .models import Alert, CheckIn, MarketSnapshot, OptionOISnapshot, PriceAlertEvent, Trade, TraderProfile
 from .oi_analysis import trend_payload
 from .risk import rupees
@@ -311,7 +311,7 @@ def expiry_report(user, index_key, day, now=None):
     result = {"date": day.isoformat(), "index": index_key, "locked": False}
     if official:
         moved = f"moved between {official.low:,.2f} and {official.high:,.2f}, closed at {official.close:,.2f}."
-        result["market"] = {"open": official.open, "high": official.high, "low": official.low, "close": official.close, "source": official.source,
+        result["market"] = {"open": official.open, "high": official.high, "low": official.low, "close": official.close, "source": sources.public(official.source),
                             "text": (f"Opened at {official.open:,.2f}, {moved}" if official.open is not None else moved[0].upper() + moved[1:])}
     result["alerts"] = {"count": alerts, "text": f"{alerts} alert{'s' if alerts != 1 else ''} sent to you that day." if alerts else "No alerts that day."}
     done = closed(trades)

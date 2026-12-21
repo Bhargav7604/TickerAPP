@@ -90,8 +90,8 @@ test("switching index reloads and remembers the choice", async () => {
 });
 
 test("explains when prices are not available", async () => {
-  await setup(jest.fn(async () => payload({ stocks: [], sectors: [], breadth: undefined, message: "Live prices are not connected. Please try again in a few minutes." })));
-  expect(screen.getByText(/Live prices are not connected/)).toBeInTheDocument();
+  await setup(jest.fn(async () => payload({ stocks: [], sectors: [], breadth: undefined, message: "Live prices are not available right now." })));
+  expect(screen.getByText(/Live prices are not available right now/)).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Gainers" })).not.toBeInTheDocument();
 });
 

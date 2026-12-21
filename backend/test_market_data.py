@@ -49,7 +49,7 @@ class GuardedClientTests(TestCase):
 
     def test_everything_on_by_default_and_the_source_is_named(self):
         self.assertEqual(sorted(self.client.quote("MCX:CRUDEOIL26DECFUT", "BSE:SENSEX")), ["BSE:SENSEX", "MCX:CRUDEOIL26DECFUT"])
-        self.assertEqual(market_data.GuardedClient.source, "Zerodha Kite Connect")
+        self.assertEqual(market_data.GuardedClient.source, "Exchange feed")
         self.assertEqual(market_data.token_exchange(256265 & ~0xFF | 2), "NFO")
 
 

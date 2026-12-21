@@ -125,7 +125,7 @@ test("every chart opens full screen with more candle sizes, chart types, indicat
   DEFAULT_ORDER.forEach(id => expect(screen.getByRole("button", { name: `Open ${{ dow: "Dow Futures", "nifty-fut": "Nifty 50 Futures", banknifty: "Bank Nifty",
     "india-vix": "India VIX", "crude-oil": "Crude Oil", "usd-inr": "USD / INR" }[id]} chart` })).toBeInTheDocument());
   const dialog = await openChart("Nifty 50 Futures");
-  expect(dialog).toHaveTextContent("NFO:NIFTY26NOVFUT · Zerodha prices");
+  expect(dialog).toHaveTextContent("NFO:NIFTY26NOVFUT · exchange prices");
   expect(within(dialog).getAllByRole("button").map(b => b.textContent)).toEqual(expect.arrayContaining(["1m", "3m", "5m", "10m", "15m", "30m", "1h", "1D"]));
   fireEvent.click(within(dialog).getByRole("button", { name: "30m" }));
   expect(api.candles).toHaveBeenLastCalledWith("nifty-fut", "30minute", expect.anything());

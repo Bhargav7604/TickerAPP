@@ -20,7 +20,7 @@ from . import breadth as shared_breadth
 from .levels import levels
 from .market_calendar import previous_trading_day
 from .decision import market_open
-from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, catalogue
+from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, catalogue, last_broker_results
 from .index_lists import NSE_LISTS, sector_for
 from .market_contracts import MARKET_TZ
 from .models import IndexConstituent, StockDailyHistory
@@ -195,6 +195,16 @@ def breadth(rows, counts):
             "avgChangePct": rounded(sum(row["changePct"] for row in rows) / len(rows)) if rows else None}
 
 
+def broker_or_last(client, session, keys, ttl, fetch):
+    """Quotes through the shared cache; without a session or after a broker error, the last quotes received."""
+    if client:
+        try:
+            return cached_broker_result(QUOTE_CACHE_ID, session, keys, ttl, fetch)
+        except Exception:
+            pass
+    return last_broker_results(QUOTE_CACHE_ID, keys)
+
+
 def snapshot_cash(row):
     """A board snapshot row in the shape the Index Stocks rows use (cash prices of the same saved snapshot)."""
     if not row or not row.get("ltp") or not row.get("prev"):
@@ -226,9 +236,7 @@ def index_payload(index_key, now=None):
     base = {"index": index_key, "label": LABELS[index_key], "marketOpen": market_open(now), "stocks": [], "sectors": []}
     if not members:
         return {**base, "message": "No stocks are set up for this index yet. Add them in admin under Index constituents."}
-    client, session = broker()
-    if not client:
-        return {**base, "message": "Live prices are not connected. Please try again in a few minutes."}
+    client, session = broker()  # stock prices come from the saved board snapshot, so no session is needed to show them
     symbols = [member.symbol for member in members]
     try:
         futures = nearest_futures(symbols)
@@ -244,8 +252,8 @@ def index_payload(index_key, now=None):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
         return {KEY_PREFIX + name: compact_quote(quote) for name, quote in raw.items()}
 
-    entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
-    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL)
+    entries = broker_or_last(client, session, keys, QUOTE_TTL, fetch)
+    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL) if client else None
 
     def data(key):
         return (entries.get(key) or {}).get("data")
@@ -303,9 +311,7 @@ def heatmap_payload(index_key, now=None):
     base = {"index": index_key, "label": HEATMAP_LABELS[index_key], "marketOpen": market_open(now), "tiles": [], "sectors": []}
     if not members:
         return {**base, "message": "No stocks are set up for this index yet. Add them in admin under Index constituents."}
-    client, session = broker()
-    if not client:
-        return {**base, "message": "Live prices are not connected. Please try again in a few minutes."}
+    client, session = broker()  # stock prices come from the saved board snapshot, so no session is needed to show them
     # B8: stock prices, sectors and counts come from the same saved board snapshot as Home and Money Flow.
     snapshot, snapshot_meta = shared_breadth.snapshot_rows()
     symbols = [member.symbol for member in members]
@@ -316,8 +322,8 @@ def heatmap_payload(index_key, now=None):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
         return {KEY_PREFIX + name: compact_quote(quote) for name, quote in raw.items()}
 
-    entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, HEATMAP_TTL, fetch)
-    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, HEATMAP_TTL)
+    entries = broker_or_last(client, session, keys, HEATMAP_TTL, fetch)
+    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, HEATMAP_TTL) if client else None
 
     def data(key):
         return (entries.get(key) or {}).get("data")

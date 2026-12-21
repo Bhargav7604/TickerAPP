@@ -128,7 +128,7 @@ test.each([0, -1, null, undefined])("missing or invalid spot %s renders a dash",
   expect(differenceCells()[0]).toHaveTextContent(/^\-$/);
 });
 
-test("network failure clears stale prices and polling automatically recovers", async () => {
+test("network failure keeps the last prices and polling automatically recovers", async () => {
   const poll = jest.spyOn(app, "pollMarketData");
   app.request.mockResolvedValueOnce(response()).mockResolvedValueOnce({ type: "NetworkError" }).mockResolvedValue(response());
   await app.startMarketData(); flush();
@@ -136,19 +136,21 @@ test("network failure clears stale prices and polling automatically recovers", a
   jest.advanceTimersByTime(1000);
   await poll.mock.results[1].value; flush();
   expect(app.request).toHaveBeenCalledTimes(2);
-  expect(app.state.spotPrices.nifty).toBeNull();
-  expect(app.state.niftyData.symbol).toBeNull();
+  expect(app.state.feedStatus).toBe("offline");
+  expect(app.state.spotPrices.nifty).toBe(25000);
   jest.advanceTimersByTime(1000);
   await poll.mock.results[2].value; flush();
   expect(app.state.spotPrices.nifty).toBe(25000);
 });
 
-test("offline server clears all comparison values even if it returns old quotes", async () => {
-  app.request.mockResolvedValue({ ...response(), feedStatus: "offline" });
+test("closed market or stopped feed keeps the last values on screen", async () => {
+  // 21 Dec 2026: the last price where the market closed stays, never 0 or a dash, with no "reconnecting" banner.
+  app.request.mockResolvedValue({ ...response(), feedStatus: "offline", lastTickAt: 1766309400 });
   await app.startMarketData(); flush();
   render(app.render());
-  differenceCells().forEach(cell => expect(cell).toHaveTextContent(/^\-$/));
-  expect(screen.getByRole("status")).toHaveTextContent(/Reconnecting automatically/);
+  expect(app.state.spotPrices.nifty).toBe(25000);
+  differenceCells().forEach(cell => expect(cell).not.toHaveTextContent(/^\-$/));
+  expect(screen.queryByText(/Reconnecting automatically/)).not.toBeInTheDocument();
 });
 
 test("a late old-month response cannot overwrite the new month", async () => {

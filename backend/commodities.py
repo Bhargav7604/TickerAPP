@@ -15,7 +15,8 @@ from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
 from .board_universe import previous_candle, previous_oi, summarise_candles
-from .equity import HISTORY_CACHE_ID, QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, number
+from . import last_values
+from .equity import HISTORY_CACHE_ID, QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, last_broker_results, number
 from .index_stocks import quote_batches
 from .market_contracts import COMMODITY_NAMES, MARKET_TZ, get_master_contract
 from .models import UniverseStats
@@ -57,8 +58,8 @@ def price_message(quotes, retry, connected):
         return ""
     if connected and retry:
         # The shared cache holds off for a few seconds after a failed fetch, so "waiting" may also mean "refused".
-        return "Waiting for live prices. If this does not clear within a minute, log in to Zerodha."
-    return "Live prices are not connected. Log in to Zerodha to see them."
+        return "Waiting for prices."
+    return "Live prices are not available right now."
 
 
 def describe(name):
@@ -152,31 +153,46 @@ def commodities_payload(month="near", now=None):
     if not selected:
         return {**base, "message": "No MCX futures are in today's contract list yet."}
     client, session = broker()
-    if not client:
-        return {**base, "rows": commodity_rows(selected, {}, {}, today), "message": "Live prices are not connected. Please try again in a few minutes."}
     keys = [KEY_PREFIX + "MCX:" + row["tradingsymbol"] for row in selected.values()]
 
     def fetch(missing):
         raw = quote_batches(client, [key[len(KEY_PREFIX):] for key in missing])
         return {KEY_PREFIX + name: compact(quote) for name, quote in raw.items()}
 
+    live = bool(client)
     try:
-        entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch)
+        entries = cached_broker_result(QUOTE_CACHE_ID, session, keys, QUOTE_TTL, fetch) if client else {}
     except Exception:
-        # An expired Zerodha session: list the contracts without live prices instead of failing.
-        return {**base, "rows": commodity_rows(selected, {}, {}, today),
-                "message": "Live prices are not connected. Log in to Zerodha to see them."}
+        live = False
+    if not live:
+        # No session or an expired one: the last prices received, else the contracts without prices.
+        entries = last_broker_results(QUOTE_CACHE_ID, keys)
+        if not entries:
+            return {**base, "rows": commodity_rows(selected, {}, {}, today), "message": "Live prices are not available right now."}
     quotes = {key[len(KEY_PREFIX) + 4:]: (value or {}).get("data") or {} for key, value in entries.items()}
     stats = {row.symbol: row for row in UniverseStats.objects.filter(symbol__in=[STATS_PREFIX + row["tradingsymbol"] for row in selected.values()])}
     fetched = [entry["at"] for entry in entries.values() if entry.get("data")]
     rows = commodity_rows(selected, quotes, stats, today)
     priced = sum(1 for row in rows if row["ltp"] is not None)
-    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL)
+    retry = cache_retry_ms(QUOTE_CACHE_ID, entries, keys, QUOTE_TTL) if live else None
     return {**base, "rows": rows, "asOf": int(min(fetched)) if fetched else None, "retryAfterMs": retry,
-            "message": price_message(priced, retry, True)}
+            "message": price_message(priced, retry, live)}
 
 
 def candles_payload(symbol, interval, now=None):
+    """Candles of one MCX future. Without a session or after a broker error, the last candles received (21 Dec 2026)."""
+    key = f"mcx-candles:{symbol}:{interval}"
+    try:
+        payload = _candles_payload(symbol, interval, now)
+    except Exception:
+        last = last_values.shown(key)
+        if last is None:
+            raise
+        return last
+    return payload if payload is None else last_values.with_last(key, payload, lambda data: bool(data["candles"]))
+
+
+def _candles_payload(symbol, interval, now=None):
     now = now or dt.datetime.now(MARKET_TZ)
     frame = get_master_contract()
     rows = frame[frame["exchange"].eq("MCX") & frame["segment"].eq("MCX-FUT") & frame["tradingsymbol"].eq(symbol)]
@@ -184,7 +200,7 @@ def candles_payload(symbol, interval, now=None):
         return None
     client, session = broker()
     if not client:
-        return {"symbol": symbol, "candles": [], "message": "Connect Zerodha to load the chart."}
+        return {"symbol": symbol, "candles": [], "message": "The chart is not available right now."}
     token = int(rows.iloc[0]["instrument_token"])
     key = f"{KEY_PREFIX}{symbol}:{interval}:{now:%Y-%m-%d}"
     start = dt.datetime.combine(now.date() - dt.timedelta(days=INTERVALS[interval]), dt.time.min)

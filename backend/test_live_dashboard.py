@@ -72,7 +72,7 @@ class DashboardTests(TestCase):
             data = quotes_payload()
         self.assertEqual(len(data["charts"]), 5)
         self.assertIsNone(data["charts"][0]["ltp"])
-        self.assertIn("not connected", data["message"])
+        self.assertEqual(data["message"], "Live prices are not available right now.")
 
     def test_candles_use_the_contract_token_and_candle_size(self):
         with patch("backend.live_dashboard.broker", return_value=(self.kite, "session")):

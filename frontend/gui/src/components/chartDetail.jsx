@@ -335,7 +335,7 @@ export default function ChartDetail({ chart, quote, api, interval, onInterval, v
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography component="h2" sx={{ fontSize: 18, fontWeight: 800, lineHeight: 1.2 }}>{chart.label}</Typography>
         <Typography variant="caption" color="text.secondary">
-          {tradingView ? "US30 · live from TradingView, with TradingView's tools" : quote?.symbol ? `${quote.exchange}:${quote.symbol} · Zerodha prices` : "Loading…"}
+          {tradingView ? "US30 · live from TradingView, with TradingView's tools" : quote?.symbol ? `${quote.exchange}:${quote.symbol} · exchange prices` : "Loading…"}
         </Typography>
       </Box>
       {!tradingView && <Box sx={{ textAlign: "right" }}>

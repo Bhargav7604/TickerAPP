@@ -851,10 +851,6 @@ class Dashboard extends Component {
   renderSnapshotBanner = () => {
     const heartbeat = this.props.snapshotHeartbeat || {};
 
-    if (this.props.feedStatus === "offline") {
-      return <Alert severity="warning" role="status" sx={{ mb: 1.5 }}>Live prices are unavailable. Reconnecting automatically.</Alert>;
-    }
-
     if (heartbeat.status !== "stale" || !heartbeat.marketOpen) {
       return null;
     }

@@ -120,11 +120,12 @@ test("shows the recorder message when an expiry has no data", async () => {
 
 test("falls back to the recorded chain when live quotes are unavailable", async () => {
   const api = makeApi();
-  api.liveChain.mockResolvedValue({ rows: [], live: false, message: "Zerodha session is not connected." });
+  api.liveChain.mockResolvedValue({ rows: [], live: false, message: "Live prices are not available right now." });
   await renderPage(api);
   await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
   expect(api.chain).toHaveBeenCalledWith("nifty", "2026-10-27", 15, "atm", expect.anything());
-  expect(screen.getByText(/Live quotes unavailable \(Zerodha session is not connected\.\)/)).toBeInTheDocument();
+  // The last recorded chain shows with its time; no "unavailable" notice.
+  expect(screen.queryByText(/not available right now|unavailable/)).not.toBeInTheDocument();
   expect(screen.queryByText("LIVE")).not.toBeInTheDocument();
   expect(screen.getByRole("table", { name: "Option chain with OI build-up" })).toBeInTheDocument();
 });

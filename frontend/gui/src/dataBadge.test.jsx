@@ -25,7 +25,7 @@ test("D3: a 3-minute card is Late after one missed update and Stopped after two"
 
 function statusWith(streamAge) {
   return { serverNow: NOW, liveSeconds: 10, stoppedSeconds: 60, delayedMinutes: 0, graceSeconds: 30, open: { equity: true, mcx: false },
-    feeds: { stream: NOW - streamAge, board: NOW - 1 }, sources: { stream: "Zerodha Kite Connect (stream)" } };
+    feeds: { stream: NOW - streamAge, board: NOW - 1 }, sources: { stream: "Exchange feed (stream)" } };
 }
 
 test("D3: the badge shows its state, the last update time and the source; Stopped turns the card grey", async () => {
@@ -36,7 +36,7 @@ test("D3: the badge shows its state, the last update time and the source; Stoppe
     render(<DataStatusProvider load={load}><DataBadge feed="stream" /><StoppedGrey feed="stream"><p>NIFTY 26,105.90</p></StoppedGrey></DataStatusProvider>);
   });
   expect(screen.getByRole("status")).toHaveTextContent("Live");
-  expect(screen.getByRole("status")).toHaveTextContent("IST · Zerodha Kite Connect (stream)");
+  expect(screen.getByRole("status")).toHaveTextContent("IST · Exchange feed (stream)");
   expect(screen.getByText("NIFTY 26,105.90").parentElement).not.toHaveAttribute("data-stopped");
   // The feed disconnects: 30 seconds later Late, after 60 seconds Stopped; the last value stays with its time.
   Date.now.mockReturnValue((NOW + 30) * 1000);

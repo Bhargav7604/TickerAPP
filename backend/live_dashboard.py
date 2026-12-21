@@ -11,6 +11,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from . import last_values
 from .equity import HISTORY_CACHE_ID, QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, failure, number
 from .index_stocks import percent, positive, quote_batches, rounded
 from .market_contracts import MARKET_TZ, get_master_contract, market_today
@@ -89,7 +90,7 @@ def quotes_payload():
             "ltp": ltp, "close": close, "open": quote.get("open"), "high": quote.get("high"), "low": quote.get("low"),
             "change": rounded(ltp - close, 4) if ltp and close else None, "changePct": rounded(percent(ltp, close)), "tradedAt": quote.get("tradedAt"),
         })
-    message = "" if client else "Live prices are not connected. Please try again in a few minutes."
+    message = "" if client else "Live prices are not available right now."
     return {"charts": charts, "retryAfterMs": retry, "message": message}
 
 
@@ -99,7 +100,7 @@ def candles_payload(chart_id, interval, now=None):
         return {"id": chart_id, "candles": [], "message": "This contract is not in today's contract list yet."}
     client, session = broker()
     if not client:
-        return {"id": chart_id, "candles": [], "message": "Connect Zerodha to load the chart."}
+        return {"id": chart_id, "candles": [], "message": "The chart is not available right now."}
     now = now or dt.datetime.now(MARKET_TZ)
     _, quotes = cached_quotes(client, session, [name], ttl=3600)
     token = ((quotes.get(KEY_PREFIX + name) or {}).get("data") or {}).get("token")
@@ -127,9 +128,12 @@ def dashboard_quotes(request):
     if isinstance(auth, JsonResponse):
         return auth
     try:
-        return JsonResponse({"type": "success", **quotes_payload()})
+        # Closed market or no prices coming: the last prices where the market closed, with their time.
+        return JsonResponse({"type": "success", **last_values.with_last("charts:quotes", quotes_payload(),
+                                                                           lambda data: any(chart["ltp"] for chart in data["charts"]))})
     except Exception:
-        return failure("Live prices are unavailable right now. Please try again shortly.", 503)
+        last = last_values.shown("charts:quotes")
+        return JsonResponse({"type": "success", **last}) if last else failure("Live prices are not available right now.", 503)
 
 
 @never_cache
@@ -142,6 +146,8 @@ def dashboard_candles(request):
     if chart_id not in CHARTS or interval not in INTERVALS:
         return failure("Choose one of the dashboard charts and a candle size.")
     try:
-        return JsonResponse({"type": "success", **candles_payload(chart_id, interval)})
+        return JsonResponse({"type": "success", **last_values.with_last(f"charts:candles:{chart_id}:{interval}", candles_payload(chart_id, interval),
+                                                                           lambda data: bool(data["candles"]))})
     except Exception:
-        return failure("Chart unavailable. Historical-data access or a fresh broker session may be required.", 503)
+        last = last_values.shown(f"charts:candles:{chart_id}:{interval}")
+        return JsonResponse({"type": "success", **last}) if last else failure("The chart is not available right now.", 503)

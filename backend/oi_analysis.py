@@ -30,8 +30,7 @@ FULL_CHAIN_TTL = 60           # far strikes only feed max pain, so their OI is r
 OI_CACHE_TTL = 240            # recordings land every 3 minutes; cached results are keyed by the newest one anyway
 # Keys in the shared quote cache are namespaced so they never collide with the Equity pages' quote format.
 LIVE_KEY_PREFIX = "oi|"
-NO_DATA = ("No OI recorded yet for this expiry. OI is saved every 3 minutes during market hours "
-           "while Zerodha is connected.")
+NO_DATA = "No OI recorded yet for this expiry. OI is saved every 3 minutes during market hours."
 
 
 def _cdf(value):
@@ -362,7 +361,7 @@ def live_quote_fetcher(client):
 def live_chain_payload(index_key, expiry, window=DEFAULT_CHANGE_WINDOW, strike_range="atm"):
     client, session = broker()
     if not client:
-        return {"rows": [], "live": False, "message": "Zerodha session is not connected. Refresh the token in admin."}
+        return {"rows": [], "live": False, "message": "Live prices are not available right now."}
     frame = catalogue(index_options=True)
     listed = frame[frame["name"].eq(OPTION_INDEXES[index_key]) & frame["expiry"].dt.date.eq(expiry)]
     if listed.empty:
@@ -500,7 +499,7 @@ def _respond(request, build, need_interval=False):
     except ValueError as exc:
         return JsonResponse({"type": "error", "message": str(exc)}, status=400)
     except Exception:
-        return JsonResponse({"type": "error", "message": "Live option quotes are unavailable. Check the Zerodha session in admin."}, status=503)
+        return JsonResponse({"type": "error", "message": "Live option quotes are not available right now."}, status=503)
 
 
 @never_cache

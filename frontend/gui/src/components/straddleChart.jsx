@@ -370,8 +370,8 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
   const age = data?.live ? Math.max(0, Math.round((now - fetchedAt) / 1000)) : null;
   const switches = useSwitches();  // A1: SENSEX and BANKEX leave the list while BSE is switched off
   // D3: live straddle quotes follow the 10/60-second rule; the recorded chart is a 1-minute card.
-  const badgeFor = data?.live ? { time: current?.at, source: "Zerodha Kite Connect (quote)" }
-    : { time: current?.at, interval: 1, source: "Zerodha Kite Connect (quote, every minute)" };
+  const badgeFor = data?.live ? { time: current?.at, source: "Exchange feed (quote)" }
+    : { time: current?.at, interval: 1, source: "Exchange feed (quote, every minute)" };
   const badge = useBadge(badgeFor);
   const status = data && (badge ? <DataBadge {...badgeFor} /> : <Tag color={data.live ? "success" : "default"}>{data.live ? "LIVE" : "RECORDED"}</Tag>);
 
@@ -536,7 +536,7 @@ export default function StraddleChart({ api, alertsApi }) {
       ATM is the strike nearest the synthetic future (strike + call − put); circles on the line mark where ATM shifted. Avg straddle is the
       day's running average; VWAP adds the ATM call's and put's average traded prices. The indicative close averages the straddle over the last
       half hour (15:15–15:45, or 15:00–15:30 for expiring contracts). Straddles are recorded every minute for NIFTY, BANKNIFTY, FINNIFTY,
-      MIDCPNIFTY, SENSEX and BANKEX, three expiries each, with live quotes added while the market is open and Zerodha is connected.
+      MIDCPNIFTY, SENSEX and BANKEX, three expiries each, with live quotes added while the market is open.
     </Typography>
   </PageShell>;
 }

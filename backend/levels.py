@@ -7,12 +7,13 @@ day, skipping weekends and holidays (market_calendar). One formula set, below; i
 import datetime as dt
 import math
 
+from . import sources
 from .logger import log
 from .market_calendar import last_completed_session, previous_trading_day
 from .market_contracts import MARKET_TZ
 
 NOT_AVAILABLE = "Levels not available"
-SOURCE = "Zerodha Kite Connect (day candle)"
+SOURCE = sources.DAY_CANDLE
 SAVE_FROM = dt.time(15, 40)    # the index close is final a few minutes after 15:30
 SAVE_UNTIL = dt.time(16, 30)   # today's row is refreshed until then, then kept
 RESISTANCES = ("R3", "R2", "R1")

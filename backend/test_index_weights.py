@@ -182,8 +182,10 @@ class ContributionTests(TestCase):
         self.assertTrue(data["weightsAt"].startswith(NOW.date().isoformat()) or data["weightsAt"][:4] == "2026")
 
     def test_explains_missing_weights_and_offline_broker(self):
+        self.payload()  # quotes received once are kept as the last good results
         with patch("backend.index_weights.broker", return_value=(None, None)):
-            self.assertIn("not connected", contribution_payload("nifty", NOW)["message"])
+            closed = contribution_payload("nifty", NOW)
+        self.assertEqual((closed["message"], len(closed["sectors"])), ("", len(self.payload()["sectors"])))  # last values, not a message
         IndexWeights.objects.all().delete()
         self.assertIn("morning weight update", contribution_payload("nifty", NOW)["message"])
 

@@ -235,7 +235,8 @@ class SharedMarketFeedTests(TestCase):
                     self.assertIn("no-store", response["Cache-Control"])
         self.assertEqual(self.factory.call_count, 1)
 
-    def test_stopped_or_stale_worker_never_returns_old_prices(self):
+    def test_stopped_or_stale_worker_shows_the_last_prices_as_offline(self):
+        # 21 Dec 2026: when the feed stops (market closed, session expired) pages keep the last price with its time.
         ticker = self.connect()
         self.feed.on_ticks(ticker, [{"instrument_token": 101, "last_price": 25000}])
         self.feed.publish()
@@ -245,8 +246,22 @@ class SharedMarketFeedTests(TestCase):
         with patch("backend.views.protected", return_value=[{}, SimpleNamespace(contract_month="current")]):
             payload = json.loads(market_data(RequestFactory().get("/api/market-data/")).content)
         self.assertEqual(payload["feedStatus"], "offline")
-        self.assertEqual(payload["quotes"], {})
-        self.assertIsNone(payload["spotPrices"]["nifty"])
+        self.assertEqual(payload["spotPrices"]["nifty"], 25000)
+        self.assertIsNotNone(payload["lastTickAt"])
+
+    def test_last_prices_survive_a_stop_and_a_new_worker(self):
+        ticker = self.connect()
+        self.feed.on_ticks(ticker, [{"instrument_token": 101, "last_price": 25000}])
+        self.feed.publish()
+        self.feed.stop()
+        saved = LiveMarketFeed.objects.get(pk=1).payload
+        self.assertEqual((saved["status"], saved["lastTicks"]["101"]["last_price"]), ("offline", 25000))
+        cache.delete(feed_key(1))
+        fresh = SharedMarketFeed(lambda callback: callback(), ticker_factory=self.factory)
+        fresh.renew_lease()
+        fresh.publish()  # no session yet: it publishes what the last worker saved
+        published_at, body = cache.get(feed_key(1))
+        self.assertEqual(json.loads(body)["lastTicks"]["101"]["last_price"], 25000)
 
 
 class SnapshotMonthIsolationTests(TestCase):

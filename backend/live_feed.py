@@ -60,6 +60,27 @@ class SharedMarketFeed:
         self.exhausted = False
         self.pending_prices = {}
         self.price_names = {}
+        # The last tick of each instrument, kept after the feed stops (market closed, session expired) so pages show the
+        # last price where the market closed instead of nothing. Seeded from the saved feed row, so it survives restarts.
+        self.last_ticks = {}
+        self.last_tick_at = None
+        self.restored = False
+
+    def restore_last(self):
+        """Last ticks, contracts and spot tokens from the saved feed row, once, before the first publish."""
+        if self.restored:
+            return
+        self.restored = True
+        row = LiveMarketFeed.objects.filter(pk=1).values_list("payload", flat=True).first() or {}
+        ticks = row.get("ticks") or row.get("lastTicks") or {}
+        with self.lock:
+            if not self.last_ticks and isinstance(ticks, dict):
+                self.last_ticks = dict(ticks)
+                self.last_tick_at = row.get("lastTickAt") or row.get("lastMessage")
+            if not self.contracts and isinstance(row.get("contracts"), dict):
+                self.contracts = row["contracts"]
+            if not self.spot_tokens and isinstance(row.get("spotTokens"), dict):
+                self.spot_tokens = row["spotTokens"]
 
     def renew_lease(self):
         now = time.time()
@@ -148,7 +169,8 @@ class SharedMarketFeed:
             for tick in ticks:
                 token = tick.get("instrument_token")
                 if token in self.tokens:
-                    self.ticks[str(token)] = public_tick(tick)
+                    self.ticks[str(token)] = self.last_ticks[str(token)] = public_tick(tick)
+                    self.last_tick_at = time.time()
                 if token in names:
                     self.pending_prices[names[token]] = (tick.get("last_price"), time.time())
             self.last_message = time.time()
@@ -179,7 +201,15 @@ class SharedMarketFeed:
                 self.connected = False
                 self.ticks = {}
 
+    def last_payload(self):
+        """The last ticks with their time, for pages to show while the feed is not live."""
+        return {"lastTicks": dict(self.last_ticks), "lastTickAt": self.last_tick_at}
+
     def publish(self):
+        try:
+            self.restore_last()
+        except Exception:
+            pass  # a missing row only means there is nothing to show yet
         with self.lock:
             live = self.connected and time.time() - self.last_message < 30
             payload = {
@@ -189,6 +219,8 @@ class SharedMarketFeed:
                 "contracts": self.contracts,
                 "spotTokens": self.spot_tokens,
             }
+            if not live:
+                payload.update(self.last_payload())
         # Every second to the shared cache, which pages read; to Postgres every few seconds as the fallback copy.
         publish_feed(1, payload)
         # B1: the same ticks feed the shared price store (index spots and futures), timed when the server received them.
@@ -215,6 +247,8 @@ class SharedMarketFeed:
 
     def stop(self):
         self.disconnect()
+        with self.lock:
+            payload = {"status": "offline", "contracts": self.contracts, "spotTokens": self.spot_tokens, **self.last_payload()}
         LiveMarketFeed.objects.filter(pk=1, owner=self.owner).update(
-            owner="", lease_until=0, payload={"status": "offline"}, updated_at=timezone.now()
+            owner="", lease_until=0, payload=payload, updated_at=timezone.now()
         )

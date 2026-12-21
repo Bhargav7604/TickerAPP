@@ -163,7 +163,7 @@ class HomeTests(Patched):
         self.assertFalse(data["marketOpen"])
         self.assertTrue(all(card["light"]["color"] == "grey" for card in data["cards"]))
         self.assertEqual(data["mustKnow"][0]["text"], "MCX is closed. Cards show the last trading session. It opens at 09:00.")
-        self.assertIn("not connected", data["message"])
+        self.assertEqual(data["message"], "Live prices are not available right now.")
 
 
 class RecorderAndOverviewTests(Patched):
@@ -222,7 +222,7 @@ class EndpointTests(Patched):
             self.assertEqual(self.client.get("/api/commodities/candles/", {"symbol": "NOTREAL"}, **self.headers).status_code, 400)
             data = self.client.get("/api/commodities/", **self.headers).json()
         self.assertEqual((data["type"], len(data["rows"])), ("success", 7))
-        self.assertIn("not connected", data["message"])
+        self.assertEqual(data["message"], "Live prices are not available right now.")
 
 
 def stored_history(symbol, rows):
@@ -330,6 +330,6 @@ class ExpiredSessionTests(Patched):
         self.assertEqual(len(home["cards"]), 6)
         self.assertTrue(all(card["price"] is None for card in home["cards"]))
         for payload in (home, insights, overview):
-            self.assertIn("log in to Zerodha", payload["message"].replace("Log in", "log in"))
+            self.assertNotIn("Zerodha", payload["message"])
         self.assertEqual((len(board["rows"]), board["rows"][0]["ltp"]), (7, None))
-        self.assertIn("log in to zerodha", board["message"].lower())
+        self.assertNotIn("zerodha", board["message"].lower())
