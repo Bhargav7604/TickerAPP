@@ -1,8 +1,8 @@
 """Market news from public RSS feeds and NSE's corporate announcements feed, for the News page.
 
 Each feed is fetched at most once every few minutes per server process and the last good copy is kept when a source fails,
-so opening the page never waits on more than one refresh. Headlines link back to the publisher; only the title, the short
-summary the feed itself carries and its picture are shown here.
+so opening the page never waits on more than one refresh. Instructions v1.0, E3: a story is only its headline, the
+publisher's name and a link to the publisher's site. The feed's summary text and pictures are not kept or served.
 """
 import datetime as dt
 import html
@@ -43,7 +43,6 @@ MAX_ANNOUNCEMENTS = 400
 SUMMARY_CHARS = 320
 MAX_TAGS = 5
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; SamatryxNews/1.0)", "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.5"}
-MEDIA = "{http://search.yahoo.com/mrss/}"
 # Uppercase words in headlines that name an exchange or index far more often than the listed company with that symbol.
 SYMBOL_STOPWORDS = {"BSE", "MCX", "NSE", "CDSL", "LIC"}
 NAME_SUFFIX = re.compile(r"\b(limited|ltd)\b\.?$")
@@ -105,28 +104,15 @@ def nse_time(value):
         return None
 
 
-def item_image(item):
-    enclosure = item.find("enclosure")
-    if enclosure is not None and (enclosure.get("type") or "").startswith("image") and enclosure.get("url"):
-        return enclosure.get("url")
-    for tag in ("content", "thumbnail"):
-        media = item.find(MEDIA + tag)
-        if media is not None and media.get("url") and media.get("medium", "image") == "image":
-            return media.get("url")
-    return ""
-
-
 def parse_news(xml_bytes, key, publisher):
-    """News items from one RSS feed, newest first: title, summary, url, image, source, section and time."""
+    """News items from one RSS feed, newest first: headline, url, publisher, section and time (E3: no summary or picture)."""
     items = []
     for item in ET.fromstring(xml_bytes).iter("item"):
         title, url = clean_text(item.findtext("title")), (item.findtext("link") or "").strip()
         published = rss_time(item.findtext("pubDate"))
         if not title or not url.startswith("https://") or published is None:
             continue
-        image = item_image(item)
-        items.append({"id": url, "title": title, "summary": clean_text(item.findtext("description"), SUMMARY_CHARS), "url": url,
-                      "image": image if image.startswith("https://") else "", "source": publisher, "feed": key,
+        items.append({"id": url, "title": title, "url": url, "source": publisher, "feed": key,
                       "section": clean_text(item.findtext("category")), "published": published.isoformat()})
     return items
 

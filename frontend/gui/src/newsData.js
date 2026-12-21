@@ -45,7 +45,7 @@ export function timeAgo(iso, now) {
 export const isToday = (iso, now) => indiaTime(Date.parse(iso)).iso === indiaTime(now).iso;
 
 const words = text => (text || "").toLowerCase();
-/** Whether a story or filing matches the search box: words in its title, summary, company or stock symbols. */
+/** Whether a story or filing matches the search box: words in its title, company or stock symbols. */
 export function matchesSearch(fields, query) {
   const terms = words(query).split(/\s+/).filter(Boolean);
   if (!terms.length) return true;

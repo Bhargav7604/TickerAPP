@@ -64,15 +64,17 @@ STOCKS = [
 
 
 class ParsingTests(SimpleTestCase):
-    def test_news_items_keep_title_summary_picture_and_india_time(self):
+    def test_news_items_keep_only_headline_source_link_and_india_time(self):
         items = news.parse_news(NEWS_XML, "et", "Economic Times")
         self.assertEqual([item["url"] for item in items], ["https://example.com/markets/tata-steel", "https://example.com/markets/focus"])
         first, second = items
         self.assertEqual(first["title"], "Tata Steel dips 7% as APL Apollo tumbles & Hindalco slips")
-        self.assertEqual(first["summary"], "Shares of Tata Steel fell after the deal.")
-        self.assertEqual((first["image"], first["section"], first["source"]), ("https://img.example.com/tata.jpg", "Markets", "Economic Times"))
+        # E3: headline, source name and link only; the feed's summary and pictures are not kept.
+        self.assertNotIn("summary", first)
+        self.assertNotIn("image", first)
+        self.assertEqual((first["section"], first["source"]), ("Markets", "Economic Times"))
         self.assertEqual(first["published"], "2026-11-23T12:46:54+05:30")
-        self.assertEqual((second["image"], second["published"]), ("https://img.example.com/focus.jpg", "2026-11-23T13:00:00+05:30"))
+        self.assertEqual(second["published"], "2026-11-23T13:00:00+05:30")
 
     def test_long_summaries_are_cut_at_a_word(self):
         text = news.clean_text("word " * 100, 30)

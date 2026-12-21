@@ -48,7 +48,9 @@ test("stories show source, age and their stocks with the live move, and open on 
   expect(link).toHaveAttribute("href", "https://news.example.com/tata-steel-deal");
   expect(link).toHaveAttribute("target", "_blank");
   expect(link).toHaveAttribute("rel", "noopener noreferrer");
-  expect(first.querySelector("img")).toHaveAttribute("referrerpolicy", "no-referrer");
+  // E3: no publisher pictures or summaries.
+  expect(first.querySelector("img")).toBeNull();
+  expect(screen.queryByText(/Shares of Tata Steel fell/)).not.toBeInTheDocument();
   const chip = first.querySelector('[data-sym="TATASTEEL"]');
   expect(chip.textContent).toMatch(/^TATASTEELF&O[▲▼] [+-]\d+\.\d\d%$/);
   expect(screen.getByText("Business Standard is not responding; showing the stories fetched earlier.")).toBeInTheDocument();

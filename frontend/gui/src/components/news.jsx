@@ -39,8 +39,8 @@ function NewsList({ items, total, stocks, bySym, now, focus, onStock, onMore }) 
   if (!total) return <Empty>No stories match.</Empty>;
   return <>
     <Box component="ul" aria-label="Market news" sx={{ listStyle: "none", m: 0, p: 0 }}>
+      {/* E3: headline, source name and link only. No publisher text or pictures. */}
       {items.map(item => <Box component="li" key={item.id} data-id={item.id} sx={{
-        display: "grid", gridTemplateColumns: item.image ? "minmax(0, 1fr) clamp(76px, 22%, 112px)" : "minmax(0, 1fr)", gap: 1.5,
         py: 1.5, borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="caption" color="text.secondary" component="p" sx={{ fontWeight: 600 }}>
@@ -50,16 +50,10 @@ function NewsList({ items, total, stocks, bySym, now, focus, onStock, onMore }) 
             sx={{ display: "block", mt: 0.25, color: "text.primary", fontWeight: 800, fontSize: 15, lineHeight: 1.35 }}>
             {item.title}<Box component={ExternalLink} size={12} aria-hidden="true" sx={{ ml: 0.5, verticalAlign: "-1px", color: "text.secondary" }} />
           </Link>
-          {item.summary && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-            {item.summary}
-          </Typography>}
           {item.symbols.length > 0 && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, mt: 1 }}>
             {item.symbols.map(sym => <StockChip key={sym} sym={sym} info={stocks[sym]} st={bySym[sym]} active={focus === sym} onClick={() => onStock(sym)} />)}
           </Box>}
         </Box>
-        {item.image && <Box component="img" src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer"
-          onError={event => { event.currentTarget.style.display = "none"; }}
-          sx={{ width: "100%", aspectRatio: "3 / 2", objectFit: "cover", borderRadius: 2, bgcolor: "action.hover", alignSelf: "start" }} />}
       </Box>)}
     </Box>
     <ShowMore total={total} shown={items.length} onMore={onMore} what="stories" />
@@ -147,7 +141,7 @@ export default function News({ api, boardApi }) {
 
   const news = useMemo(() => allNews.filter(item => (source === "all" || item.source === source)
     && (!focus || item.symbols.includes(focus))
-    && matchesSearch([item.title, item.summary, item.source, ...item.symbols, ...companyNames(item.symbols)], query)),
+    && matchesSearch([item.title, item.source, ...item.symbols, ...companyNames(item.symbols)], query)),
   [allNews, source, focus, query, stocks]); // eslint-disable-line react-hooks/exhaustive-deps
   const scoped = allFilings.filter(row => (scope === "all" || row.symbol) && (!focus || row.symbol === focus)
     && matchesSearch([row.company, row.subject, row.text, row.symbol], query));
