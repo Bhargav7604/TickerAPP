@@ -239,6 +239,29 @@ def futures_label(key, expiry):
     return f"{LABELS[key]} FUT {expiry:%b}".upper() if expiry else f"{LABELS[key]} FUT"
 
 
+def short_date(day):
+    return f"{day.day} {day:%b}"
+
+
+def options_expiry(expiries, today):
+    """B3: the expiry text read from the options contracts shown: "Weekly options expire today" on the day, otherwise
+    "Weekly options expire 30 Dec". The cycle comes from the contract dates (weekly when the next two are a week apart)."""
+    if not expiries:
+        return None
+    dates = [dt.date.fromisoformat(entry["date"]) for entry in expiries]
+    cycle = "Weekly" if len(dates) > 1 and (dates[1] - dates[0]).days <= 8 else "Monthly"
+    is_today = dates[0] == today
+    return {"date": dates[0].isoformat(), "isToday": is_today, "cycle": cycle.lower(),
+            "text": f"{cycle} options expire {'today' if is_today else short_date(dates[0])}"}
+
+
+def futures_expiry_text(expiry, today):
+    """B3: "Futures expire 29 Dec" from the futures contract shown ("Futures expire today" on its last day)."""
+    if not expiry:
+        return None
+    return f"Futures expire {'today' if expiry == today else short_date(expiry)}"
+
+
 def spot_reading(key):
     """B2: the index value itself (spot) from the shared price store, with its change against the last saved spot close
     (B4's DailyLevel). With no stored price (before the first tick of the day) the last saved close is shown, dated."""
@@ -312,13 +335,14 @@ def card(key, now, contracts, calendar, danger_notes, feed):
         "key": key, "label": LABELS[key], "symbol": symbol,
         "price": spot["price"] if spot else None, "change": spot["change"] if spot else None, "spot": spot,
         "futures": {"label": futures_label(key, futures_expiry), "symbol": symbol, "price": price, "change": change,
-                    "expiry": futures_expiry.isoformat() if futures_expiry else None},
+                    "expiry": futures_expiry.isoformat() if futures_expiry else None,
+                    "expiryText": futures_expiry_text(futures_expiry, now.date())},
         "asOf": int(as_of.replace(tzinfo=MARKET_TZ).timestamp()) if as_of else None, "late": late, "live": bool(feed),
         "direction": move, "bigPlayers": position, "trap": warning,
         "light": light(now, is_open, late, expiry_today, warning, move["code"], players["code"], danger_notes),
         "range": expected_range(key, chain, oi_expiry, now) if oi_expiry else None,
         "expiryLevel": expiry_close_level(chain.get("rows", []), chain.get("underlying")) if chain else None,
-        "expiry": {"date": expiry.isoformat(), "isToday": expiry_today} if expiry else None,
+        "expiry": options_expiry(expiries, now.date()),
         "numbers": {"netLots": net_lots, "oi": oi_row and {k: oi_row[k] for k in ("callOiChange", "putOiChange", "diff", "strength", "changePcr")},
                     "pcr": chain and chain.get("totals", {}).get("pcr")},
     }

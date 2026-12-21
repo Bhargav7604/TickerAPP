@@ -182,3 +182,22 @@ class SpotNotFuturesTests(TestCase):
         self.assertEqual((card["price"], card["spot"]["closeDate"]), (26050, "2026-12-17"))
         self.assertEqual(card["change"]["value"], 50)
         self.assertIsNone(card["futures"]["price"])
+
+
+class ExpiryTextTests(TestCase):
+    """B3: expiry text read from the contract shown, options and futures apart."""
+
+    def test_weekly_expiry_day_and_a_normal_day(self):
+        from .decision import futures_expiry_text, options_expiry
+        weekly = [{"date": "2026-12-22"}, {"date": "2026-12-29"}, {"date": "2027-01-05"}]
+        self.assertEqual(options_expiry(weekly, dt.date(2026, 12, 22))["text"], "Weekly options expire today")
+        self.assertEqual(options_expiry(weekly, dt.date(2026, 12, 21))["text"], "Weekly options expire 22 Dec")
+        self.assertEqual(futures_expiry_text(dt.date(2026, 12, 29), dt.date(2026, 12, 22)), "Futures expire 29 Dec")
+        self.assertEqual(futures_expiry_text(dt.date(2026, 12, 29), dt.date(2026, 12, 29)), "Futures expire today")
+
+    def test_monthly_options_are_not_called_weekly(self):
+        from .decision import options_expiry
+        monthly = [{"date": "2026-12-29"}, {"date": "2027-01-26"}, {"date": "2027-02-23"}]
+        reading = options_expiry(monthly, dt.date(2026, 12, 29))
+        self.assertEqual((reading["cycle"], reading["text"]), ("monthly", "Monthly options expire today"))
+        self.assertIsNone(options_expiry([], dt.date(2026, 12, 29)))

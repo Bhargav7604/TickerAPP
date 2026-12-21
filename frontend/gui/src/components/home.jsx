@@ -110,7 +110,7 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
         <Stack direction="row" spacing={0.75} alignItems="center" useFlexGap flexWrap="wrap">
           <Typography variant="h2" component="h2" sx={{ fontSize: "1.05rem" }}>{card.label}</Typography>
           {expiry && <Chip size="small" color={expiry.isToday ? "error" : "default"} variant={expiry.isToday ? "filled" : "outlined"}
-            label={expiry.isToday ? t("Expires today", lang) : `${t("Expiry", lang)} ${new Date(expiry.date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`} />}
+            label={expiry.text || (expiry.isToday ? t("Expires today", lang) : `${t("Expiry", lang)} ${new Date(expiry.date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`)} />}
         </Stack>
       </Box>
       <Box sx={{ textAlign: "right", flex: "none" }}>
@@ -122,6 +122,8 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
         {Number.isFinite(card.futures?.price) && <Typography className="home-futures" sx={{ ...mono, fontSize: 11.5, color: "text.secondary" }}>
           {card.futures.label} {money(card.futures.price)}
         </Typography>}
+        {/* B3: the futures expiry comes from the futures contract shown, never from the options calendar. */}
+        {card.futures?.expiryText && <Typography sx={{ fontSize: 11, color: "text.secondary" }}>{card.futures.expiryText}</Typography>}
       </Box>
     </Stack>
     <Typography variant="caption" sx={{ display: "block", mt: -0.75, color: card.late ? "error.main" : "text.secondary", fontWeight: card.late ? 700 : 500 }}>

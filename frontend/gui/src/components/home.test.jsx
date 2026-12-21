@@ -10,15 +10,15 @@ const card = (key, label, overrides = {}) => ({
   bigPlayers: { code: "buying", label: "Futures positions rising with price", detail: "Futures open interest up 2.0% since the last session; futures price up 0.38%." },
   trap: null, light: { color: "green", label: "Signals mostly agree", reasons: ["Price direction and big players agree."] },
   range: { low: 22150, high: 23100, spot: 22540, iv: 15, support: 22500, resistance: 23000, text: `${label} will most likely stay between 22,150 and 23,100 until expiry on 03 Nov (about a 2 in 3 chance).` },
-  expiry: { date: "2026-11-03", isToday: false }, numbers: { pcr: 1.1 },
+  expiry: { date: "2026-11-03", isToday: false, cycle: "weekly", text: "Weekly options expire 3 Nov" }, numbers: { pcr: 1.1 },
   spot: { price: 22540.5, time: NOW, clock: "14:50:07", source: "Zerodha Kite Connect (stream)", closeDate: null },
-  futures: { label: `${label} FUT NOV`, symbol: `${label}26NOVFUT`, price: 22601.25, expiry: "2026-11-24" }, ...overrides,
+  futures: { label: `${label} FUT NOV`, symbol: `${label}26NOVFUT`, price: 22601.25, expiry: "2026-11-24", expiryText: "Futures expire 24 Nov" }, ...overrides,
 });
 
 function payload(overrides = {}) {
   return {
     cards: [
-      card("nifty", "NIFTY", { expiry: { date: "2026-10-27", isToday: true },
+      card("nifty", "NIFTY", { expiry: { date: "2026-10-27", isToday: true, cycle: "weekly", text: "Weekly options expire today" },
         trap: { message: "Careful. This rise may not last. Don't chase it.", detail: "Big players are selling." },
         bigPlayers: { code: "selling", label: "Futures positions rising as price falls", detail: "More call selling." },
         light: { color: "red", label: "High-risk conditions", reasons: ["Last hour of expiry: option prices can jump fast."] } }),
@@ -48,7 +48,7 @@ test("every card shows only the short summary until More details is opened", asy
   expect(within(nifty).getByText("High-risk conditions")).toBeInTheDocument();
   expect(within(nifty).getByText("Futures positions rising as price falls")).toBeInTheDocument();
   expect(within(nifty).getByRole("alert")).toHaveTextContent("Careful. This rise may not last. Don't chase it.");
-  expect(within(nifty).getByText("Expires today")).toBeInTheDocument();
+  expect(within(nifty).getByText("Weekly options expire today")).toBeInTheDocument();
   const bank = screen.getByRole("article", { name: "BANKNIFTY summary" });
   expect(within(bank).getByText("Going nowhere")).toBeInTheDocument();
   expect(within(bank).getByText("Mixed signals")).toBeInTheDocument();
@@ -222,4 +222,14 @@ test("B2: the large number is the index spot labelled NIFTY, the futures sit bel
   expect(within(nifty).getByLabelText("NIFTY 22,540.50")).toBeInTheDocument();
   expect(within(nifty).getByText("NIFTY FUT NOV 22,601.25")).toBeInTheDocument();
   expect(within(nifty).getByText("Live · 14:50:07 IST")).toBeInTheDocument();
+});
+
+test("B3: the options chip and the futures line each read their own contract's expiry", async () => {
+  await renderHome();
+  const nifty = screen.getByRole("article", { name: "NIFTY summary" });
+  expect(within(nifty).getByText("Weekly options expire today")).toBeInTheDocument();   // weekly expiry day
+  expect(within(nifty).getByText("Futures expire 24 Nov")).toBeInTheDocument();
+  expect(within(nifty).queryByText("Expires today")).not.toBeInTheDocument();
+  const bank = screen.getByRole("article", { name: "BANKNIFTY summary" });
+  expect(within(bank).getByText("Weekly options expire 3 Nov")).toBeInTheDocument();   // a normal day
 });
