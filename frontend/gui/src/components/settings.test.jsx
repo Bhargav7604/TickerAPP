@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Settings from "./settings";
 import { DEFAULT_SWITCHES, setSwitches } from "../switches";
 
@@ -30,4 +30,25 @@ test("A6: with swing alerts off, only the three plain price alerts can be set", 
   await waitFor(() => expect(api.saveAlert).toHaveBeenCalledWith({ kind: "price_level", index: "nifty", level: "26000" }));
   expect(await screen.findByText("NIFTY 26,000")).toBeInTheDocument();
   expect(screen.getByLabelText("My straddle levels level")).toBeInTheDocument();
+});
+
+test("C8: download my data, and delete my account only with the password; C6: open the guide again", async () => {
+  const accountApi = { exportData: jest.fn(async () => {}), deleteAccount: jest.fn().mockRejectedValueOnce(new Error("Wrong password.")).mockResolvedValue({ type: "success" }) };
+  const onDeleted = jest.fn();
+  const onOpenGuide = jest.fn();
+  render(<Settings settings={{}} handleSettingsChange={jest.fn()} accountApi={accountApi} onDeleted={onDeleted} onOpenGuide={onOpenGuide} />);
+  fireEvent.click(screen.getByRole("button", { name: "Open the guide again" }));
+  expect(onOpenGuide).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Download my data" }));
+  expect(accountApi.exportData).toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+  const form = screen.getByRole("form", { name: "Delete my account" });
+  const confirm = within(form).getByRole("button", { name: "Delete my account" });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(within(form).getByLabelText(/Password/), { target: { value: "wrong" } });
+  fireEvent.click(confirm);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Wrong password.");
+  expect(onDeleted).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
+  await waitFor(() => expect(onDeleted).toHaveBeenCalled());
 });

@@ -7,6 +7,7 @@ import "react-toastify/dist/ReactToastify.css";
 // Components
 import MainPage from "./components/mainPage.jsx";
 import LoginForm from "./components/loginForm.jsx";
+import { pullAccountData, startAccountSync } from "./accountSync";
 import { alertLotThreshold, describeAlertThresholds, DEFAULT_ALERT_LOT_THRESHOLDS } from "./alertThresholds";
 import MentorView from "./components/mentorView";
 import LegalPage, { legalPageFromHash } from "./components/legal";
@@ -209,6 +210,8 @@ class App extends Component {
     this.state = {
       loggedIn: localStorage.getItem("jwt-token") ? true : false,
       username: "",
+      accountReady: false,   // C3: screens open once the account's watchlists and settings are in this browser
+      planRequired: false,   // C2: after the paid date only the plans and account pages open
       feedStatus: "checking",
       lots: {},
       spotPrices: emptySpotPrices(),
@@ -309,6 +312,11 @@ class App extends Component {
 
       return json
 
+    } else if (json.type === "PlanRequired") {
+      // C2: the plan has ended. Stay signed in and open the plans page instead of signing out.
+      if (!this.state.planRequired) this.setState({ planRequired: true });
+      return json
+
     } else {
       if (!quiet) toast.error(`${json.type}: ${json.message}`, options);
       if (logoutOnElse) {
@@ -340,12 +348,28 @@ class App extends Component {
       this.startAuthCheck();
       const json = await this.request("current-user/", "GET", null, true, false);
 
-      if (json.type === "success") {
-        setSwitches(json.switches);
-        this.setState({ username: json.username });
-        this.startDashboardData();
-      }
+      if (json.type === "success") await this.startSession(json);
     }
+  }
+
+  // C1/C3: after a sign-in (password, or the email code for a new account) or a page load with a saved sign-in.
+  startSession = async user => {
+    setSwitches(user.switches);
+    this.setState({ username: user.username, planRequired: Boolean(user.planRequired) });
+    const ready = pullAccountData(this.request, user.username).catch(() => null);
+    const snapshot = await Promise.race([ready, new Promise(resolve => setTimeout(() => resolve(null), 3000))]);
+    this.stopAccountSync?.();
+    this.stopAccountSync = startAccountSync(this.request, user.username, snapshot);
+    this.setState({ accountReady: true });
+    this.startDashboardData();
+  }
+
+  completeLogin = async json => {
+    localStorage.setItem("jwt-token", json.jwtToken);
+    this.setState({ loggedIn: true });
+    this.startAuthCheck();
+    const user = await this.request("current-user/", "GET", null, true, false);
+    if (user.type === "success") await this.startSession(user);
   }
 
   handleHashChange = () => this.setState({ legalPage: legalPageFromHash() });
@@ -544,7 +568,10 @@ class App extends Component {
       }
 
       // The same check carries the feature switches (A1), so a switch change reaches open screens within seconds.
-      Promise.resolve(this.request("current-user/", "GET", null, true, false)).then(json => setSwitches(json?.switches)).catch(() => {});
+      Promise.resolve(this.request("current-user/", "GET", null, true, false)).then(json => {
+        setSwitches(json?.switches);
+        if (json?.type === "success" && Boolean(json.planRequired) !== this.state.planRequired) this.setState({ planRequired: Boolean(json.planRequired) });
+      }).catch(() => {});
     }, AUTH_CHECK_INTERVAL_MS);
   }
 
@@ -558,29 +585,17 @@ class App extends Component {
   handleLogin = async data => {
     debugLog(data);
     this.unlockAlertSound();
-    const json = await this.request("login/", "POST", data, false);
+    const json = await this.request("login/", "POST", data, false, true, true);
 
-    if (json.type === "success") {
-      localStorage.setItem("jwt-token", json.jwtToken);
-      this.setState({loggedIn: true});
-      this.startAuthCheck();
-
-      const user_json = await this.request("current-user/", "GET", null, true, false);
-
-      if (user_json.type === "success") {
-        setSwitches(user_json.switches);
-        this.setState({
-          username: user_json.username
-        });
-
-        this.startDashboardData();
-      }
-    }
+    if (json.type === "success") await this.completeLogin(json);
+    return json;
   }
 
   handleLogout = () => {
     // End the session on the server as well, so the old token cannot be reused.
     if (localStorage.getItem("jwt-token")) this.request("logout/", "POST", null, false, false, true);
+    this.stopAccountSync?.();
+    this.stopAccountSync = null;
     localStorage.removeItem("jwt-token");
     this.stopMarketData();
     this.settingsVersion += 1;
@@ -589,6 +604,8 @@ class App extends Component {
 
     this.setState({
       loggedIn: false,
+      accountReady: false,
+      planRequired: false,
       feedStatus: "offline",
       spotPrices: emptySpotPrices(),
       snapshotHeartbeat: emptySnapshotHeartbeat(),
@@ -1152,10 +1169,18 @@ class App extends Component {
     if (!this.state.loggedIn) {
       page = <LoginForm
         handleLogin={this.handleLogin}
+        request={this.request}
+        onToken={this.completeLogin}
       />
+
+    } else if (!this.state.accountReady) {
+      page = <div className="eq-empty" role="status">Loading your account…</div>;
 
     } else {
       page = <MainPage
+        showGuide
+        planRequired={this.state.planRequired}
+        onPlanChange={() => this.setState({ planRequired: false })}
         request={this.request}
         URL={this.URL}
         username={this.state.username}

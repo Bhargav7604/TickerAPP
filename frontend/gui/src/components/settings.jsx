@@ -1,17 +1,52 @@
-import React from "react";
+import React, { useState } from "react";
 import { Box, Button, Divider, FormControlLabel, Stack, Switch, TextField, Typography } from "@mui/material";
-import { BellRing, Save } from "lucide-react";
+import { BellRing, Save, UserRound } from "lucide-react";
 import { ALERT_INDEXES, alertLotThreshold } from "../alertThresholds";
 import { GlassCard, PageHeader, PageShell } from "../ui/Glass";
 import { useSwitches } from "../switches";
 import PriceAlertSettings from "./priceAlerts";
 
-export default function Settings({ api, settings = {}, handleSettingsSave, handleSettingsChange }) {
+// C8: Download my data and Delete my account (the password is asked for first). C6: open the guide again. C2: plans.
+function Account({ accountApi, onOpenGuide, onOpenPlans, onDeleted }) {
+  const [password, setPassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [message, setMessage] = useState("");
+  const remove = async event => {
+    event.preventDefault();
+    try { await accountApi.deleteAccount(password); onDeleted?.(); } catch (exc) { setMessage(exc.message); }
+  };
+  return <GlassCard padding={{ xs: 2.5, sm: 3.5 }} sx={{ mb: 2 }} aria-label="My account">
+    <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
+      <Box sx={{ width: 40, height: 40, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint", color: "primary.main" }}>
+        <UserRound size={20} />
+      </Box>
+      <Typography variant="h2">My account</Typography>
+    </Stack>
+    <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+      {onOpenPlans && <Button variant="outlined" onClick={onOpenPlans}>Plans</Button>}
+      {onOpenGuide && <Button variant="outlined" onClick={onOpenGuide}>Open the guide again</Button>}
+      {accountApi && <Button variant="outlined" onClick={() => accountApi.exportData().catch(exc => setMessage(exc.message))}>Download my data</Button>}
+      {accountApi && !deleting && <Button color="error" variant="outlined" onClick={() => setDeleting(true)}>Delete my account</Button>}
+    </Stack>
+    {deleting && <Box component="form" onSubmit={remove} sx={{ mt: 2 }} aria-label="Delete my account">
+      <Typography variant="body2" sx={{ mb: 1.5 }}>This deletes your account, trades, check-ins, alerts and saved settings. It cannot be undone. Enter your password to confirm.</Typography>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+        <TextField required size="small" type="password" label="Password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" />
+        <Button type="submit" color="error" variant="contained" disabled={!password}>Delete my account</Button>
+        <Button onClick={() => { setDeleting(false); setPassword(""); setMessage(""); }}>Keep my account</Button>
+      </Stack>
+    </Box>}
+    {message && <Typography role="alert" color="error.main" variant="body2" sx={{ mt: 1.5 }}>{message}</Typography>}
+  </GlassCard>;
+}
+
+export default function Settings({ api, settings = {}, handleSettingsSave, handleSettingsChange, accountApi, onOpenGuide, onOpenPlans, onDeleted }) {
   const alertsEnabled = Boolean(settings.alertsEnabled);
   const { swingAlerts } = useSwitches();   // A6: swing alerts are off unless an admin turns them on
   const save = async event => { event.preventDefault(); await handleSettingsSave(); };
   return <PageShell maxWidth={860}>
     <PageHeader title="Settings" subtitle="Choose which price alerts Samatryx sends you." />
+    {(accountApi || onOpenGuide) && <Account accountApi={accountApi} onOpenGuide={onOpenGuide} onOpenPlans={onOpenPlans} onDeleted={onDeleted} />}
     <GlassCard padding={{ xs: 2.5, sm: 3.5 }} sx={{ mb: 2 }}>
       <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
         <Box sx={{ width: 40, height: 40, borderRadius: "10px", display: "grid", placeItems: "center", bgcolor: "background.tint", color: "primary.main" }}>

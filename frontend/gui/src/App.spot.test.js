@@ -26,6 +26,8 @@ beforeEach(() => {
   window.history.replaceState(null, "", "/#index-analysis");
   app = new App({});
   app.state.loggedIn = true;
+  app.state.accountReady = true;   // C3: the account's saved data is loaded
+  localStorage.setItem("samatryx-guide-seen", "yes");   // C6: the first-time guide was seen
   app.state.settings.symbols = response().symbols;
   app.setState = (update, callback) => {
     app.state = { ...app.state, ...(typeof update === "function" ? update(app.state) : update) };
