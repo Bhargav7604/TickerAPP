@@ -2,7 +2,7 @@ from django.urls import path
 
 from . import views
 from .market_data import index_param_required as by_index, segment_required
-from . import board_views, charges, commodities, data_badge, commodity_home, decision, equity, index_stocks, index_weights, live_dashboard, news, oi_analysis, straddle, trader_views
+from . import accounts, board_views, charges, commodities, data_badge, plans, user_data, commodity_home, decision, equity, index_stocks, index_weights, live_dashboard, news, oi_analysis, straddle, trader_views
 
 mcx = segment_required("mcx")  # A1: every MCX route answers 403 while MCX is switched off
 
@@ -52,6 +52,20 @@ urlpatterns = [
     path("market/candles/", by_index(equity.index_future_history), name="index_future_history"),
     path("health/", views.health, name="health"),
     path("login/", views.login_view, name="login"),
+    # C1 sign-up and forgot password; C8 my data; C2 plans; C3 saved watchlists and settings
+    path("signup/status/", accounts.signup_status, name="signup_status"),
+    path("signup/", accounts.signup, name="signup"),
+    path("signup/verify/", accounts.signup_verify, name="signup_verify"),
+    path("signup/resend/", accounts.signup_resend, name="signup_resend"),
+    path("password/forgot/", accounts.password_forgot, name="password_forgot"),
+    path("password/reset/", accounts.password_reset, name="password_reset"),
+    path("me/export/", accounts.my_data, name="my_data"),
+    path("me/delete/", accounts.delete_account, name="delete_account"),
+    path("me/data/", user_data.my_saved_data, name="my_saved_data"),
+    path("plans/", plans.plans, name="plans"),
+    path("plans/subscribe/", plans.subscribe, name="plans_subscribe"),
+    path("plans/cancel/", plans.cancel, name="plans_cancel"),
+    path("plans/invoices/<str:number>/", plans.invoice, name="plans_invoice"),
     path("logout/", views.logout_view, name="logout"),
     path("current-user/", views.current_user, name="current_user"),
     path("broker-token/", views.broker_token, name="broker_token"),

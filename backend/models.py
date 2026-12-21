@@ -26,6 +26,12 @@ class User(models.Model):
     password = models.CharField(max_length=128)
     active_session_token = models.CharField(max_length=100, blank=True, default="")
     valid_until = models.DateField(blank=True, null=True)
+    # C1: people who sign up themselves; accounts made in admin may leave these blank.
+    full_name = models.CharField(max_length=100, blank=True, default="")
+    email = models.EmailField(blank=True, null=True, unique=True)
+    mobile = models.CharField(max_length=15, blank=True, default="")
+    email_verified = models.BooleanField(default=False)
+    joined_at = models.DateTimeField(blank=True, null=True)
 
 
     nifty_expiry = models.DateField(default=timezone.now)
@@ -437,6 +443,10 @@ class FeatureSwitches(models.Model):
     global_prices = models.BooleanField("Global prices", default=True)
     practice_mode = models.BooleanField("Practice mode (practice money, practice trades, Learner's licence, Replay)", default=False)
     swing_alerts = models.BooleanField("Swing alerts", default=False)
+    signup = models.BooleanField("Sign-up open (C1)", default=False,
+                                 help_text="Off until launch: the sign-in page shows no Create account link and the sign-up API refuses.")
+    payments = models.BooleanField("Payments on (C2)", default=False,
+                                   help_text="Off until a payment company is chosen: the plans page shows the plans and takes no payment.")
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
@@ -645,3 +655,101 @@ class ChargeRate(models.Model):
 
     def __str__(self):
         return f"{self.exchange} {self.get_segment_display()} {self.get_charge_display()} {self.rate} from {self.start_date}"
+
+
+class OneTimeCode(models.Model):
+    """C1: a six-digit code sent by email to verify a new account or reset a password. Only its hash is stored."""
+
+    PURPOSES = (("signup", "Verify email"), ("reset", "Reset password"))
+    email = models.EmailField(db_index=True)
+    purpose = models.CharField(max_length=10, choices=PURPOSES)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    used = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+
+class Plan(models.Model):
+    """C2: plan names and prices live here, never in code."""
+
+    name = models.CharField(max_length=60)
+    price = models.DecimalField("Price (₹, including GST)", max_digits=10, decimal_places=2)
+    period_days = models.PositiveSmallIntegerField("Days of access per payment", default=30)
+    description = models.CharField(max_length=240, blank=True, default="")
+    active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.name} (₹{self.price})"
+
+    class Meta:
+        ordering = ["sort_order", "price", "id"]
+
+
+class Subscription(models.Model):
+    """C2: one per user. Access runs to paid_until; cancelling stops the next payment only."""
+
+    STATUSES = (("active", "Active"), ("cancelled", "Cancelled: access until the paid date"), ("payment_failed", "Last payment failed"),
+                ("expired", "Expired"))
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="subscription")
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT)
+    status = models.CharField(max_length=16, choices=STATUSES, default="active")
+    paid_until = models.DateField()
+    auto_renew = models.BooleanField(default=True)
+    cancelled_at = models.DateTimeField(blank=True, null=True)
+    reminded_for = models.DateField(blank=True, null=True)
+    provider = models.CharField(max_length=30, blank=True, default="")
+    provider_ref = models.CharField(max_length=100, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class Invoice(models.Model):
+    """C2: one per payment attempt. Kept when an account is deleted (the user link is cleared)."""
+
+    STATUSES = (("paid", "Paid"), ("failed", "Failed"))
+    number = models.CharField(max_length=30, unique=True)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, blank=True, null=True, related_name="invoices")
+    billed_name = models.CharField(max_length=100, blank=True, default="")
+    billed_email = models.EmailField(blank=True, default="")
+    plan_name = models.CharField(max_length=60)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    status = models.CharField(max_length=8, choices=STATUSES)
+    provider = models.CharField(max_length=30, blank=True, default="")
+    provider_ref = models.CharField(max_length=100, blank=True, default="")
+    issued_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-issued_at", "-id"]
+
+
+class UserData(models.Model):
+    """C3: watchlists and settings saved to the account, so phone and laptop show the same."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="saved_data")
+    key = models.CharField(max_length=60)
+    value = models.JSONField(null=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("user", "key")
+
+
+class DeveloperAlertSettings(models.Model):
+    """C10: where server errors are sent. Keep one row."""
+
+    email = models.EmailField("Developer email", blank=True, default="")
+    telegram_chat_id = models.CharField("Developer Telegram chat ID", max_length=40, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return "Developer error alerts"
+
+    class Meta:
+        verbose_name = "Developer error alerts"
+        verbose_name_plural = "Developer error alerts"

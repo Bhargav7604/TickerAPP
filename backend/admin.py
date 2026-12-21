@@ -113,14 +113,17 @@ class TickerUserAdmin(admin.ModelAdmin):
     save_on_top = True
     list_display = (
         "username",
+        "full_name",
+        "email",
+        "email_verified",
         "valid_until",
         "is_valid",
         "contract_month",
         "alerts_enabled",
         "alert_email",
     )
-    search_fields = ("username",)
-    list_filter = ("contract_month", "alerts_enabled", "valid_until")
+    search_fields = ("username", "email", "full_name", "mobile")
+    list_filter = ("contract_month", "alerts_enabled", "valid_until", "email_verified")
     ordering = ("username",)
     add_fieldsets = (
         ("Create App User", {
@@ -131,6 +134,9 @@ class TickerUserAdmin(admin.ModelAdmin):
     fieldsets = (
         ("App User Login", {
             "fields": ("username", "password", "valid_until"),
+        }),
+        ("Sign-up details (C1)", {
+            "fields": ("full_name", "email", "mobile", "email_verified", "joined_at"),
         }),
         ("Contract Selection", {
             "fields": (
@@ -336,7 +342,8 @@ class FeatureSwitchesAdmin(admin.ModelAdmin):
     """One row of on/off switches. Turning a data segment off removes its numbers from every screen and API."""
     list_display = ("__str__", "nse_shares", "nse_fno", "bse", "mcx", "global_prices", "practice_mode", "swing_alerts", "updated_at")
     fieldsets = (("Market data", {"fields": ("nse_shares", "nse_fno", "bse", "mcx", "global_prices")}),
-                 ("Features", {"fields": ("practice_mode", "swing_alerts")}))
+                 ("Features", {"fields": ("practice_mode", "swing_alerts")}),
+                 ("Launch", {"fields": ("signup", "payments")}))
 
     def has_add_permission(self, request):
         return not models.FeatureSwitches.objects.exists()
@@ -422,3 +429,41 @@ class ChargeRateAdmin(admin.ModelAdmin):
     list_display = ("exchange", "segment", "charge", "rate", "basis", "start_date", "source_url")
     list_filter = ("exchange", "segment", "charge")
     ordering = ("exchange", "segment", "charge", "-start_date")
+
+
+@admin.register(models.Plan)
+class PlanAdmin(admin.ModelAdmin):
+    """C2: plan names and prices are kept here, never in code."""
+    list_display = ("name", "price", "period_days", "active", "sort_order")
+    list_editable = ("active", "sort_order")
+
+
+@admin.register(models.Subscription)
+class SubscriptionAdmin(admin.ModelAdmin):
+    list_display = ("user", "plan", "status", "paid_until", "auto_renew", "cancelled_at")
+    list_filter = ("status", "auto_renew", "plan")
+    search_fields = ("user__username", "user__email")
+    raw_id_fields = ("user",)
+
+
+@admin.register(models.Invoice)
+class InvoiceAdmin(admin.ModelAdmin):
+    list_display = ("number", "billed_name", "billed_email", "plan_name", "amount", "status", "issued_at")
+    list_filter = ("status",)
+    search_fields = ("number", "billed_email", "billed_name")
+    readonly_fields = [field.name for field in models.Invoice._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.DeveloperAlertSettings)
+class DeveloperAlertSettingsAdmin(admin.ModelAdmin):
+    """C10: where server errors are sent."""
+    list_display = ("__str__", "email", "telegram_chat_id", "updated_at")
+
+    def has_add_permission(self, request):
+        return not models.DeveloperAlertSettings.objects.exists()

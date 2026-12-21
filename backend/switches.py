@@ -2,7 +2,7 @@
 from django.core.cache import cache
 
 DEFAULTS = {"nse_shares": True, "nse_fno": True, "bse": True, "mcx": True, "global_prices": True,
-            "practice_mode": False, "swing_alerts": False}
+            "practice_mode": False, "swing_alerts": False, "signup": False, "payments": False}
 CACHE_KEY = "feature-switches-v1"
 CACHE_SECONDS = 5
 # Kite exchange codes and the switch that covers each. NSE currency and commodity derivatives (CDS, NCO) count as NSE F&O,
@@ -50,4 +50,5 @@ def public():
     """What the browser needs to hide switched-off screens."""
     values = current()
     return {"nseShares": values["nse_shares"], "nseFno": values["nse_fno"], "bse": values["bse"], "mcx": values["mcx"],
-            "globalPrices": values["global_prices"], "practice": values["practice_mode"], "swingAlerts": values["swing_alerts"]}
+            "globalPrices": values["global_prices"], "practice": values["practice_mode"], "swingAlerts": values["swing_alerts"],
+            "signup": values["signup"], "payments": values["payments"]}

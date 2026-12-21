@@ -20,6 +20,8 @@ from backend.board_tracker import BoardTracker
 from backend.commodity_home import record_commodity_snapshot
 from backend.levels import save_daily_levels
 from backend.price_alerts import run_price_alerts
+from backend.plans import plan_jobs
+from backend.error_alerts import notify
 
 
 class Command(BaseCommand):
@@ -45,6 +47,9 @@ class Command(BaseCommand):
             try:
                 if feed.owns_lease():
                     job()
+            except Exception as exc:
+                notify(f"worker job {getattr(job, '__name__', job)}", exc)   # C10: job errors reach the developer
+                raise
             finally:
                 close_old_connections()
 
@@ -86,6 +91,8 @@ class Command(BaseCommand):
         scheduler.add_job(guarded, "date", args=[save_daily_levels])
         scheduler.add_job(guarded, "cron", hour="15-16", minute="*/10", second=25, args=[save_daily_levels],
                           coalesce=True, max_instances=1)
+        # C2: renewal reminders, renewals and expiry, once a day.
+        scheduler.add_job(guarded, "cron", hour=9, minute=5, args=[plan_jobs], coalesce=True, max_instances=1)
         # A6: plain-fact alerts (yesterday's high or low, user price and straddle levels), checked every minute.
         scheduler.add_job(guarded, "cron", minute="*", second=55, args=[run_price_alerts], coalesce=True, max_instances=1)
         scheduler.start()

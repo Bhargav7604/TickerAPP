@@ -125,8 +125,14 @@ def parse_float(value, default=0.0):
         return default
 
 
+PLAN_REQUIRED = "Your plan has ended. Choose a plan to continue."
+
+
 def user_validity_error(user):
     if user.valid_until and user.valid_until < dt.datetime.now(MARKET_TZ).date():
+        if switches.is_on("payments"):
+            # C2: with payments on, an expired account can still sign in and renew from the plans page.
+            return JsonResponse({"type": "PlanRequired", "message": PLAN_REQUIRED}, status=402)
         return JsonResponse({
             "type": "UserException",
             "message": "User validity expired. Contact admin.",
@@ -200,7 +206,9 @@ def today_snapshot_bounds():
     return start, end
 
 
-def protected(request):
+def protected(request, allow_expired=False):
+    """[payload, user] for a valid sign-in, else the error reply. allow_expired: plan and account pages stay open after the
+    paid date (C2), so an expired account can renew, download its data or delete itself."""
     authorization = request.headers.get("Authorization", "")
     token_string = authorization.split()
 
@@ -225,6 +233,8 @@ def protected(request):
             "password",
             "active_session_token",
             "valid_until",
+            "email",
+            "full_name",
         )
 
         user = User.objects.only(*lookup_fields).get(id=payload["userId"], username=payload["username"])
@@ -232,7 +242,7 @@ def protected(request):
     except (KeyError, TypeError, ValueError, User.DoesNotExist):
         return JsonResponse({"type": "UserException", "message": "Invalid Username"}, status=400)
 
-    validity_error = user_validity_error(user)
+    validity_error = None if allow_expired else user_validity_error(user)
     if validity_error:
         return validity_error
 
@@ -240,6 +250,16 @@ def protected(request):
         return JsonResponse({"type": "TokenException", "message": "Logged in from another session"}, status=400)
 
     return [payload, user]
+
+
+def issue_token(user):
+    """A new five-hour sign-in. It replaces any other session of this user (one session at a time)."""
+    session_token = secrets.token_urlsafe(32)
+    user.active_session_token = session_token
+    user.save(update_fields=["active_session_token"])
+    payload = {"userId": user.id, "username": user.username, "sessionToken": session_token,
+               "exp": dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=5)}
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm="HS256")
 
 
 @csrf_exempt
@@ -261,7 +281,8 @@ def login_view(request):
             return JsonResponse({"type": "UserException", "message": f"Too many failed attempts. Try again in {wait} minute{'s' if wait != 1 else ''}."}, status=429)
 
         try:
-            user = User.objects.get(username=username)
+            # C1: people who signed up use their email; accounts made in admin keep their username.
+            user = User.objects.filter(username=username).first() or User.objects.get(email__iexact=username)
 
         except User.DoesNotExist:
             make_password(password)
@@ -274,25 +295,16 @@ def login_view(request):
 
         clear(throttle_key)
 
+        if user.email and not user.email_verified and user.joined_at:
+            return JsonResponse({"type": "VerifyEmail", "email": user.email,
+                                 "message": "Verify your email first. Enter the code we sent you, or ask for a new one."}, status=403)
+
         validity_error = user_validity_error(user)
-        if validity_error:
+        plan_required = bool(validity_error) and validity_error.status_code == 402
+        if validity_error and not plan_required:
             return validity_error
 
-        session_token = secrets.token_urlsafe(32)
-        user.active_session_token = session_token
-        user.save(update_fields=["active_session_token"])
-
-        key = settings.SECRET_KEY
-        payload = {
-            "userId": user.id,
-            "username": username,
-            "sessionToken": session_token,
-            "exp": dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=5)
-        }
-
-        token = jwt.encode(payload, key, algorithm="HS256")
-
-        return JsonResponse({"type": "success", "jwtToken": token, "message": "Logged in !"}, status=200)
+        return JsonResponse({"type": "success", "jwtToken": issue_token(user), "message": "Logged in !", "planRequired": plan_required}, status=200)
 
     except Exception as e:
         traceback.print_exc()
@@ -316,7 +328,7 @@ def logout_view(request):
 
 @require_http_methods(["GET"])
 def current_user(request):
-    res = protected(request)
+    res = protected(request, allow_expired=True)
 
     if isinstance(res, JsonResponse):
         return res
@@ -324,7 +336,12 @@ def current_user(request):
     else:
         try:
             user = res[1]
-            return JsonResponse({"type": "success", "message": "Valid User !", "username": user.username, "switches": switches.public()}, status=200)
+            validity_error = user_validity_error(user)
+            if validity_error and validity_error.status_code != 402:
+                return validity_error
+            # C2: planRequired sends the browser to the plans page; C1: the name the person signed up with.
+            return JsonResponse({"type": "success", "message": "Valid User !", "username": user.username, "name": user.full_name,
+                                 "email": user.email or "", "planRequired": bool(validity_error), "switches": switches.public()}, status=200)
 
         except Exception as e:
             traceback.print_exc()
