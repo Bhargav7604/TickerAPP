@@ -118,11 +118,33 @@ export function makeScanner(bars = 3, snapshot = makeBoardSnapshot()) {
   return { type: "success", asOf: snapshot.asOf, minute: snapshot.minute, bars, indicators: INDICATORS.map(([id]) => id), core: ["vwap", "st", "ema"], rows, message: "" };
 }
 
+// Design preview only: the seeded NSE charge rates (B10), as /api/charges/ serves them from the admin table.
+const PREVIEW_LEVIES = "https://www.nseindia.com/static/invest/first-time-investor-sebi-turnover-fees-stt-other-levies";
+const PREVIEW_TXN = "https://nsearchives.nseindia.com/content/circulars/FA73061.pdf";
+function previewSegment(name, rates, sellBasis, exchangeBasis) {
+  const row = (charge, rate, basis, from, source) => ({ charge, rate, basis, from, source, note: "" });
+  return { name, rates, sources: [
+    row("STT on buy", rates.sttBuy, "% of buy value", "2026-04-01", PREVIEW_LEVIES),
+    row("STT on sell", rates.sttSell, sellBasis, "2026-04-01", PREVIEW_LEVIES),
+    row("Exchange transaction charge", rates.exch, exchangeBasis, "2026-03-01", PREVIEW_TXN),
+    row("Stamp duty (buy)", rates.stamp, "% of buy value", "2020-07-01", PREVIEW_LEVIES),
+    row("SEBI turnover fee", rates.sebi, "₹ per crore of turnover", "2021-04-01", PREVIEW_LEVIES),
+    row("GST", rates.gst, "% of brokerage + exchange charge + SEBI fee", "2017-07-01", PREVIEW_LEVIES),
+  ] };
+}
+export const PREVIEW_CHARGES = { type: "success", asOf: "2026-11-14", exchange: "NSE", segments: {
+  eqi: previewSegment("Equity intraday", { sttBuy: 0, sttSell: 0.025, exch: 0.00307, stamp: 0.003, sebi: 10, gst: 18 }, "% of sell value", "% of turnover (buy + sell)"),
+  eqd: previewSegment("Equity delivery", { sttBuy: 0.1, sttSell: 0.1, exch: 0.00307, stamp: 0.015, sebi: 10, gst: 18 }, "% of sell value", "% of turnover (buy + sell)"),
+  fut: previewSegment("Futures", { sttBuy: 0, sttSell: 0.05, exch: 0.00183, stamp: 0.002, sebi: 10, gst: 18 }, "% of sell value", "% of turnover (buy + sell)"),
+  opt: previewSegment("Options (premium)", { sttBuy: 0, sttSell: 0.15, exch: 0.03553, stamp: 0.003, sebi: 10, gst: 18 }, "% of sell premium", "% of premium turnover (buy + sell)"),
+} };
+
 export function makeBoardPreviewApi() {
   const later = value => new Promise(resolve => setTimeout(() => resolve(value), 80));
   const snapshot = makeBoardSnapshot();
   return {
     snapshot: () => later(snapshot),
+    charges: () => later(PREVIEW_CHARGES),
     scanner: bars => later(makeScanner(bars, snapshot)),
     candles: sym => {
       const row = snapshot.rows.find(r => r[0] === sym);
