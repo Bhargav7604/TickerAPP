@@ -63,7 +63,7 @@ test("sector flow, mood, movers and breadth", () => {
   expect(["in", "acc", "neu", "dis", "out"]).toContain(sectors[0].tag);
   expect(flowRead(sectors)).toMatch(/\.$/);
   const mood = moodScore(data.stocks, data.idx, data.pcr, sectors);
-  expect(mood.parts.map(p => p.name)).toEqual(["Breadth", "India VIX", "Nifty PCR", "Sector money"]);
+  expect(mood.parts.map(p => p.name)).toEqual(["Breadth", "India VIX", "PCR (all strikes)", "Sector money"]);
   expect(mood.score).toBeGreaterThanOrEqual(-100);
   const movers = Object.fromEntries(MOVERS.map(([key, , pick]) => [key, pick(data.stocks)]));
   expect(movers.gain[0].pc).toBeGreaterThanOrEqual(movers.gain[1].pc);

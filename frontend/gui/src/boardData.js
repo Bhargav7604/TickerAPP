@@ -80,7 +80,7 @@ export function decodeSnapshot(data) {
     status: data?.status || "offline", message: data?.message || "", session: data?.session || null, asOf: data?.asOf || null,
     minute: data?.minute ?? null, paceFrac: data?.paceFrac ?? 1, stocks, indices,
     idx: Object.fromEntries(indices.map(ix => [ix.key, ix])), bySym: Object.fromEntries(stocks.map(st => [st.sym, st])),
-    pcr: data?.pcr ?? null, weights: data?.weights || {}, calendar: data?.calendar || [], holidays: data?.holidays || {},
+    pcr: data?.pcr ?? null, pcrs: data?.pcrs || null, weights: data?.weights || {}, calendar: data?.calendar || [], holidays: data?.holidays || {},
   };
 }
 
@@ -244,7 +244,7 @@ export function moodScore(stocks, idx, pcr, sectors) {
   const parts = [
     ["Breadth", adv + dec ? (adv - dec) / (adv + dec) * 100 : NaN, 0.35 / 0.8, `${adv} up · ${dec} down`],
     ["India VIX", vix && finite(vix.pc) ? -vix.pc * 8 : NaN, 0.15 / 0.8, vix ? fpc(vix.pc) : "--"],
-    ["Nifty PCR", finite(pcr) ? (pcr - 1) * 120 : NaN, 0.15 / 0.8, finite(pcr) ? pcr.toFixed(2) : "--"],
+    ["PCR (all strikes)", finite(pcr) ? (pcr - 1) * 120 : NaN, 0.15 / 0.8, finite(pcr) ? pcr.toFixed(2) : "Not available"],
     ["Sector money", sectors.length ? (inflow - outflow) / sectors.length * 100 : NaN, 0.15 / 0.8, `${inflow} in · ${outflow} out`],
   ].map(([name, value, weight, note]) => ({ name, value: Math.max(-100, Math.min(100, value)), weight, note })).filter(p => finite(p.value));
   const total = parts.reduce((sum, p) => sum + p.weight, 0);

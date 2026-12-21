@@ -17,7 +17,7 @@ from .logger import log
 from .market_calendar import is_trading_day, previous_trading_day
 from .live_cache import publish_feed
 from .market_contracts import MARKET_TZ
-from .models import IndexWeights, LiveMarketFeed, OptionOISnapshot, UniverseStats
+from .models import IndexWeights, LiveMarketFeed, UniverseStats
 
 SNAPSHOT_ID = 7
 SCANNER_IDS = {1: 8, 3: 9, 5: 10}
@@ -482,14 +482,13 @@ class BoardTracker:
         return len(results)
 
     def minute_extras(self):
-        """Once a minute: NIFTY put-call ratio from the OI recorder and index weights for the heatmap and contribution."""
+        """Once a minute: NIFTY's named PCRs (B7, nearest expiry, whole chain) and index weights for the heatmap and contribution."""
+        from . import pcr
         extras = {}
-        latest = OptionOISnapshot.objects.filter(index_key="nifty").order_by("-bucket_time").first()
-        if latest:
-            rows = OptionOISnapshot.objects.filter(index_key="nifty", expiry=latest.expiry, bucket_time=latest.bucket_time)
-            calls = sum(row.oi for row in rows if row.option_type == "CE")
-            puts = sum(row.oi for row in rows if row.option_type == "PE")
-            extras["pcr"] = round(puts / calls, 2) if calls else None
+        today = dt.datetime.now(MARKET_TZ).date()
+        readings = pcr.reading_set("nifty", pcr.nearest_expiry("nifty", today))
+        extras["pcrs"] = readings
+        extras["pcr"] = readings["items"][0]["value"] if readings else None   # PCR (all strikes), for the mood score
         weights = {}
         for row in IndexWeights.objects.filter(index_key__in=["nifty", "sensex"]):
             weights[row.index_key] = row.coefficients

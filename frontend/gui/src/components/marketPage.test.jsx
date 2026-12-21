@@ -38,7 +38,7 @@ test("index cards, mood, global cues, heatmaps, movers and breadth", async () =>
   ["SENSEX", "BANK NIFTY", "INDIA VIX"].forEach(name => expect(screen.getByRole("article", { name })).toBeInTheDocument());
   expect(within(screen.getByRole("article", { name: "INDIA VIX" })).getByText("Normal volatility")).toBeInTheDocument();
   const mood = screen.getByRole("region", { name: "Market mood" });
-  ["Breadth", "India VIX", "Nifty PCR", "Sector money"].forEach(part => expect(within(mood).getByText(part)).toBeInTheDocument());
+  ["Breadth", "India VIX", "PCR (all strikes)", "Sector money"].forEach(part => expect(within(mood).getByText(part)).toBeInTheDocument());
   expect(screen.getByTitle("Global markets from TradingView").getAttribute("src")).toMatch(/^https:\/\/s\.tradingview\.com\/embed-widget\/market-quotes\//);
   expect(decodeURIComponent(globalQuotesUrl("dark"))).toContain('"colorTheme":"dark"');
   expect(within(screen.getByRole("region", { name: "Sector heatmap" })).getByText("IT")).toBeInTheDocument();

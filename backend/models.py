@@ -197,6 +197,33 @@ class OptionOISnapshot(models.Model):
         indexes = [models.Index(fields=["index_key", "expiry", "bucket_time"])]
 
 
+class OptionChainTotal(models.Model):
+    """Instructions v1.0, B7: one expiry's whole option chain at a three-minute bucket (bucket_time is naive IST): total call and
+    put OI over every listed strike, and the ATM strike with two strikes on each side. Every PCR shown is worked out from these."""
+
+    index_key = models.CharField(max_length=20)
+    expiry = models.DateField()
+    bucket_time = models.DateTimeField()
+    underlying = models.FloatField(blank=True, null=True)
+    call_oi = models.FloatField()
+    put_oi = models.FloatField()
+    call_listed = models.PositiveIntegerField(help_text="Call contracts listed for this expiry.")
+    put_listed = models.PositiveIntegerField(help_text="Put contracts listed for this expiry.")
+    call_quoted = models.PositiveIntegerField(help_text="Call contracts with an OI quote in this bucket.")
+    put_quoted = models.PositiveIntegerField(help_text="Put contracts with an OI quote in this bucket.")
+    atm_strike = models.FloatField(blank=True, null=True)
+    atm_call_oi = models.FloatField(blank=True, null=True, help_text="Call OI of the ATM strike and two strikes on each side.")
+    atm_put_oi = models.FloatField(blank=True, null=True, help_text="Put OI of the ATM strike and two strikes on each side.")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["index_key", "expiry", "bucket_time"], name="unique_option_chain_total")]
+        indexes = [models.Index(fields=["index_key", "expiry", "bucket_time"])]
+
+    @property
+    def complete(self):
+        return self.call_quoted == self.call_listed and self.put_quoted == self.put_listed and self.call_listed > 0
+
+
 class OptionOIBaseline(models.Model):
     """Previous trading day's closing OI, so 'OI change' matches broker option chains."""
 

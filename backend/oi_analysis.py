@@ -10,7 +10,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from . import price_store
+from . import pcr, price_store
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, catalogue
 from .live_cache import remember
 from .market_contracts import MARKET_TZ, market_today
@@ -283,7 +283,6 @@ def build_chain(latest, base, underlying, at, lot_size=None):
             }
             totals[side + "Oi"] += snap.oi
             totals[side + "OiChange"] += oi_change or 0
-        row["pcr"] = ratio(row["put"]["oi"], row["call"]["oi"]) if row.get("call") and row.get("put") else None
         rows.append(row)
     calls = [row for row in rows if row["call"]]
     puts = [row for row in rows if row["put"]]
@@ -293,9 +292,8 @@ def build_chain(latest, base, underlying, at, lot_size=None):
     return {
         "rows": rows, "underlying": underlying, "atm": atm, "bucketTime": epoch(at), "lotSize": lot_size,
         "atmIv": round(sum(atm_ivs) / len(atm_ivs), 1) if atm_ivs else None,
-        "totals": {**{key: round(value) for key, value in totals.items()},
-                   "pcr": ratio(totals["putOi"], totals["callOi"]),
-                   "changePcr": ratio(totals["putOiChange"], totals["callOiChange"]) if totals["callOiChange"] > 0 else None},
+        # B7: no PCR here; the three named PCRs come from the whole chain ("pcrs"), not from the strikes on screen.
+        "totals": {key: round(value) for key, value in totals.items()},
         "maxCallOiStrike": max(calls, key=lambda row: row["call"]["oi"])["strike"] if calls else None,
         "maxPutOiStrike": max(puts, key=lambda row: row["put"]["oi"])["strike"] if puts else None,
         "message": "",
@@ -338,7 +336,7 @@ def _chain_payload(index_key, expiry, window, strike_range):
     shown = keep_near_atm(latest, underlying) if strike_range == "atm" else latest
     chain = build_chain(shown, base, underlying, bucket_time, lot_size_for(index_key, expiry))
     return {**add_window_change(chain, buckets, bucket_time, window), "baseline": baseline_source, "expiry": expiry.isoformat(),
-            "range": strike_range, "totalStrikes": listed_strike_count(index_key, expiry) or len({strike for strike, _ in latest}),
+            "pcrs": pcr.reading_set(index_key, expiry), "range": strike_range, "totalStrikes": listed_strike_count(index_key, expiry) or len({strike for strike, _ in latest}),
             "maxPain": max_pain({item: snap.oi for item, snap in latest.items()}), "marketOpen": False}
 
 
@@ -416,7 +414,7 @@ def live_chain_payload(index_key, expiry, window=DEFAULT_CHANGE_WINDOW, strike_r
     lot_size = int(chosen["lot_size"].iloc[0]) if "lot_size" in chosen and not chosen.empty else lot_size_for(index_key, expiry)
     chain = add_window_change(build_chain(latest, base, spot, now, lot_size), buckets, now, window)
     return {**chain, "bucketTime": int(min(fetched)), "baseline": baseline_source, "live": True, "retryAfterMs": retry, "spot": price_store.public(stored),
-            "expiry": expiry.isoformat(), "range": strike_range, "totalStrikes": len({strike for strike, _ in every.values()}),
+            "expiry": expiry.isoformat(), "pcrs": pcr.reading_set(index_key, expiry), "range": strike_range, "totalStrikes": len({strike for strike, _ in every.values()}),
             "maxPain": max_pain(open_interest), "marketOpen": is_recording_time(dt.datetime.now(MARKET_TZ))}
 
 
@@ -441,6 +439,7 @@ def _trend_payload(index_key, expiry, interval, window, day=None):
     shown = {times[0], times[-1]} | {time for time in times if (time.hour * 60 + time.minute) % interval == 0}
     rows, previous = [], None
     day_high = day_low = None
+    change_pcr = pcr.change_by_bucket(index_key, expiry, day)   # B7: whole-chain PCR (change in OI) at each bucket
     for bucket_time, snaps in buckets.items():
         spot = next((row.underlying for row in snaps.values() if row.underlying), None)
         breaks = None
@@ -465,7 +464,7 @@ def _trend_payload(index_key, expiry, interval, window, day=None):
             "time": epoch(bucket_time), "underlying": spot, "dayBreak": breaks,
             "callOiChange": round(call), "putOiChange": round(put), "diff": round(diff),
             "strength": round(diff / largest * 100) if largest else 0,
-            "changePcr": ratio(put, call) if call > 0 else None, "oiPcr": ratio(sums["putOi"], sums["callOi"]),
+            "changePcr": change_pcr.get(bucket_time),
             "callLtp": round(sums["callLtp"], 2), "putLtp": round(sums["putLtp"], 2),
             "sentiment": "Bullish" if diff > 0 else "Bearish" if diff < 0 else "Neutral",
         }

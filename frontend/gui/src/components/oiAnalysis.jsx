@@ -5,12 +5,13 @@ import OiStrikeBars from "./oiStrikeBars";
 import StockFno from "./stockFno";
 import "../oiAnalysis.css";
 import {
-  BUILDUP_SHORT, compactOi, formatPct, formatPrice, formatRatio, formatSignedOi, formatSignedPrice,
+  BUILDUP_SHORT, compactOi, formatPct, formatPrice, formatSignedOi, formatSignedPrice,
   OI_CHANGE_WINDOWS, OI_INDEXES, readChangeWindow, readStrikeRange, saveChangeWindow, saveStrikeRange, shortOi, signClass, signedShortOi,
   STRIKE_RANGES, timeLabel,
 } from "../oiData";
 import { indexOn, useSwitches } from "../switches";
 import { spotPrice, spotTime } from "../spot";
+import { PCR_LABELS, pcrNote, pcrText, ratioText } from "../pcr";
 
 const TREND_REFRESH_MS = 30000;
 const LIVE_REFRESH_MS = 3000;
@@ -32,7 +33,7 @@ function TrendTable({ rows }) {
     <thead><tr>
       <th scope="col">Time</th><th scope="col">Index</th><th scope="col">Day H/L break</th>
       <th scope="col">Call OI chg</th><th scope="col">Put OI chg</th><th scope="col">Put − Call</th><th scope="col">Strength</th>
-      <th scope="col">Diff chg</th><th scope="col">Change PCR</th><th scope="col">Call LTP</th><th scope="col">Put LTP</th><th scope="col">Sentiment</th>
+      <th scope="col">Diff chg</th><th scope="col">{PCR_LABELS.change}</th><th scope="col">Call LTP</th><th scope="col">Put LTP</th><th scope="col">Sentiment</th>
     </tr></thead>
     <tbody>{rows.map(row => <tr key={row.time}>
       <th scope="row">{timeLabel(row.time)}</th>
@@ -43,7 +44,7 @@ function TrendTable({ rows }) {
       <td className={signClass(row.diff)}>{formatSignedOi(row.diff)}</td>
       <td><span className={`oi-strength ${signClass(row.strength)}`}>{formatPct(row.strength)}</span></td>
       <td className={signClass(row.diffChange)}>{row.diffChange === undefined ? "--" : formatSignedOi(row.diffChange)}</td>
-      <td>{formatRatio(row.changePcr)}</td>
+      <td>{ratioText(row.changePcr)}</td>
       <td>{formatPrice(row.callLtp)}{row.callLtpChange !== undefined && <small className={signClass(row.callLtpChange)}> {formatSignedPrice(row.callLtpChange)}</small>}</td>
       <td>{formatPrice(row.putLtp)}{row.putLtpChange !== undefined && <small className={signClass(row.putLtpChange)}> {formatSignedPrice(row.putLtpChange)}</small>}</td>
       <td><span className={`oi-sentiment oi-sentiment-${row.sentiment.toLowerCase()}`}>{row.sentiment}</span></td>
@@ -141,7 +142,7 @@ function ChainSummary({ chain, indexLabel }) {
     <Stat label={chain.spot ? `Spot · ${spotTime(chain.spot)}` : "Spot"} value={chain.spot ? spotPrice(chain.spot) : formatPrice(chain.underlying)} tone="oi-spot-value" />
     <Stat label="ATM" value={chain.atm?.toLocaleString("en-IN") ?? "--"} />
     <Stat label="Expiry" value={chain.expiry ? new Date(chain.expiry + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "--"} />
-    <Stat label="PCR (OI)" value={formatRatio(totals.pcr)} tone={totals.pcr >= 1 ? "oi-up" : totals.pcr ? "oi-down" : ""} />
+    {["all", "atm", "change"].map(key => <Stat key={key} label={PCR_LABELS[key]} value={pcrText(chain.pcrs, key)} note={pcrNote(chain.pcrs)} />)}
     <Stat label="Max pain" value={chain.maxPain?.toLocaleString("en-IN") ?? "--"} />
     <Stat label="ATM IV" value={Number.isFinite(chain.atmIv) ? `${chain.atmIv}%` : "--"} />
     <Stat label="CE OI" value={shortOi(totals.callOi)} note={`ΔDay ${signedShortOi(totals.callOiChange)}`} noteTone={signClass(-(totals.callOiChange || 0))} />
@@ -309,7 +310,7 @@ function OiAnalysis({ api, boardApi }) {
         <Stat label="Call OI change" value={compactOi(latest?.callOiChange)} tone={signClass(-(latest?.callOiChange || 0))} />
         <Stat label="Put OI change" value={compactOi(latest?.putOiChange)} tone={signClass(latest?.putOiChange)} />
         <Stat label="Put − Call" value={compactOi(latest?.diff)} tone={signClass(latest?.diff)} />
-        <Stat label="Change PCR" value={formatRatio(latest?.changePcr)} />
+        <Stat label={PCR_LABELS.change} value={ratioText(latest?.changePcr)} note={latest && expiry ? `${new Date(expiry + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} expiry · ${timeLabel(latest.time)} IST` : ""} />
         <Stat label="Sentiment" value={latest?.sentiment || "--"} tone={latest ? `oi-sentiment-text-${latest.sentiment.toLowerCase()}` : ""} />
       </section>
       <section className="oi-card">

@@ -5,6 +5,7 @@ import { ENGLISH_ONLY, GLOSSARY, glossaryText, LANGUAGES, marketSummary, readLan
 import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import SectorContribution from "./sectorContribution";
 import { withArrow } from "../trend";
+import { PCR_LABELS, pcrNote, pcrText } from "../pcr";
 
 const REFRESH_MS = 30000;
 const LIGHTS = ["red", "yellow", "green"];
@@ -180,7 +181,10 @@ const IndexCard = React.memo(function IndexCard({ card, lang, onOpenStocks }) {
           {card.range && card.range.basis === "realized"
             ? <><dt>{t("Volatility", lang)}</dt><dd>Moved about {card.range.iv}% a year over the last 20 sessions (realised volatility).</dd></>
             : card.range && <><dt>{t("Option prices", lang)}</dt><dd>Options are priced for about {card.range.iv}% yearly movement (implied volatility).</dd></>}
-          {card.numbers?.pcr != null && <><dt>{t("Put-call ratio", lang)}</dt><dd>{card.numbers.pcr}</dd></>}
+          {/* B7: every PCR named, with its expiry and time */}
+          {card.numbers?.pcrs && ["all", "atm", "change"].map(key => <React.Fragment key={key}>
+            <dt>{PCR_LABELS[key]}</dt><dd>{pcrText(card.numbers.pcrs, key)} <Box component="span" sx={{ color: "text.secondary" }}>({pcrNote(card.numbers.pcrs)})</Box></dd>
+          </React.Fragment>)}
         </Box>
       </Stack>
     </Collapse>

@@ -10,7 +10,7 @@ const card = (key, label, overrides = {}) => ({
   bigPlayers: { code: "buying", label: "Futures positions rising with price", detail: "Futures open interest up 2.0% since the last session; futures price up 0.38%." },
   trap: null, light: { color: "green", label: "Signals mostly agree", reasons: ["Price direction and big players agree."] },
   range: { low: 22150, high: 23100, spot: 22540, iv: 15, support: 22500, resistance: 23000, text: `${label} will most likely stay between 22,150 and 23,100 until expiry on 03 Nov (about a 2 in 3 chance).` },
-  expiry: { date: "2026-11-03", isToday: false, cycle: "weekly", text: "Weekly options expire 3 Nov" }, numbers: { pcr: 1.1 },
+  expiry: { date: "2026-11-03", isToday: false, cycle: "weekly", text: "Weekly options expire 3 Nov" }, numbers: { pcrs: { expiry: "2026-11-03", expiryText: "3 Nov 2026", time: NOW, clock: "14:48", items: [{ key: "all", label: "PCR (all strikes)", value: 1.1, text: "1.10" }, { key: "atm", label: "PCR (ATM ±2)", value: 1.3, text: "1.30" }, { key: "change", label: "PCR (change in OI)", value: null, text: "Not available" }] } },
   spot: { price: 22540.5, time: NOW, clock: "14:50:07", source: "Zerodha Kite Connect (stream)", closeDate: null },
   futures: { label: `${label} FUT NOV`, symbol: `${label}26NOVFUT`, price: 22601.25, expiry: "2026-11-24", expiryText: "Futures expire 24 Nov" }, ...overrides,
 });
@@ -203,7 +203,7 @@ test("the sector panel says when the weights were refitted", () => {
 test("the Commodity market shows commodities in the same cards", async () => {
   const keys = [["crudeoil", "CRUDE OIL"], ["naturalgas", "NATURAL GAS"], ["gold", "GOLD"], ["silver", "SILVER"], ["copper", "COPPER"], ["zinc", "ZINC"]];
   const commodity = payload({
-    cards: keys.map(([key, label]) => card(key, label, { range: null, numbers: { netLots: 600, pcr: null } })),
+    cards: keys.map(([key, label]) => card(key, label, { range: null, numbers: { netLots: 600, pcrs: null } })),
     calendar: Object.fromEntries(keys.map(([key]) => [key, [{ date: "2026-12-18", label: "Fri 18 Dec", thisWeek: false }]])),
     mustKnow: [{ level: "info", text: "US markets open at 20:00 IST; crude oil, gold and silver often move sharply then. MCX closes at 23:55." }],
     expiryToday: [], lastHour: false, market: "commodity",
@@ -232,4 +232,14 @@ test("B3: the options chip and the futures line each read their own contract's e
   expect(within(nifty).queryByText("Expires today")).not.toBeInTheDocument();
   const bank = screen.getByRole("article", { name: "BANKNIFTY summary" });
   expect(within(bank).getByText("Weekly options expire 3 Nov")).toBeInTheDocument();   // a normal day
+});
+
+test("B7: Index Analysis details name every PCR with its expiry and time", async () => {
+  await renderHome();
+  const nifty = screen.getByRole("article", { name: "NIFTY summary" });
+  fireEvent.click(within(nifty).getByRole("button", { name: /More details/ }));
+  expect(within(nifty).getByText("PCR (all strikes)").nextSibling).toHaveTextContent("1.10 (3 Nov 2026 expiry · 14:48 IST)");
+  expect(within(nifty).getByText("PCR (ATM ±2)").nextSibling).toHaveTextContent("1.30");
+  expect(within(nifty).getByText("PCR (change in OI)").nextSibling).toHaveTextContent("Not available");
+  expect(within(nifty).queryByText("Put-call ratio")).not.toBeInTheDocument();
 });

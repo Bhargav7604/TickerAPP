@@ -9,6 +9,7 @@ import { AdvanceDonut, BreadthColumns, DriverBars, IndexSpark } from "./marketGr
 import { GlobalCues } from "./globalCues";
 import { useSwitches } from "../switches";
 import { spotTime } from "../spot";
+import { pcrNote } from "../pcr";
 
 export { GLOBAL_GROUPS, globalQuotesUrl } from "./globalCues";
 
@@ -96,7 +97,7 @@ function Gauge({ score }) {
   </Box>;
 }
 
-function Mood({ mood, flat }) {
+function Mood({ mood, flat, pcrs }) {
   const legend = [[UP, `▲ ${mood.adv}`, "advancing"], [DOWN, `▼ ${mood.dec}`, "declining"], ["text.secondary", `${flat}`, "unchanged"]];
   return <>
     <Box sx={{ display: "flex", gap: 2, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -118,6 +119,7 @@ function Mood({ mood, flat }) {
     </Box>
     <Typography sx={{ mt: 1.5, fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "text.secondary" }}>What moves the score</Typography>
     <DriverBars parts={mood.parts} />
+    {pcrs && <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>NIFTY PCR (all strikes): {pcrNote(pcrs)}</Typography>}
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>Global cues are shown alongside; their moves are not scored because TradingView's widget does not share its numbers. GIFT Nifty is not available in the free widget.</Typography>
   </>;
 }
@@ -258,7 +260,7 @@ export default function MarketPage({ api }) {
         {INDEX_CARDS.map(key => snapshot.idx[key]).filter(ix => ix && Number.isFinite(ix.ltp)).map(ix => <IndexCard key={ix.key} ix={ix} />)}
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1.3fr)" }, gap: 1.5, mb: 1.5 }}>
-        <Panel title="Market mood" note="breadth · VIX · PCR · sector money">{mood && <Mood mood={mood} flat={Math.max(0, stocks.length - mood.adv - mood.dec)} />}</Panel>
+        <Panel title="Market mood" note="breadth · VIX · PCR · sector money">{mood && <Mood mood={mood} flat={Math.max(0, stocks.length - mood.adv - mood.dec)} pcrs={snapshot.pcrs} />}</Panel>
         {switches.globalPrices && <Panel title="Global cues" note="US closed overnight · Asia live · Europe from 13:30 IST"><GlobalCues height={{ xs: 520, md: 430 }} /></Panel>}
       </Box>
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) minmax(0, 1fr)" }, gap: 1.5, mb: 1.5 }}>

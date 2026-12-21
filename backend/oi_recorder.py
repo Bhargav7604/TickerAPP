@@ -16,7 +16,8 @@ from .equity import broker, catalogue
 from .instruments import OPTION_SPOT_INSTRUMENTS, resolve_spot_tokens
 from .logger import log
 from .market_contracts import MARKET_TZ, get_master_contract
-from .models import OptionOIBaseline, OptionOISnapshot
+from .models import OptionChainTotal, OptionOIBaseline, OptionOISnapshot
+from . import pcr
 
 OI_INTERVAL_MINUTES = 3
 STRIKES_EACH_SIDE = 15
@@ -159,9 +160,12 @@ def record_option_oi(now=None, client=None):
         selections = option_rows(today)
         spot_quotes = client.quote(*SPOT_KEYS.values())
         instruments = {}
+        chains = {}   # B7: every listed contract of each recorded expiry, for the whole-chain PCR totals
         for key, expiries in selections.items():
             spot = (spot_quotes.get(SPOT_KEYS[key]) or {}).get("last_price")
             for expiry, rows in expiries.items():
+                chains[(key, expiry)] = (spot, {f"{row.exchange}:{row.tradingsymbol}": (float(row.strike), row.instrument_type)
+                                                for row in rows.itertuples()})
                 recorded = OptionOISnapshot.objects.filter(
                     index_key=key, expiry=expiry, bucket_time__gte=dt.datetime.combine(today, dt.time.min),
                 ).values_list("strike", flat=True).distinct()
@@ -169,7 +173,17 @@ def record_option_oi(now=None, client=None):
                 for _, row in rows[rows["strike"].astype(float).isin(strikes)].iterrows():
                     instruments[f"{row['exchange']}:{row['tradingsymbol']}"] = (
                         key, expiry, float(row["strike"]), row["instrument_type"], int(row["instrument_token"]), spot)
-        quotes = quote_all(client, list(instruments))
+        every = {name for _, listed in chains.values() for name in listed}
+        quotes = quote_all(client, list(dict.fromkeys([*instruments, *every])))
+        totals = []
+        for (key, expiry), (spot, listed) in chains.items():
+            found = {name: float(quotes[name]["oi"]) for name in listed if quotes.get(name) and quotes[name].get("oi") is not None}
+            totals.append(OptionChainTotal(index_key=key, expiry=expiry, bucket_time=bucket, underlying=spot,
+                                           **pcr.chain_totals(listed, found, spot)))
+        OptionChainTotal.objects.bulk_create(
+            totals, update_conflicts=True, unique_fields=["index_key", "expiry", "bucket_time"],
+            update_fields=["underlying", "call_oi", "put_oi", "call_listed", "put_listed", "call_quoted", "put_quoted",
+                           "atm_strike", "atm_call_oi", "atm_put_oi"])
         snapshots = []
         for name, (key, expiry, strike, option_type, _, spot) in instruments.items():
             quote = quotes.get(name)
@@ -187,6 +201,7 @@ def record_option_oi(now=None, client=None):
         if bucket.time() == MARKET_OPEN:
             OptionOISnapshot.objects.filter(bucket_time__lt=bucket - dt.timedelta(days=RETENTION_DAYS)).delete()
             OptionOIBaseline.objects.filter(trade_date__lt=today - dt.timedelta(days=RETENTION_DAYS)).delete()
+            OptionChainTotal.objects.filter(bucket_time__lt=bucket - dt.timedelta(days=RETENTION_DAYS)).delete()
         return len(snapshots)
     except TokenException as exc:
         log(f"Kite TokenException in OI recorder: {exc}", "ERROR")

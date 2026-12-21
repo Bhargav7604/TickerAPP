@@ -33,13 +33,16 @@ function makeApi() {
 function chainData() {
   return {
       rows: [
-        { strike: 22550, call: side(500000, 20000, 5, "Long Build-up"), put: side(900000, -1000, -3, "Long Unwinding"), pcr: 1.8 },
-        { strike: 22600, call: side(800000, 50000, -4, "Short Build-up"), put: side(700000, 30000, 6, "Long Build-up"), pcr: 0.88 },
+        { strike: 22550, call: side(500000, 20000, 5, "Long Build-up"), put: side(900000, -1000, -3, "Long Unwinding") },
+        { strike: 22600, call: side(800000, 50000, -4, "Short Build-up"), put: side(700000, 30000, 6, "Long Build-up") },
       ],
       underlying: 22603, atm: 22600, bucketTime: T0, baseline: "previous close", window: 15, windowFrom: T0 - 900, marketOpen: true,
       expiry: "2026-10-27", range: "atm", totalStrikes: 165, maxPain: 22550, atmIv: 14.2,
+      pcrs: { expiry: "2026-10-27", expiryText: "27 Oct 2026", time: T0, clock: "10:42", items: [
+        { key: "all", label: "PCR (all strikes)", value: 1.04, text: "1.04" }, { key: "atm", label: "PCR (ATM ±2)", value: 1.23, text: "1.23" },
+        { key: "change", label: "PCR (change in OI)", value: null, text: "Not available" }] },
       windowStatus: { ready: true, minutesRecorded: 15, snapshots: 40 }, windowTotals: { callOiChange: 7000, putOiChange: 2900 },
-      totals: { callOi: 1300000, putOi: 1600000, callOiChange: 70000, putOiChange: 29000, pcr: 1.23 }, maxCallOiStrike: 22600, maxPutOiStrike: 22550, message: "" };
+      totals: { callOi: 1300000, putOi: 1600000, callOiChange: 70000, putOiChange: 29000 }, maxCallOiStrike: 22600, maxPutOiStrike: 22550, message: "" };
 }
 
 async function renderPage(api = makeApi()) {
@@ -173,4 +176,16 @@ test("the Stock F&O tab shows stock futures build-up without the option controls
   expect(screen.queryByLabelText("Symbol")).not.toBeInTheDocument();
   expect(api.liveChain).not.toHaveBeenCalled();
   expect(api.trend.mock.calls.length).toBe(calls);
+});
+
+test("B7: the option chain names every PCR and shows the expiry and time with each", async () => {
+  await renderPage();
+  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  const summary = screen.getByRole("region", { name: "Option chain summary" });
+  [["PCR (all strikes)", "1.04"], ["PCR (ATM ±2)", "1.23"], ["PCR (change in OI)", "Not available"]].forEach(([label, value]) => {
+    const stat = within(summary).getByText(label).closest(".oi-stat");
+    expect(stat).toHaveTextContent(value);
+    expect(stat).toHaveTextContent("27 Oct 2026 expiry · 10:42 IST");
+  });
+  expect(within(summary).queryByText("PCR (OI)")).not.toBeInTheDocument();
 });

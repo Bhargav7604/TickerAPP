@@ -13,7 +13,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .market_calendar import is_trading_day
-from . import price_store, switches
+from . import pcr, price_store, switches
 from .equity import broker, catalogue
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
 from .live_cache import read_feed, remember, safe_get, safe_set
@@ -343,8 +343,8 @@ def card(key, now, contracts, calendar, danger_notes, feed):
         "range": expected_range(key, chain, oi_expiry, now) if oi_expiry else None,
         "expiryLevel": expiry_close_level(chain.get("rows", []), chain.get("underlying")) if chain else None,
         "expiry": options_expiry(expiries, now.date()),
-        "numbers": {"netLots": net_lots, "oi": oi_row and {k: oi_row[k] for k in ("callOiChange", "putOiChange", "diff", "strength", "changePcr")},
-                    "pcr": chain and chain.get("totals", {}).get("pcr")},
+        "numbers": {"netLots": net_lots, "oi": oi_row and {k: oi_row[k] for k in ("callOiChange", "putOiChange", "diff", "strength")},
+                    "pcrs": pcr.reading_set(key, oi_expiry)},   # B7: the three named PCRs, nearest expiry, with time
     }
 
 

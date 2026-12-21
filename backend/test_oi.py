@@ -83,7 +83,8 @@ class OIAnalysisTests(TestCase):
         self.assertEqual((middle["callOiChange"], middle["putOiChange"], middle["diff"]), (2100, 1200, -900))
         self.assertEqual(middle["strength"], -43)
         self.assertEqual(middle["dayBreak"], {"type": "DHB", "level": 22600})
-        self.assertEqual((latest["diff"], latest["sentiment"], latest["changePcr"]), (2400, "Bullish", 2.0))
+        self.assertEqual((latest["diff"], latest["sentiment"]), (2400, "Bullish"))
+        self.assertIsNone(latest["changePcr"])   # B7: whole-chain PCR (change in OI) only; no chain totals saved here
         self.assertEqual(latest["dayBreak"], {"type": "DLB", "level": 22600})
         self.assertEqual(latest["diffChange"], 3300)
         self.assertEqual([row["time"] for row in data["series"]], sorted(row["time"] for row in data["rows"]))
@@ -98,8 +99,10 @@ class OIAnalysisTests(TestCase):
         self.assertEqual(row["call"]["oiChange"], 800)
         self.assertEqual(row["call"]["buildup"], "Long Build-up")
         self.assertEqual(row["put"]["ltpChange"], 0)
-        self.assertEqual(row["pcr"], 1.5)
-        self.assertEqual(data["totals"]["pcr"], 1.5)
+        # B7: no PCR from the strikes on screen; the three named PCRs come from the whole chain.
+        self.assertNotIn("pcr", row)
+        self.assertNotIn("pcr", data["totals"])
+        self.assertEqual([item["label"] for item in data["pcrs"]["items"]], ["PCR (all strikes)", "PCR (ATM ±2)", "PCR (change in OI)"])
         self.assertIsNotNone(row["call"]["iv"])
 
     def test_chain_adds_oi_change_over_the_chosen_window(self):
@@ -194,6 +197,10 @@ class OIRecorderTests(TestCase):
         self.assertGreaterEqual(live.oi, 1000)  # the live quote is kept, not overwritten by history
         filled = OptionOISnapshot.objects.filter(bucket_time=dt.datetime(2026, 10, 22, 9, 30)).first()
         self.assertEqual((filled.oi, filled.ltp, filled.prev_close, filled.underlying), (950, 41, 40, 22600))
+        # B7: the whole chain (every listed contract) is totalled each run for the named PCRs.
+        from .models import OptionChainTotal
+        total = OptionChainTotal.objects.get(bucket_time=dt.datetime(2026, 10, 22, 10, 3))
+        self.assertEqual((total.call_listed, total.put_listed, total.complete, total.atm_strike), (25, 25, True, 22600))
 
     def test_complete_instruments_are_not_fetched_again(self):
         client = FakeKite()
