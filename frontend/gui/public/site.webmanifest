@@ -23,5 +23,8 @@
   "background_color": "#0F1B33",
   "display": "standalone",
   "start_url": "/",
-  "description": "The calm, all-in-one intraday terminal."
+  "description": "The calm, all-in-one intraday terminal.",
+  "id": "/",
+  "scope": "/",
+  "orientation": "any"
 }
