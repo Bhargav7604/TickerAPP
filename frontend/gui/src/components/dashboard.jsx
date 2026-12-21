@@ -23,7 +23,7 @@ const STRIKE_STEP_BY_INDEX = {
   banknifty: 100,
   sensex: 100
 };
-const MARKET_LAYOUT_KEY = "utraders-market-layout";
+const MARKET_LAYOUT_KEY = "samatryx-market-layout";
 const readMarketLayout = () => {
   try {
     const stored = localStorage.getItem(MARKET_LAYOUT_KEY);

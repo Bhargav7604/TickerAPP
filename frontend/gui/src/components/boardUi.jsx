@@ -9,7 +9,7 @@ import { DataBadge, useBadge } from "./dataBadge";
 export const UP = "success.main";
 export const DOWN = "error.main";
 export const toneColor = value => Number.isFinite(value) && value !== 0 ? (value > 0 ? UP : DOWN) : "text.secondary";
-const FILTER_KEY = "utraders-board-filter";
+const FILTER_KEY = "samatryx-board-filter";
 
 const readFilter = () => {
   try {

@@ -6,6 +6,9 @@ import reportWebVitals from './reportWebVitals';
 import { ThemeProvider } from './theme';
 import '@fontsource-variable/plus-jakarta-sans';
 import '@fontsource-variable/jetbrains-mono';
+import { migrateStorageKeys } from './storageKeys';
+
+migrateStorageKeys();   // C9: before any screen reads its saved settings
 
 // Sample data is compiled in only for explicitly enabled local design builds.
 const Root = process.env.REACT_APP_DESIGN_PREVIEW === 'true'

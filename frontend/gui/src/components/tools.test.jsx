@@ -112,7 +112,7 @@ test("the watchlist adds known symbols, rejects others and remembers changes", a
   fireEvent.click(screen.getByRole("button", { name: "Add" }));
   expect(within(list).getByRole("button", { name: "WIPRO" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Remove SBIN" }));
-  expect(JSON.parse(localStorage.getItem("utraders-board-watch"))).toEqual(["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "WIPRO"]);
+  expect(JSON.parse(localStorage.getItem("samatryx-board-watch"))).toEqual(["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "WIPRO"]);
 });
 
 test("B10: the charges calculator uses only the admin rates and says so when they are missing", async () => {

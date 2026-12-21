@@ -5,7 +5,7 @@ import { withArrow } from "./trend";
 export const MARKETS = [["india", "Indian market"], ["commodity", "Commodity"]];
 export const COMMODITY_KEYS = [["crudeoil", "Crude Oil"], ["naturalgas", "Natural Gas"], ["gold", "Gold"], ["silver", "Silver"], ["copper", "Copper"], ["zinc", "Zinc"]];
 export const MONTHS = [["current", "Current"], ["next", "Next"], ["far", "Far"]];
-const MARKET_KEY = "utraders-market";
+const MARKET_KEY = "samatryx-market";
 
 export const readMarket = () => { try { return localStorage.getItem(MARKET_KEY) === "commodity" ? "commodity" : "india"; } catch { return "india"; } };
 export const saveMarket = market => { try { localStorage.setItem(MARKET_KEY, market); } catch { /* storage unavailable */ } };

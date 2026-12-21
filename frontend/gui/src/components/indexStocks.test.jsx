@@ -30,7 +30,7 @@ function payload(overrides = {}) {
 }
 
 async function setup(load = jest.fn(async () => payload())) {
-  localStorage.setItem("utraders-index-stocks", "banknifty");
+  localStorage.setItem("samatryx-index-stocks", "banknifty");
   await act(async () => { render(<IndexStocks api={{ load }} />); });
   return load;
 }
@@ -86,7 +86,7 @@ test("switching index reloads and remembers the choice", async () => {
   const load = await setup();
   await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "SENSEX" })); });
   expect(load).toHaveBeenLastCalledWith("sensex", expect.anything());
-  expect(localStorage.getItem("utraders-index-stocks")).toBe("sensex");
+  expect(localStorage.getItem("samatryx-index-stocks")).toBe("sensex");
 });
 
 test("explains when prices are not available", async () => {
@@ -108,7 +108,7 @@ test("the breadth chart switches between gauge, movers and sectors and remembers
   expect(within(chart).getAllByRole("button", { name: /open the stock$/ }).map(button => button.getAttribute("aria-label")))
     .toEqual(["HDFCBANK +1.20%, open the stock", "ICICIBANK +0.80%, open the stock", "AXISBANK +0.30%, open the stock",
       "PNB 0.00%, open the stock", "SBIN -0.90%, open the stock", "CANBK -1.60%, open the stock"]);
-  expect(localStorage.getItem("utraders-breadth-chart")).toBe("movers");
+  expect(localStorage.getItem("samatryx-breadth-chart")).toBe("movers");
 
   fireEvent.click(within(chart).getByRole("button", { name: "SBIN -0.90%, open the stock" }));
   const losers = screen.getByRole("region", { name: "Losers" });

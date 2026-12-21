@@ -14,7 +14,7 @@ import { pcrNote } from "../pcr";
 export { GLOBAL_GROUPS, globalQuotesUrl } from "./globalCues";
 
 const INDEX_CARDS = ["NIFTY", "SENSEX", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "NIFTY500", "INDIAVIX"];
-const FLOW_SECTOR_KEY = "utraders-flow-sector";
+const FLOW_SECTOR_KEY = "samatryx-flow-sector";
 /** Green-to-red background for a % move, readable in both themes. */
 export const heat = pc => {
   if (!Number.isFinite(pc)) return "action.hover";

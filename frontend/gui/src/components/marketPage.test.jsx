@@ -66,7 +66,7 @@ test("index cards, mood, global cues, heatmaps, movers and breadth", async () =>
 test("a sector tile traces its money on the Money Flow page", async () => {
   await renderMarket();
   fireEvent.click(within(screen.getByRole("region", { name: "Sector heatmap" })).getByText("Realty").closest("button"));
-  expect(sessionStorage.getItem("utraders-flow-sector")).toBe("Realty");
+  expect(sessionStorage.getItem("samatryx-flow-sector")).toBe("Realty");
   expect(window.location.hash).toBe("#money-flow");
 });
 

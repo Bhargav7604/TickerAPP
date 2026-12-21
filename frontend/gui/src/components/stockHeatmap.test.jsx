@@ -76,9 +76,9 @@ test("NIFTY 500 is heatmap only, and a heatmap stock opens in the details view",
 
   await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "SENSEX" })); });
   expect(api.heatmap).toHaveBeenLastCalledWith("sensex", expect.anything());
-  expect(localStorage.getItem("utraders-index-stocks-view")).toBe("heatmap");
+  expect(localStorage.getItem("samatryx-index-stocks-view")).toBe("heatmap");
   fireEvent.click(byTitle(document, "INFY -1.31%"));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Open details" })); });
   expect(api.load).toHaveBeenLastCalledWith("sensex", expect.anything());
-  expect(localStorage.getItem("utraders-index-stocks-view")).toBe("details");
+  expect(localStorage.getItem("samatryx-index-stocks-view")).toBe("details");
 });

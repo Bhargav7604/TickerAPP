@@ -8,7 +8,7 @@ import StockDrawer from "./stockDrawer";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 import { arrow, withArrow } from "../trend";
 
-const LOCK_KEY = "utraders-flow-sector";
+const LOCK_KEY = "samatryx-flow-sector";
 const STRONG_CAP = 14;
 const LOG_CAP = 80;
 const SERIES_CAP = 500;

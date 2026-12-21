@@ -54,16 +54,16 @@ test("each chart's candle size can change and is remembered", async () => {
   const crude = screen.getByRole("region", { name: "Crude Oil" });
   await act(async () => { fireEvent.click(within(crude).getByRole("button", { name: "15m" })); });
   expect(api.candles).toHaveBeenLastCalledWith("crude-oil", "15minute", expect.anything());
-  expect(JSON.parse(localStorage.getItem("utraders-dashboard-intervals"))).toEqual({ "crude-oil": "15minute" });
+  expect(JSON.parse(localStorage.getItem("samatryx-dashboard-intervals"))).toEqual({ "crude-oil": "15minute" });
 });
 
 test("a saved order is used, and Reset order goes back to the default", async () => {
-  localStorage.setItem("utraders-dashboard-order", JSON.stringify(["usd-inr", "crude-oil", "gold", "usd-inr"]));
+  localStorage.setItem("samatryx-dashboard-order", JSON.stringify(["usd-inr", "crude-oil", "gold", "usd-inr"]));
   await setup();
   expect(shownOrder()).toEqual(["USD / INR", "Crude Oil", "Dow Futures", "Nifty 50 Futures", "Bank Nifty", "India VIX"]);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reset order" })); });
   expect(shownOrder()).toEqual(["Dow Futures", "Nifty 50 Futures", "Bank Nifty", "India VIX", "Crude Oil", "USD / INR"]);
-  expect(JSON.parse(localStorage.getItem("utraders-dashboard-order"))).toEqual(DEFAULT_ORDER);
+  expect(JSON.parse(localStorage.getItem("samatryx-dashboard-order"))).toEqual(DEFAULT_ORDER);
   expect(screen.getByRole("button", { name: "Reset order" })).toBeDisabled();
 });
 

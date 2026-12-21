@@ -24,7 +24,7 @@ const IDLE_MS = 60000;
 const RETRY_MS = 15000;
 const WATCH_LIVE_MS = 30000;
 const WATCH_IDLE_MS = 300000;
-const PREFS_KEY = "utraders-straddle-chart";
+const PREFS_KEY = "samatryx-straddle-chart";
 const DEFAULT_PANELS = ["nifty", "banknifty", "sensex", "finnifty"];
 const DEFAULTS = { panels: DEFAULT_PANELS, interval: 1, chartType: "line", view: "both", charts: 1, series: DEFAULT_SERIES, strangles: [] };
 const SERIES_COLOR = Object.fromEntries(SERIES.map(([key, , color]) => [key, color]));

@@ -59,7 +59,7 @@ test("the watch strip lists all six indices and switches the main chart", async 
   expect(api.expiries).toHaveBeenLastCalledWith("bankex", expect.anything());
   expect(api.load).toHaveBeenLastCalledWith("bankex", "2026-11-24", "", expect.anything());
   expect(screen.getByRole("region", { name: "BANKEX straddle" })).toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem("utraders-straddle-chart")).panels[0]).toBe("bankex");
+  expect(JSON.parse(localStorage.getItem("samatryx-straddle-chart")).panels[0]).toBe("bankex");
 });
 
 test("stats, three expiries and the strike table with ATM and the lowest straddle", async () => {
@@ -109,7 +109,7 @@ test("series toggles, intervals, candles, layouts and multiple charts", async ()
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "4" })); });
   await act(async () => { jest.advanceTimersByTime(0); });
   expect(["NIFTY", "BANKNIFTY", "SENSEX", "FINNIFTY"].map(label => screen.getByRole("region", { name: `${label} straddle` }))).toHaveLength(4);
-  expect(JSON.parse(localStorage.getItem("utraders-straddle-chart"))).toMatchObject({ interval: 5, chartType: "candle", view: "chart", charts: 4 });
+  expect(JSON.parse(localStorage.getItem("samatryx-straddle-chart"))).toMatchObject({ interval: 5, chartType: "candle", view: "chart", charts: 4 });
 }, 15000);   // four charts render here: slow when every suite runs in parallel
 
 test("chart tools zoom and reset, and ATM shifts are marked", async () => {

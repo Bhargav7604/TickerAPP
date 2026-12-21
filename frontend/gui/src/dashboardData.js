@@ -10,8 +10,8 @@ export const DEFAULT_ORDER = DASHBOARD_CHARTS.map(chart => chart.id);
 // A1: the Dow chart is a global price (TradingView) and crude oil is MCX; each leaves with its switch.
 export const chartOn = (id, switches) => (id === "dow" ? switches.globalPrices : id === "crude-oil" ? switches.mcx : true);
 export const CANDLE_SIZES = [["minute", "1m"], ["5minute", "5m"], ["15minute", "15m"], ["60minute", "1h"], ["day", "1D"]];
-const ORDER_KEY = "utraders-dashboard-order";
-const SIZES_KEY = "utraders-dashboard-intervals";
+const ORDER_KEY = "samatryx-dashboard-order";
+const SIZES_KEY = "samatryx-dashboard-intervals";
 
 export function makeDashboardApi(request) {
   async function get(route, signal) {

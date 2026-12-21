@@ -160,10 +160,10 @@ test("build-up window and strike range change the chain and are remembered", asy
   expect(within(table).getAllByText("Build-up 1h")).toHaveLength(2);
   expect(screen.getByText(/build-up window 1h is warming — 21 of 60 min recorded today \(8 snapshots\)/)).toBeInTheDocument();
   expect(within(screen.getByRole("region", { name: "Option chain summary" })).getByText("warming")).toBeInTheDocument();
-  expect(localStorage.getItem("utraders-oi-change-window")).toBe("60");
+  expect(localStorage.getItem("samatryx-oi-change-window")).toBe("60");
   await act(async () => { fireEvent.click(within(screen.getByRole("group", { name: "Strikes shown" })).getByRole("button", { name: "Whole chain" })); });
   expect(api.liveChain).toHaveBeenLastCalledWith("nifty", "2026-10-27", 60, "all", expect.anything());
-  expect(localStorage.getItem("utraders-oi-strike-range")).toBe("all");
+  expect(localStorage.getItem("samatryx-oi-strike-range")).toBe("all");
 });
 
 test("the Stock F&O tab shows stock futures build-up without the option controls", async () => {

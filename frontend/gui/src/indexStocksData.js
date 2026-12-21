@@ -2,8 +2,8 @@ import { withArrow } from "./trend";
 
 export const STOCK_INDEXES = [["nifty", "NIFTY 50"], ["banknifty", "BANK NIFTY"], ["sensex", "SENSEX"]];
 export const HEATMAP_INDEXES = [...STOCK_INDEXES, ["nifty500", "NIFTY 500"]];
-const INDEX_KEY = "utraders-index-stocks";
-const VIEW_KEY = "utraders-index-stocks-view";
+const INDEX_KEY = "samatryx-index-stocks";
+const VIEW_KEY = "samatryx-index-stocks-view";
 
 export function makeIndexStocksApi(request) {
   return {

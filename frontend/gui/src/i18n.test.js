@@ -7,7 +7,7 @@ const card = { key: "nifty", label: "NIFTY", price: 22540.5, direction: { label:
 
 test("A5: English only until translations of the new wording are approved", () => {
   expect(ENGLISH_ONLY).toBe(true);
-  localStorage.setItem("utraders-language", "hi");
+  localStorage.setItem("samatryx-language", "hi");
   expect(readLanguage()).toBe("en");
   expect(translate("Going up", "hi")).toBe("Going up");
   expect(translate("SENSEX options expire tomorrow.", "kn")).toBe("SENSEX options expire tomorrow.");

@@ -42,7 +42,7 @@ export const BUILDUP_SHORT = { "Long Build-up": "LB", "Short Build-up": "SB", "L
 
 // Short-term OI change windows; OI is recorded every three minutes, so these are its multiples.
 export const OI_CHANGE_WINDOWS = [[3, "3m"], [6, "6m"], [15, "15m"], [30, "30m"], [60, "1h"]];
-const WINDOW_KEY = "utraders-oi-change-window";
+const WINDOW_KEY = "samatryx-oi-change-window";
 export const readChangeWindow = () => {
   try { const value = Number(localStorage.getItem(WINDOW_KEY)); return OI_CHANGE_WINDOWS.some(([minutes]) => minutes === value) ? value : 15; }
   catch { return 15; }
@@ -61,7 +61,7 @@ export const shortOi = value => {
 
 export const signedShortOi = value => finite(value) ? withArrow(value, `${value > 0 ? "+" : ""}${shortOi(value)}`, 0) : "--";
 export const STRIKE_RANGES = [["atm", "ATM ±15"], ["all", "Whole chain"]];
-const RANGE_KEY = "utraders-oi-strike-range";
+const RANGE_KEY = "samatryx-oi-strike-range";
 export const readStrikeRange = () => { try { return localStorage.getItem(RANGE_KEY) === "all" ? "all" : "atm"; } catch { return "atm"; } };
 export const saveStrikeRange = range => { try { localStorage.setItem(RANGE_KEY, range); } catch { /* storage unavailable */ } };
 

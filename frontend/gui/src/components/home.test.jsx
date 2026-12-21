@@ -95,7 +95,7 @@ test("card details open on request and the market desk is always on the page", a
 });
 
 test("A5: English only, so no language picker; Voice Ask and Share use the exact words", async () => {
-  localStorage.setItem("utraders-language", "hi");
+  localStorage.setItem("samatryx-language", "hi");
   await renderHome(payload({ expiryToday: [], lastHour: false }));
   expect(screen.queryByRole("group", { name: "Language" })).not.toBeInTheDocument();
   expect(screen.queryByText("हिन्दी")).not.toBeInTheDocument();

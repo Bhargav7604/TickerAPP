@@ -1,7 +1,7 @@
 // English, Hindi, Kannada and Telugu for the trader-facing summaries. The server writes English;
 // known sentences are translated here so a trader can switch language instantly.
 export const LANGUAGES = [["en", "English", "en-IN"], ["hi", "हिन्दी", "hi-IN"], ["kn", "ಕನ್ನಡ", "kn-IN"], ["te", "తెలుగు", "te-IN"]];
-export const LANGUAGE_KEY = "utraders-language";
+export const LANGUAGE_KEY = "samatryx-language";
 // Instructions v1.0, A5: English only until translations of the new wording are approved. The tables stay for later.
 export const ENGLISH_ONLY = true;
 

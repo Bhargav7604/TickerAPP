@@ -6,7 +6,7 @@ import { BoardMessage, DOWN, Dots, FilterBar, NameButton, Panel, Pct, StatusChip
 import StockDrawer from "./stockDrawer";
 import { PageShell, StickyHead, mono } from "../ui/Glass";
 
-const SETTINGS_KEY = "utraders-scanner";
+const SETTINGS_KEY = "samatryx-scanner";
 const DEFAULTS = { side: "both", minPct: 80, bars: 3, volume: false, liquidOnly: true };
 const SHOWN = 30;
 const LEVEL_INDICES = ["NIFTY", "BANKNIFTY", "SENSEX"];

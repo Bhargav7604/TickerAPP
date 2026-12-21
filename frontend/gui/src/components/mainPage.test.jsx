@@ -21,7 +21,7 @@ jest.mock("./tools", () => ({ __esModule: true, default: ({ api }) => <h1>Tools 
 jest.mock("./marketHolidays", () => ({ __esModule: true, default: () => <h1>Market Holidays page</h1> }));
 jest.mock("./news", () => ({ __esModule: true, default: ({ api, boardApi }) => <h1>News / {api.name} / {boardApi.name}</h1> }));
 
-afterEach(() => { window.history.replaceState(null, "", "/"); localStorage.removeItem("utraders-market"); });
+afterEach(() => { window.history.replaceState(null, "", "/"); localStorage.removeItem("samatryx-market"); });
 
 const openMenu = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Open menu" }));
@@ -144,7 +144,7 @@ test("Index Stocks opens from the menu and from an Index Analysis card with that
   fireEvent.click(screen.getByRole("button", { name: "See SENSEX stocks" }));
   expect(await screen.findByRole("heading", { name: "Index Stocks / constituents" })).toBeInTheDocument();
   expect(window.location.hash).toBe("#index-stocks");
-  expect(localStorage.getItem("utraders-index-stocks")).toBe("sensex");
+  expect(localStorage.getItem("samatryx-index-stocks")).toBe("sensex");
   expect(within(screen.getByRole("navigation", { name: "Mobile section navigation" })).getByRole("button", { name: "More pages" })).toHaveAttribute("aria-current", "page");
   expect((await openMenu()).getByRole("button", { name: "Index Stocks" })).toHaveAttribute("aria-current", "page");
 });
@@ -191,7 +191,7 @@ test("the market switch at the top shows only commodity pages and remembers the 
   expect(screen.queryByRole("button", { name: "See SENSEX stocks" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Load cards" }));
   expect(commodityApi.decision).toHaveBeenCalled();
-  expect(localStorage.getItem("utraders-market")).toBe("commodity");
+  expect(localStorage.getItem("samatryx-market")).toBe("commodity");
   // Only the pages that apply to commodities stay in the menu and on the phone bar.
   const commodityMenu = await openMenu();
   expect(commodityMenu.getAllByRole("button").map(item => item.getAttribute("aria-label"))).toEqual(["Home", "Live Charts", "Tools", "Market Holidays", "News", "My Trading", "Settings"]);
@@ -204,7 +204,7 @@ test("the market switch at the top shows only commodity pages and remembers the 
   expect(screen.getByText("Market: commodity")).toBeInTheDocument();
   chooseMarket("Indian market");
   expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
-  expect(localStorage.getItem("utraders-market")).toBe("india");
+  expect(localStorage.getItem("samatryx-market")).toBe("india");
 });
 
 test("choosing Commodity on an Indian page goes Home, and an Indian link brings the Indian market back", async () => {
@@ -220,5 +220,5 @@ test("choosing Commodity on an Indian page goes Home, and an Indian link brings 
   });
   expect(await screen.findByRole("heading", { name: "Equity / stocks" })).toBeInTheDocument();
   expect(within(screen.getByRole("navigation", { name: "Market" })).getByRole("button", { name: "Indian market" })).toHaveAttribute("aria-pressed", "true");
-  expect(localStorage.getItem("utraders-market")).toBe("india");
+  expect(localStorage.getItem("samatryx-market")).toBe("india");
 });

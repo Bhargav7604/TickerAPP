@@ -81,7 +81,7 @@ test("the segment filter narrows the board and is remembered", async () => {
   expect(breadth.queryByText("Mid cap")).not.toBeInTheDocument();
   expect(screen.getByRole("region", { name: "What the board sees" })).toHaveTextContent("Viewing Sensex 30:");
   expect(screen.getByRole("region", { name: "Signal log" })).toHaveTextContent("view switched to Sensex 30");
-  expect(JSON.parse(localStorage.getItem("utraders-board-filter"))).toEqual({ segment: "sx", cap: "all" });
+  expect(JSON.parse(localStorage.getItem("samatryx-board-filter"))).toEqual({ segment: "sx", cap: "all" });
 });
 
 test("who moves the index switches between NIFTY and SENSEX", async () => {
@@ -124,10 +124,10 @@ test("the sector smart-money table shows verdicts and locks a sector on the boar
 });
 
 test("a sector sent from the Market page is traced once", async () => {
-  sessionStorage.setItem("utraders-flow-sector", "IT");
+  sessionStorage.setItem("samatryx-flow-sector", "IT");
   await renderPage();
   expect(screen.getByText("Tracing IT")).toBeInTheDocument();
-  expect(sessionStorage.getItem("utraders-flow-sector")).toBeNull();
+  expect(sessionStorage.getItem("samatryx-flow-sector")).toBeNull();
   const it = within(screen.getByRole("region", { name: "Sectors" })).getAllByRole("button").find(b => b.dataset.sectorRow === "IT");
   expect(it).toHaveAttribute("aria-pressed", "true");
 });

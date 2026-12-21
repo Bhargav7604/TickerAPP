@@ -5,7 +5,7 @@ import { makeDesignData, PREVIEW_TIME } from "../designFixtures";
 
 // Swing alerts are off by default (A6); most tests here cover how the tab behaves when an admin turns them on.
 beforeEach(() => act(() => setSwitches({ swingAlerts: true })));
-afterEach(() => { localStorage.removeItem("utraders-market-layout"); act(() => setSwitches(DEFAULT_SWITCHES)); });
+afterEach(() => { localStorage.removeItem("samatryx-market-layout"); act(() => setSwitches(DEFAULT_SWITCHES)); });
 
 const setup = extra => {
   const props = { ...makeDesignData(), handleContractMonthChange: jest.fn(), handleDashboardRefresh: jest.fn(), ...extra };
@@ -182,11 +182,11 @@ test("the chart switches between candles, line, area and columns and remembers t
   expect(svg().querySelector('path[fill^="url("]')).not.toBeNull();
   fireEvent.click(within(types).getByRole("button", { name: "Line" }));
   expect(svg().querySelectorAll("rect")).toHaveLength(0);
-  expect(localStorage.getItem("utraders-chart-type")).toBe("line");
+  expect(localStorage.getItem("samatryx-chart-type")).toBe("line");
 });
 
 test("candles come from the broker when available and only for the charted contract", async () => {
-  localStorage.setItem("utraders-chart-type", "candles");
+  localStorage.setItem("samatryx-chart-type", "candles");
   const start = new Date("2026-10-09T14:00:00+05:30").getTime() / 1000;
   const candle = (index, open, close) => ({ time: start + index * 300, open, high: Math.max(open, close) + 10, low: Math.min(open, close) - 10, close, volume: 5 });
   const loadCandles = jest.fn(async () => ({ type: "success", symbol: "NIFTY26OCTFUT", candles: [candle(0, 25150, 25180), candle(1, 25180, 25170)] }));
@@ -223,7 +223,7 @@ test("Market overview switches between cards, rows and columns and remembers the
   const vwap = within(byMetric).getByRole("rowheader", { name: "Away from VWAP (pts)" }).closest("tr");
   expect(within(vwap).getAllByRole("cell")).toHaveLength(3);
   expect(within(byMetric).getByRole("button", { name: "Chart sensex" })).toHaveAttribute("aria-pressed", "true");
-  expect(localStorage.getItem("utraders-market-layout")).toBe("columns");
+  expect(localStorage.getItem("samatryx-market-layout")).toBe("columns");
 
   unmount();
   render(<Dashboard {...props} />);

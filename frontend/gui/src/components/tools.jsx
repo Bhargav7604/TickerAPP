@@ -8,7 +8,7 @@ import { PageShell, StickyHead, mono } from "../ui/Glass";
 import { upcomingHolidays } from "../holidayData";
 import { formatDate, formatWeekdayDate } from "../dates";
 
-const WATCH_KEY = "utraders-board-watch";
+const WATCH_KEY = "samatryx-board-watch";
 const DEFAULT_WATCH = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS", "SBIN"];
 const RISK_FREE = 0.065;
 

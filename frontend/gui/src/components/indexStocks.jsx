@@ -39,7 +39,7 @@ const lastPrices = data => new Map([...data.stocks.map(stock => [stock.symbol, s
 const tickClass = tick => tick ? ` ix-tick-${tick}` : "";
 
 const CHARTS = [["gauge", "Gauge"], ["movers", "Movers"], ["sectors", "Sectors"]];
-const CHART_KEY = "utraders-breadth-chart";
+const CHART_KEY = "samatryx-breadth-chart";
 const readChart = () => { try { return CHARTS.some(([key]) => key === localStorage.getItem(CHART_KEY)) ? localStorage.getItem(CHART_KEY) : "gauge"; } catch { return "gauge"; } };
 const saveChart = chart => { try { localStorage.setItem(CHART_KEY, chart); } catch { /* storage unavailable */ } };
 const BAR_LIMIT = 10;

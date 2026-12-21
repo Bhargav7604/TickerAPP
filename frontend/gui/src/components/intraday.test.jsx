@@ -83,11 +83,11 @@ test("the scanner lists stocks, refetches on a new bar size and remembers its se
   await act(async () => { fireEvent.change(screen.getByLabelText("Bars"), { target: { value: "5" } }); });
   expect(api.scanner).toHaveBeenLastCalledWith(5, expect.anything());
   expect(screen.getByText(/5-min bars/)).toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem("utraders-scanner"))).toEqual({ side: "up", minPct: 80, bars: 5, volume: false, liquidOnly: true });
+  expect(JSON.parse(localStorage.getItem("samatryx-scanner"))).toEqual({ side: "up", minPct: 80, bars: 5, volume: false, liquidOnly: true });
 });
 
 test("a saved Long choice from before the rename opens as Up", async () => {
-  localStorage.setItem("utraders-scanner", JSON.stringify({ side: "long" }));
+  localStorage.setItem("samatryx-scanner", JSON.stringify({ side: "long" }));
   await renderPage();
   expect(screen.getByLabelText("Side")).toHaveValue("up");
 });

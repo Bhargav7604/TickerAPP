@@ -15,7 +15,7 @@ jest.mock("lightweight-charts", () => ({ createChart: jest.fn(), LineSeries: "li
 afterEach(() => { act(() => setSwitches(DEFAULT_SWITCHES)); window.history.replaceState(null, "", "/"); localStorage.clear(); });
 
 test("A1: with MCX off the Commodity market disappears and the Indian market shows", async () => {
-  localStorage.setItem("utraders-market", "commodity");
+  localStorage.setItem("samatryx-market", "commodity");
   window.history.replaceState(null, "", "/#index");
   await act(async () => { render(<MainPage username="demo" />); });
   expect(screen.getByRole("group", { name: "Choose market" })).toBeInTheDocument();
