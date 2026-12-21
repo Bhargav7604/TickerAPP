@@ -1,6 +1,8 @@
 """Indicators for the intraday scanner and the sector smart-money table, computed from minute bars."""
 import math
 
+from .levels import levels
+
 SESSION_MINUTES = 375  # 09:15 to 15:30
 ORB_MINUTES = 15
 INDICATORS = ("vwap", "ema", "st", "rsi", "macd", "orb", "cpr", "pdhl", "vol", "oi", "rs", "dr", "sec")
@@ -175,12 +177,11 @@ def indicators(stock, minute_bars, size, now_minute, nifty_change, sector_tags):
     if now_minute >= ORB_MINUTES and opening:
         high, low = max(bar[2] for bar in opening), min(bar[3] for bar in opening)
         out["orb"] = [1 if ltp > high else -1 if ltp < low else 0, round(high, 2), round(low, 2)]
+    # B4: the CPR comes from one previous-session candle's high, low and close (prevC), through the one levels() check.
     prev_high, prev_low = stock.get("prevH"), stock.get("prevL")
-    if finite(prev_high) and finite(prev_low) and finite(prev):
-        pivot = (prev_high + prev_low + prev) / 3
-        bottom = (prev_high + prev_low) / 2
-        top = 2 * pivot - bottom
-        cpr_high, cpr_low = max(top, bottom), min(top, bottom)
+    day_levels = levels(prev_high, prev_low, stock.get("prevC"))
+    if day_levels:
+        cpr_high, cpr_low = day_levels["TC"], day_levels["BC"]
         out["cpr"] = [1 if ltp > cpr_high else -1 if ltp < cpr_low else 0, round(cpr_low, 2), round(cpr_high, 2)]
         out["pdhl"] = [1 if ltp > prev_high else -1 if ltp < prev_low else 0, prev_high, prev_low]
     avg_volume, volume = stock.get("avgVol"), stock.get("volume")

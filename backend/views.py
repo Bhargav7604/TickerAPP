@@ -4,6 +4,7 @@ import secrets
 import traceback
 import datetime as dt
 from zoneinfo import ZoneInfo
+from .market_calendar import is_trading_day
 from .market_hours import fno_close_minutes
 from .throttle import allow_once, blocked_minutes, clear, record_failure
 from .logger import log
@@ -157,7 +158,7 @@ def get_market_minutes(value):
 
 def is_market_open(value):
     minutes = get_market_minutes(value)
-    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
+    return is_trading_day(value.date()) and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
 
 
 def snapshot_payload(snapshot):

@@ -1,4 +1,4 @@
-import { CONDS, MOVERS, analyse, breadthGroups, contributions, crore, decodeScanner, decodeSnapshot, flowRead, inView, levelsOf,
+import { CONDS, MOVERS, analyse, breadthGroups, contributions, crore, decodeScanner, decodeSnapshot, flowRead, inView, levelLabel, levelsOf,
   moodScore, readLine, scanSetups, sectorFlow, stockFrom, stockLevels } from "./boardData";
 import { makeBoardSnapshot, makeScanner } from "./boardFixtures";
 
@@ -86,11 +86,24 @@ test("index contributions, levels and support/resistance", () => {
   expect(L.R1).toBeCloseTo(24113.33, 1);
   expect(L.TC).toBeGreaterThanOrEqual(L.BC);
   expect(L.H4).toBeCloseTo(23980 + 260 * 1.1 / 2);
-  const st = { ltp: 100, prev: 99, prevH: 101, prevL: 97, high: 100.5, low: 98.5 };
+  const st = { ltp: 100, prev: 99, prevH: 101, prevL: 97, prevC: 99, high: 100.5, low: 98.5 };
   const levels = stockLevels(st);
   expect(levels.sup).toBeLessThan(100);
   expect(levels.res).toBeGreaterThan(100);
   expect(stockLevels({ ltp: 1 })).toBeNull();
+  expect(stockLevels({ ...st, prevC: 102 })).toBeNull();   // B4: a close above the high gives no levels
+});
+
+test("B4 and B5: the file's example levels, the safety check and the level label", () => {
+  const L = levelsOf(26100, 25900, 26050);
+  const two = value => Math.round(value * 100) / 100;
+  expect(Object.fromEntries(Object.entries(L).map(([name, value]) => [name, two(value)]))).toEqual({
+    P: 26016.67, R1: 26133.33, S1: 25933.33, R2: 26216.67, S2: 25816.67, R3: 26333.33, S3: 25733.33,
+    BC: 26000, TC: 26033.33, H3: 26105, L3: 25995, H4: 26160, L4: 25940 });
+  expect(levelsOf(26000, 25900, 26050)).toBeNull();
+  expect(levelLabel(L, 26220)).toBe("Above R2");
+  expect(levelLabel(L, 25800)).toBe("Below S2");
+  expect(levelLabel(L, 26050)).toBe("Between S1 and R1");
 });
 
 test("scanner rows decode into checks and setups follow the agreement rules", () => {

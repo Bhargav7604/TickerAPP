@@ -82,7 +82,7 @@ class SignalTests(TestCase):
 
     def test_a_steady_rise_reads_up_on_every_check(self):
         bars = [(m, 100 + m * 0.1, 100.15 + m * 0.1, 99.95 + m * 0.1, 100.1 + m * 0.1, 1000, 0) for m in range(90)]
-        stock = {"ltp": 109.1, "prev": 100, "high": 109.2, "low": 99.95, "vwap": 104.5, "prevH": 101, "prevL": 98, "volume": 90000,
+        stock = {"ltp": 109.1, "prev": 100, "high": 109.2, "low": 99.95, "vwap": 104.5, "prevH": 101, "prevL": 98, "prevC": 100, "volume": 90000,
                  "avgVol": 50000, "oi": 1100, "prevOi": 1000, "sector": "IT"}
         checks, _ = indicators(stock, bars, 1, 89, 0.4, {"IT": ("acc", 20)})
         three_minute, _ = indicators(stock, bars, 3, 89, 0.4, {"IT": ("acc", 20)})

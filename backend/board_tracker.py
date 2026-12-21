@@ -11,7 +11,10 @@ import time
 from django.utils import timezone
 
 from .board_signals import (CORE, INDICATORS, SESSION_MINUTES, finite, indicators, pct, sector_flow)
-from .board_universe import previous_candle, previous_oi, universe
+from .board_universe import BOARD_INDICES, previous_candle, previous_oi, universe
+from .levels import NOT_AVAILABLE, levels, notify, saved_levels
+from .logger import log
+from .market_calendar import is_trading_day, previous_trading_day
 from .live_cache import publish_feed
 from .market_contracts import MARKET_TZ
 from .models import IndexWeights, LiveMarketFeed, OptionOISnapshot, UniverseStats
@@ -27,7 +30,23 @@ QUOTE_PAUSE = 1.05
 BACKFILL_PAUSE = 0.4
 PATH_STEP = 3  # minutes per point of each index's intraday line on the Market page (125 points a day)
 STOCK_FIELDS = ("sym", "sector", "cap", "flags", "ltp", "prev", "open", "high", "low", "vwap", "volume", "avgVol",
-                "prevH", "prevL", "hi52", "lo52", "oi", "prevOi", "flow", "flow30", "p30", "lc", "uc", "lot", "company")
+                "prevH", "prevL", "hi52", "lo52", "oi", "prevOi", "flow", "flow30", "p30", "lc", "uc", "lot", "company", "prevC")
+
+
+def index_instrument(index):
+    """"NSE:NIFTY 50" for a board index."""
+    return f"{BOARD_INDICES[index['key']][0]}:{index['name']}"
+
+
+def checked_candle(symbol, candle, session):
+    """B4: a stock's previous-session candle [date, open, high, low, close, ...] only when it is the last completed trading
+    day before the session shown and its low <= close <= high; otherwise None, so pages show no levels for it."""
+    if not candle or session is None or candle[0] != previous_trading_day(session).isoformat():
+        return None
+    if levels(candle[2], candle[3], candle[4]) is None:
+        notify("levels", f"{symbol}:{candle[0]}", f"{symbol} {candle[0]}: high {candle[2]}, low {candle[3]}, close {candle[4]} fail L <= C <= H.")
+        return None
+    return candle
 
 
 def minute_of(moment):
@@ -39,7 +58,7 @@ def minute_of(moment):
 
 def in_session(moment):
     local = moment.astimezone(MARKET_TZ)
-    return local.weekday() < 5 and SESSION_OPEN <= local.time() <= SESSION_CLOSE
+    return is_trading_day(local.date()) and SESSION_OPEN <= local.time() <= SESSION_CLOSE  # B12: holidays from the calendar
 
 
 class StockState:
@@ -339,7 +358,8 @@ class BoardTracker:
             if state is None or not finite(state.ltp):
                 continue
             stat = stats.get(stock["symbol"])
-            prev_candle = previous_candle(stat.recent, self.session) if stat and self.session else None
+            prev_candle = checked_candle(stock["symbol"], previous_candle(stat.recent, self.session) if stat and self.session else None,
+                                         self.session)
             flow30 = sum(bar[5] for m, bar in state.bars.items() if minute - 30 < m <= minute)
             back = [m for m in state.bars if m <= minute - 30]
             rows.append({
@@ -352,6 +372,7 @@ class BoardTracker:
                 "prevOi": previous_oi(stat.fut_oi, self.session) if stat and stock["fut"] and self.session else None,
                 "flow": round(state.flow), "flow30": round(flow30), "p30": state.bars[max(back)][3] if back else None,
                 "lc": state.lc, "uc": state.uc, "lot": stock["fut"]["lot"] if stock["fut"] else None,
+                "prevC": prev_candle[4] if prev_candle else None,
             })
         return rows
 
@@ -366,17 +387,32 @@ class BoardTracker:
             points.append(round(last, 2) if last is not None else None)
         return points
 
-    def index_rows(self, stats):
+    def index_rows(self, stats, saved=None):
+        """B4: previous-session H, L, C and the levels come from the spot values saved after each close (DailyLevel)."""
         rows = []
+        saved = saved or {}
         for index in self.indices:
             state = self.index_state.get(index["key"]) or {}
-            stat = stats.get(index["name"])
-            prev_candle = previous_candle(stat.recent, self.session) if stat and self.session else None
+            day = saved.get(index_instrument(index)) or {}
             rows.append({"key": index["key"], "label": index["label"], "ltp": state.get("ltp"), "prev": state.get("prev"),
                          "open": state.get("open"), "high": state.get("high"), "low": state.get("low"),
-                         "prevH": prev_candle[2] if prev_candle else None, "prevL": prev_candle[3] if prev_candle else None,
-                         "prevC": prev_candle[4] if prev_candle else None, "path": self.index_path(index["key"])})
+                         "prevH": day.get("high"), "prevL": day.get("low"), "prevC": day.get("close"), "prevDate": day.get("date"),
+                         "levels": day.get("levels"), "levelsMessage": day.get("message", NOT_AVAILABLE), "path": self.index_path(index["key"])})
         return rows
+
+    def saved_levels(self, now):
+        """DailyLevel for the board's indices, re-read at most once a minute."""
+        instruments = [index_instrument(index) for index in self.indices]
+        at, cached = getattr(self, "levels_cache", (0, None))
+        if cached is not None and time.time() - at < 60 and set(cached) == set(instruments) and getattr(self, "levels_session", None) == self.session:
+            return cached
+        try:
+            cached = saved_levels(instruments, now, self.session)
+        except Exception as exc:
+            log(f"Daily levels unavailable ({type(exc).__name__}: {exc}).", "ERROR")
+            cached = {}
+        self.levels_cache, self.levels_session = (time.time(), cached), self.session
+        return cached
 
     def status(self, now):
         if self.live_now():
@@ -386,9 +422,10 @@ class BoardTracker:
     def snapshot(self, now=None):
         now = now or dt.datetime.now(MARKET_TZ)
         stats = self.stats()
+        saved = self.saved_levels(now)
         with self.lock:
             rows = self.rows(now, stats)
-            indices = self.index_rows(stats)
+            indices = self.index_rows(stats, saved)
             minute = self.current_minute(now)
             session = self.session
             status = self.status(now)

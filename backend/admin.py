@@ -373,3 +373,17 @@ class IndexConstituentAdmin(admin.ModelAdmin):
     list_display = ("index_key", "symbol", "company", "sector", "updated_at")
     list_filter = ("index_key",)
     search_fields = ("symbol", "company")
+
+
+@admin.register(models.DailyLevel)
+class DailyLevelAdmin(admin.ModelAdmin):
+    list_display = ("instrument", "date", "high", "low", "close", "source", "saved_at")
+    list_filter = ("instrument",)
+    date_hierarchy = "date"
+
+
+@admin.register(models.AdminNotice)
+class AdminNoticeAdmin(admin.ModelAdmin):
+    list_display = ("date", "kind", "message", "resolved", "created_at")
+    list_filter = ("resolved", "kind")
+    list_editable = ("resolved",)

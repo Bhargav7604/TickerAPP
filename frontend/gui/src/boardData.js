@@ -302,22 +302,30 @@ export function contributions(indexKey, snapshot) {
 }
 
 // ---- levels --------------------------------------------------------------------------------------------------
+// Instructions v1.0, B4: the same formulas as the server's backend/levels.py, with its safety check.
+export const LEVELS_NOT_AVAILABLE = "Levels not available";
+/** Pivot, R1-R3, S1-S3, CPR and Camarilla from one session's high, low and close; null unless L <= C <= H. */
 export function levelsOf(H, L, C) {
+  if (![H, L, C].every(finite) || !(L <= C && C <= H)) return null;
   const P = (H + L + C) / 3, BC = (H + L) / 2, TC = 2 * P - BC, R = H - L;
   return { P, TC: Math.max(TC, BC), BC: Math.min(TC, BC), R1: 2 * P - L, S1: 2 * P - H, R2: P + R, S2: P - R,
     R3: H + 2 * (P - L), S3: L - 2 * (H - P), H3: C + R * 1.1 / 4, H4: C + R * 1.1 / 2, L3: C - R * 1.1 / 4, L4: C - R * 1.1 / 2 };
 }
-/** Nearest support and resistance among yesterday's pivots and today's range. */
+/** Nearest support and resistance among yesterday's pivots and today's range. H, L and C come from one candle (B4). */
 export function stockLevels(st) {
-  if (!finite(st.prevH) || !finite(st.prevL) || !finite(st.prev)) return null;
-  const L = levelsOf(st.prevH, st.prevL, st.prev);
+  const L = levelsOf(st.prevH, st.prevL, st.prevC);
+  if (!L) return null;
   const candidates = [L.S2, L.S1, L.P, L.R1, L.R2, st.prevH, st.prevL, st.low, st.high].filter(finite);
   const below = candidates.filter(x => x < st.ltp * 0.999), above = candidates.filter(x => x > st.ltp * 1.001);
   return { ...L, sup: below.length ? Math.max(...below) : st.low, res: above.length ? Math.min(...above) : st.high };
 }
-export function cprRead(L, x) {
-  return x > L.R1 ? "above R1 — strong" : x > L.TC ? "above CPR — bullish bias" : x < L.S1 ? "below S1 — weak"
-    : x < L.BC ? "below CPR — bearish bias" : "inside CPR — wait for a break";
+/** B5: the highest resistance crossed or the lowest support broken, else "Between S1 and R1". */
+export function levelLabel(L, x) {
+  if (!L || !finite(x)) return "";
+  const crossed = ["R3", "R2", "R1"].find(name => x > L[name]);
+  if (crossed) return `Above ${crossed}`;
+  const broken = ["S3", "S2", "S1"].find(name => x < L[name]);
+  return broken ? `Below ${broken}` : "Between S1 and R1";
 }
 
 // ---- intraday scanner ----------------------------------------------------------------------------------------

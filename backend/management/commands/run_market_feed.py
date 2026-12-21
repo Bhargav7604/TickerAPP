@@ -18,6 +18,7 @@ from backend.snapshot_recorder import record_market_snapshot
 from backend.board_jobs import maintain_board, publish_board_scanner
 from backend.board_tracker import BoardTracker
 from backend.commodity_home import record_commodity_snapshot
+from backend.levels import save_daily_levels
 
 
 class Command(BaseCommand):
@@ -79,6 +80,11 @@ class Command(BaseCommand):
                           args=[lambda: refresh_all_index_weights(intraday=True)], coalesce=True, max_instances=1)
         scheduler.add_job(guarded, "cron", day_of_week="mon-fri", hour="8-15", minute="*/10", second=50,
                           args=[refresh_stock_history], coalesce=True, max_instances=1)
+        # B4: every index's spot high, low and close once the session closes (refreshed until 16:30), and at start-up
+        # for the last completed sessions the worker missed. Pages read levels from these rows.
+        scheduler.add_job(guarded, "date", args=[save_daily_levels])
+        scheduler.add_job(guarded, "cron", hour="15-16", minute="*/10", second=25, args=[save_daily_levels],
+                          coalesce=True, max_instances=1)
         scheduler.start()
         self.stdout.write("Shared market-feed worker started.")
         next_configure = 0

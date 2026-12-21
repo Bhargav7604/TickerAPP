@@ -16,6 +16,8 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from .levels import levels
+from .market_calendar import previous_trading_day
 from .decision import market_open
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, catalogue
 from .index_lists import NSE_LISTS, sector_for
@@ -88,21 +90,27 @@ def compact_quote(quote):
 
 
 def previous_candle(history, session_date):
-    """The last complete daily candle before the session the live quote belongs to."""
+    """The last complete daily candle before the session the live quote belongs to, only when it is the last completed
+    trading day before that session (B4: weekends and holidays skipped; an older candle gives no levels)."""
     if not history:
         return None
     before = [candle for candle in history.candles if candle[0] < session_date]
-    return before[-1] if before else None
+    if not before or before[-1][0] != previous_trading_day(dt.date.fromisoformat(str(session_date)[:10])).isoformat():
+        return None
+    return before[-1]
 
 
 def pivots(candle):
-    """Classic floor pivots from the previous session's high, low and close."""
+    """Floor pivots from the previous session's high, low and close, through the one levels() formula set and its
+    L <= C <= H check (instructions v1.0, B4); None when the check fails."""
     if not candle:
         return None
     _, _, high, low, close = candle
-    pivot = (high + low + close) / 3
-    return {"s2": rounded(pivot - (high - low)), "s1": rounded(2 * pivot - high), "p": rounded(pivot),
-            "r1": rounded(2 * pivot - low), "r2": rounded(pivot + (high - low)), "prevHigh": high, "prevLow": low}
+    values = levels(high, low, close)
+    if values is None:
+        return None
+    return {"s2": rounded(values["S2"]), "s1": rounded(values["S1"]), "p": rounded(values["P"]),
+            "r1": rounded(values["R1"]), "r2": rounded(values["R2"]), "prevHigh": high, "prevLow": low}
 
 
 def futures_reading(fut, history, previous):

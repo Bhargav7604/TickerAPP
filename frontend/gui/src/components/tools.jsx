@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Box, Button, IconButton, Link, TextField, Typography } from "@mui/material";
 import { X } from "lucide-react";
-import { checksText, fp, isNum, levelsOf, useBoard } from "../boardData";
+import { LEVELS_NOT_AVAILABLE, checksText, fp, isNum, levelsOf, useBoard } from "../boardData";
 import { BuildTag, DOWN, NameButton, Panel, Pct, StatusChip, UP } from "./boardUi";
 import StockDrawer from "./stockDrawer";
 import { PageShell, StickyHead, mono } from "../ui/Glass";
@@ -173,7 +173,7 @@ function Pivots({ nifty }) {
       <Field id="pv-low" label="Low" value={form.low} onChange={set("low")} />
       <Field id="pv-close" label="Close" value={form.close} onChange={set("close")} />
     </Box>
-    {!P ? <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Enter yesterday's high, low and close.</Typography>
+    {!P ? <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>{ok ? LEVELS_NOT_AVAILABLE : "Enter yesterday's high, low and close."}</Typography>
       : <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, columnGap: 2 }}>
         <Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>Classic</Typography>

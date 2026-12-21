@@ -6,6 +6,8 @@ stitched together), so averages and volatility do not break at each expiry.
 """
 import math
 
+from .levels import levels
+
 TRADING_DAYS = 252
 # Rupees gained or lost per 1-point move for one lot, from the MCX contract specifications.
 # Gold is quoted per 10 g with a 1 kg lot (x100); silver per kg with a 30 kg lot; base metals per kg.
@@ -49,12 +51,12 @@ def moving_average(candles, sessions):
 
 
 def pivots(candle):
-    """Classic floor pivots from one session's high, low and close."""
+    """Floor pivots from one session's high, low and close, through the one levels() formula set and its
+    L <= C <= H check (instructions v1.0, B4); None when the check fails."""
     if not candle:
         return None
-    high, low, close = candle[2], candle[3], candle[4]
-    pivot = (high + low + close) / 3
-    return {"P": pivot, "R1": 2 * pivot - low, "S1": 2 * pivot - high, "R2": pivot + (high - low), "S2": pivot - (high - low)}
+    values = levels(candle[2], candle[3], candle[4])
+    return {name: values[name] for name in ("P", "R1", "S1", "R2", "S2")} if values else None
 
 
 def expected_range(label, prev_close, sigma, spot, levels):

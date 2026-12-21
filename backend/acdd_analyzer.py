@@ -11,6 +11,7 @@ only needs to render rather than compute.
 import datetime as dt
 from zoneinfo import ZoneInfo
 
+from .market_calendar import is_trading_day
 from .market_hours import fno_close_minutes
 from .market_contracts import CONTRACT_NAMES
 from .models import MarketSnapshot
@@ -45,7 +46,7 @@ def _market_minutes(value):
 
 def _is_market_time(value):
     minutes = _market_minutes(value)
-    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
+    return is_trading_day(value.date()) and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
 
 
 def _today_bounds():

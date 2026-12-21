@@ -3,6 +3,7 @@ import math
 import traceback
 from zoneinfo import ZoneInfo
 
+from .market_calendar import is_trading_day
 from . import market_data
 from kiteconnect.exceptions import TokenException
 
@@ -33,7 +34,7 @@ def get_market_minutes(value):
 
 def is_market_time(value):
     minutes = get_market_minutes(value)
-    return value.weekday() < 5 and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
+    return is_trading_day(value.date()) and MARKET_OPEN_MINUTES <= minutes <= fno_close_minutes(value.date())
 
 
 def current_bucket_time(value):

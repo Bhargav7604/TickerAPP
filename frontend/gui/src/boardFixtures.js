@@ -1,5 +1,5 @@
 // Sample market data for tests and the local design preview. Deterministic: the same numbers every run.
-import { INDICATORS, decodeSnapshot } from "./boardData";
+import { INDICATORS, decodeSnapshot, levelsOf } from "./boardData";
 
 const SECTORS = ["Financial Services", "IT", "Oil & Gas", "Auto", "FMCG", "Healthcare", "Metals & Mining", "Capital Goods",
   "Telecom", "Power", "Realty", "Chemicals", "Consumer Durables", "Construction Materials"];
@@ -36,14 +36,17 @@ function withPaths(indices, minute) {
       return +Math.min(ix.high, Math.max(ix.low, value)).toFixed(2);
     });
     path[path.length - 1] = ix.ltp;
-    return { ...ix, path };
+    // The server sends the levels computed from the saved previous-session spot high, low and close (B4).
+    const levels = levelsOf(ix.prevH, ix.prevL, ix.prevC);
+    return { ...ix, path, levels: levels && Object.fromEntries(Object.entries(levels).map(([name, value]) => [name, +value.toFixed(2)])),
+      levelsMessage: levels ? "" : "Levels not available" };
   });
 }
 
 export function makeBoardSnapshot({ minute = 245, status = "live" } = {}) {
   const rand = random(42);
   const fields = ["sym", "sector", "cap", "flags", "ltp", "prev", "open", "high", "low", "vwap", "volume", "avgVol", "prevH", "prevL",
-    "hi52", "lo52", "oi", "prevOi", "flow", "flow30", "p30", "lc", "uc", "lot", "company"];
+    "hi52", "lo52", "oi", "prevOi", "flow", "flow30", "p30", "lc", "uc", "lot", "company", "prevC"];
   const rows = NAMES.map((sym, i) => {
     const sector = SECTORS[i % SECTORS.length];
     const fno = i % 9 !== 7;
@@ -63,7 +66,7 @@ export function makeBoardSnapshot({ minute = 245, status = "live" } = {}) {
     return [sym, sector, N100.has(sym) ? (i < 60 ? "Large" : "Mid") : i < 140 ? "Small" : "", flags, ltp, prev, open, +high.toFixed(2), +low.toFixed(2),
       +vwap.toFixed(2), volume, avgVol, +(prev * 1.012).toFixed(2), +(prev * 0.988).toFixed(2), +(prev * (1.05 + rand() * 0.3)).toFixed(2),
       +(prev * (0.65 + rand() * 0.25)).toFixed(2), oi, prevOi, flow, Math.round(flow * (0.1 + rand() * 0.3)), +(ltp * (1 - tilt / 400)).toFixed(2),
-      fno ? null : +(prev * 0.8).toFixed(2), fno ? null : +(prev * 1.2).toFixed(2), fno ? 250 + (i % 7) * 125 : null, company];
+      fno ? null : +(prev * 0.8).toFixed(2), fno ? null : +(prev * 1.2).toFixed(2), fno ? 250 + (i % 7) * 125 : null, company, prev];
   });
   // A few special cases the movers lists look for.
   rows[3][14] = rows[3][4];       // INFY at a 52-week high

@@ -29,5 +29,5 @@ def fno_close_minutes(day):
 
 def is_fno_session(moment):
     """True on a weekday between the open and the derivatives close, through the last second of the closing minute."""
-    close = fno_close(moment.date())
-    return moment.weekday() < 5 and OPEN <= moment.time() <= dt.time(close.hour, close.minute, 59)
+    from .market_calendar import equity_open   # B12: holidays and special sessions from the calendar
+    return equity_open(moment)

@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET
 
 from .board_tracker import SCANNER_IDS, SESSION_CLOSE, SESSION_OPEN, SNAPSHOT_ID
 from . import price_store
+from .market_calendar import public_holidays
 from .board_universe import universe
 from .equity import HISTORY_CACHE_ID, broker, cache_retry_ms, cached_broker_result
 from .live_cache import read_feed, read_feed_body
@@ -20,7 +21,8 @@ from .views import protected
 STALE_SECONDS = 30
 CANDLE_TTL = 60
 # Remaining NSE/BSE trading holidays; refresh this list from the exchange circular each December.
-MARKET_HOLIDAYS = {"2026-11-24": "Guru Nanak Jayanti", "2026-12-25": "Christmas"}
+# B12: equity trading holidays from the one market calendar.
+MARKET_HOLIDAYS = {row["date"]: row["name"] for row in public_holidays() if row["equity"] == "closed"}
 OPTION_INDICES = (("NIFTY", "NFO"), ("BANKNIFTY", "NFO"), ("FINNIFTY", "NFO"), ("MIDCPNIFTY", "NFO"), ("SENSEX", "BFO"))
 _calendar = {"key": None, "value": None}
 _calendar_lock = threading.Lock()

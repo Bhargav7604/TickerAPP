@@ -12,6 +12,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from .market_calendar import is_trading_day
 from . import switches
 from .equity import broker, catalogue
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
@@ -58,7 +59,7 @@ def compact(value):
 
 def market_open(now):
     """Index futures trade to 15:45 from 7 Dec 2026 (15:30 before)."""
-    return now.weekday() < 5 and MARKET_OPEN <= now.time() <= fno_close(now.date())
+    return is_trading_day(now.date()) and MARKET_OPEN <= now.time() <= fno_close(now.date())  # B12: holidays from the calendar
 
 
 def direction(points):

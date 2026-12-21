@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Box, Checkbox, FormControlLabel, TextField, Typography } from "@mui/material";
-import { INDICATORS, TIME_ZONES, checksText, cprRead, fp, fpc, inView, isNum, levelsOf, minuteClock, scanSetups, segmentLabel, sessionMinute,
+import { INDICATORS, LEVELS_NOT_AVAILABLE, TIME_ZONES, checksText, fp, fpc, inView, isNum, levelLabel, minuteClock, scanSetups, segmentLabel, sessionMinute,
   useBoard } from "../boardData";
 import { BoardMessage, DOWN, Dots, FilterBar, NameButton, Panel, Pct, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
@@ -60,11 +60,11 @@ const levelColor = name => name[0] === "R" ? DOWN : name[0] === "S" ? UP : "warn
 
 /** One index: classic pivots, CPR and Camarilla from the previous session, with where price sits now. */
 function LevelCard({ ix }) {
-  const ready = isNum(ix.prevH) && isNum(ix.prevL) && isNum(ix.prevC);
+  // B4: the server's levels from the spot high, low and close saved after the last completed session.
+  const L = ix.levels || null;
   const x = ix.ltp;
-  let body = <Typography variant="body2" color="text.secondary">Levels appear after the daily stats load.</Typography>;
-  if (ready) {
-    const L = levelsOf(ix.prevH, ix.prevL, ix.prevC);
+  let body = <Typography variant="body2" color="text.secondary">{ix.levelsMessage || LEVELS_NOT_AVAILABLE}</Typography>;
+  if (L) {
     const width = (L.TC - L.BC) / L.P * 100;
     const lo = Math.min(L.S3, isNum(x) ? x : L.S3), hi = Math.max(L.R3, isNum(x) ? x : L.R3);
     const at = value => (value - lo) / (hi - lo || 1) * 100;
@@ -84,8 +84,8 @@ function LevelCard({ ix }) {
           <Box component="span" data-level={name} sx={{ ...mono, textAlign: "right", pr: 1 }}>{fp(L[name])}</Box>
         </React.Fragment>)}
       </Box>
-      <Typography sx={{ mt: 1, fontSize: 13, fontWeight: 800, color: isNum(x) ? (x > L.TC ? UP : x < L.BC ? DOWN : "warning.main") : "text.secondary" }}>
-        {isNum(x) ? cprRead(L, x) : "Waiting for a price"}
+      <Typography sx={{ mt: 1, fontSize: 13, fontWeight: 800, color: isNum(x) ? (x > L.R1 ? UP : x < L.S1 ? DOWN : "warning.main") : "text.secondary" }}>
+        {isNum(x) ? levelLabel(L, x) : "Waiting for a price"}
       </Typography>
       <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
         CPR width {width.toFixed(2)}% · {width < 0.25 ? <Box component="b" sx={{ color: "warning.main" }}>narrow — trending day likely</Box>

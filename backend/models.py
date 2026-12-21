@@ -393,6 +393,43 @@ class FeatureSwitches(models.Model):
         verbose_name_plural = "Feature switches"
 
 
+class DailyLevel(models.Model):
+    """Instructions v1.0, B4: one completed session's spot high, low and close for an index, saved after the close."""
+
+    instrument = models.CharField(max_length=40, help_text='"EXCHANGE:SYMBOL", e.g. "NSE:NIFTY 50".')
+    date = models.DateField()
+    high = models.FloatField()
+    low = models.FloatField()
+    close = models.FloatField()
+    source = models.CharField(max_length=80, default="Zerodha Kite Connect (day candle)")
+    saved_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["instrument", "date"], name="daily_level_once_per_day")]
+        indexes = [models.Index(fields=["instrument", "-date"])]
+
+    def __str__(self):
+        return f"{self.instrument} {self.date}: H {self.high} L {self.low} C {self.close}"
+
+
+class AdminNotice(models.Model):
+    """Something the developer must check (instructions v1.0, B4 and B9): one row per problem and day, shown in admin."""
+
+    kind = models.CharField(max_length=30)
+    key = models.CharField(max_length=120)
+    date = models.DateField()
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["kind", "key", "date"], name="admin_notice_once_per_day")]
+        ordering = ["resolved", "-created_at"]
+
+    def __str__(self):
+        return f"{self.kind}: {self.message}"
+
+
 class TelegramSettings(models.Model):
     """Bot used to send alerts to traders who link Telegram. Create one with @BotFather."""
 

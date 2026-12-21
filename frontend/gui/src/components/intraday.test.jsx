@@ -46,10 +46,19 @@ test("the clock shows every session zone and the index level cards use yesterday
   expect(screen.getByRole("region", { name: "SENSEX" })).toBeInTheDocument();
 });
 
-test("missing previous-day levels say when they will appear", async () => {
+test("B4: missing or impossible previous-day values show Levels not available", async () => {
   const base = makeBoardSnapshot();
-  await renderPage(makeApi({ indices: base.indices.map(ix => ix.key === "SENSEX" ? { ...ix, prevH: null, prevL: null, prevC: null } : ix) }));
-  expect(within(screen.getByRole("region", { name: "SENSEX" })).getByText("Levels appear after the daily stats load.")).toBeInTheDocument();
+  await renderPage(makeApi({ indices: base.indices.map(ix => ix.key === "SENSEX" ? { ...ix, prevH: null, prevL: null, prevC: null, levels: null,
+    levelsMessage: "Levels not available" } : ix) }));
+  expect(within(screen.getByRole("region", { name: "SENSEX" })).getByText("Levels not available")).toBeInTheDocument();
+});
+
+test("B5: the label names the highest resistance crossed, without the word strong", async () => {
+  const base = makeBoardSnapshot();
+  await renderPage(makeApi({ indices: base.indices.map(ix => ix.key === "NIFTY" ? { ...ix, ltp: 24300 } : ix) }));
+  const nifty = screen.getByRole("region", { name: "NIFTY 50" });
+  expect(within(nifty).getByText("Above R2")).toBeInTheDocument();   // R2 24,246.7, R3 24,373.3
+  expect(within(nifty).queryByText(/strong/i)).not.toBeInTheDocument();
 });
 
 test("the scanner lists stocks, refetches on a new bar size and remembers its settings", async () => {
