@@ -22,6 +22,7 @@ const plan = {
   breakEven: { text: "NIFTY must rise 120 points (0.5%) before expiry on 3 Nov 2026 to make money. Chance about 22%." },
   timeLoss: "This option loses about ₹117 every hour for your 3 lots, even if the market doesn't move.",
   whatIf: [{ label: "If the market falls 1%", pnl: -5000 }, { label: "If option prices drop after the news", pnl: -1200 }],
+  cost: { quantity: 65, plannedLoss: 1300, charges: 65, total: 1365, points: 1, premiumAtRisk: 6500, estimate: "Estimate. Price may jump past your stop." },
 };
 
 function makeApi(data = overview()) {
@@ -101,11 +102,11 @@ test("replay, expiry report and coach tabs render", async () => {
   expect(screen.getByText("Learner's licence")).toBeInTheDocument();
 });
 
-test("my money tab saves the money guard and creates a mentor link", async () => {
+test("my limits tab saves the money guard and creates a mentor link", async () => {
   const api = await renderDesk();
-  fireEvent.click(screen.getByRole("tab", { name: "My money" }));
+  fireEvent.click(screen.getByRole("tab", { name: "My limits" }));
   fireEvent.change(screen.getByLabelText("Trading money (₹)"), { target: { value: "300000" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
+  await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]); });
   expect(api.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ capital: "300000" }));
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Create mentor link" })); });
   expect(api.mentorLink).toHaveBeenCalledWith(false);
@@ -119,7 +120,7 @@ test("with the practice switch off there is no practice money, licence or replay
   expect(screen.queryByRole("tab", { name: "Replay" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name: "Coach" }));
   expect(screen.queryByText("Learner's licence")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("tab", { name: "My money" }));
+  fireEvent.click(screen.getByRole("tab", { name: "My limits" }));
   expect(screen.queryByText(/Reset to/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name: "Plan a trade" }));
   fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "84" } });
@@ -156,4 +157,50 @@ test("B12: the plan's strike box starts at the current ATM strike of the chosen 
   expect(screen.getByLabelText("Strike")).toHaveValue(22600);
   fireEvent.change(screen.getByLabelText("Market"), { target: { value: "banknifty" } });
   expect(screen.getByLabelText("Strike")).toHaveValue(48500);
+});
+
+test("D1: the true cost shows in order before Save, with the premium at risk and the estimate line", async () => {
+  await renderDesk();
+  fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "80" } });
+  expect(screen.queryByRole("button", { name: /Add to my trade list/ })).not.toBeInTheDocument();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check against my rules" })); });
+  const rows = within(screen.getByRole("region", { name: "True cost before the trade" })).getAllByRole("listitem").map(row => row.textContent);
+  expect(rows).toEqual(["Planned loss at stop₹1,300", "Estimated charges₹65", "Total₹1,365", "Points needed to cover charges1 point",
+    "Full premium at risk₹6,500 plus charges"]);
+  expect(screen.getByText("Estimate. Price may jump past your stop.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Add to my trade list/ })).toBeEnabled();
+});
+
+test("D1: option sellers see that the loss can be much larger than planned", async () => {
+  const api = makeApi();
+  api.plan = jest.fn(async () => ({ ...plan, cost: { ...plan.cost, premiumAtRisk: undefined, sellerNote: "Loss can be much larger than planned." } }));
+  await renderDesk(api);
+  fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "130" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check against my rules" })); });
+  expect(screen.getByText("Loss can be much larger than planned.")).toBeInTheDocument();
+  expect(screen.queryByText(/Full premium at risk/)).not.toBeInTheDocument();
+});
+
+test("D2: a reached daily limit locks planning with the message and the notice", async () => {
+  const dailyLimit = { lossLimit: 2000, tradeLimit: 0, lossToday: 2000, tradesToday: 2, locked: true, until: "2026-12-22T09:00", pending: null,
+    message: "You have reached the limit you set. Planning opens again at 09:00 on the next trading day.",
+    notice: "This locks planning in Samatryx only. It does not stop trades at your broker." };
+  await renderDesk(makeApi(overview({ dailyLimit })));
+  expect(screen.getByRole("alert")).toHaveTextContent(dailyLimit.message);
+  expect(screen.getByRole("alert")).toHaveTextContent(dailyLimit.notice);
+  fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "80" } });
+  expect(screen.getByRole("button", { name: "Check against my rules" })).toBeDisabled();
+});
+
+test("D2: my limits saves the daily loss and trade limits and says when a looser one starts", async () => {
+  const api = makeApi(overview({ dailyLimit: { lossLimit: 3000, tradeLimit: 4, lossToday: 0, tradesToday: 1, locked: false, pending: null, notice: "This locks planning in Samatryx only. It does not stop trades at your broker." } }));
+  api.saveProfile = jest.fn(async () => ({ looserLater: true, dailyLimit: { pending: { from: "2026-12-22", lossLimit: 5000, tradeLimit: null } } }));
+  await renderDesk(api);
+  fireEvent.click(screen.getByRole("tab", { name: "My limits" }));
+  const card = screen.getByRole("region", { name: "My daily limit" });
+  fireEvent.change(within(card).getByLabelText("Maximum loss in one day (₹)"), { target: { value: "5000" } });
+  await act(async () => { fireEvent.click(within(card).getByRole("button", { name: "Save" })); });
+  expect(api.saveProfile).toHaveBeenCalledWith({ dailyLossLimit: "5000", dailyTradeLimit: 4 });
+  expect(within(card).getByRole("status")).toHaveTextContent("Saved. A looser limit starts on 22 Dec 2026.");
+  expect(within(card).getByText("This locks planning in Samatryx only. It does not stop trades at your broker.")).toBeInTheDocument();
 });

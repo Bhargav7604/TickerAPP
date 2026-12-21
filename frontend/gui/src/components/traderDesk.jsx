@@ -6,8 +6,9 @@ import { ENGLISH_ONLY, LANGUAGES, readLanguage, saveLanguage, translate } from "
 import { withArrow } from "../trend";
 import { indexOn, useSwitches } from "../switches";
 import { SentAlerts } from "./priceAlerts";
+import { formatDate } from "../dates";
 
-const TABS = [["plan", "Plan a trade"], ["trades", "My trades"], ["coach", "Coach"], ["alerts", "Alerts"], ["replay", "Replay"], ["expiry", "Expiry report"], ["money", "My money"]];
+const TABS = [["plan", "Plan a trade"], ["trades", "My trades"], ["coach", "Coach"], ["alerts", "Alerts"], ["replay", "Replay"], ["expiry", "Expiry report"], ["money", "My limits"]];
 const INDEXES = [["nifty", "NIFTY"], ["banknifty", "BANKNIFTY"], ["sensex", "SENSEX"], ["stock", "Stock F&O"]];
 const EMOTIONS = [["calm", "Calm"], ["fear", "Fear"], ["greed", "Greed"], ["anger", "Angry"], ["revenge", "Winning back a loss"]];
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -29,6 +30,29 @@ function CheckIn({ api, onDone }) {
     </div>)}
     <button type="button" className="desk-primary" disabled={!ready} onClick={async () => onDone(await api.checkin(answers))}>Save answers</button>
   </section>;
+}
+
+// D1: the true cost before the trade, in the order of the instructions. Save stays off until this is shown.
+const points = value => `${Number(value.toFixed(2)).toLocaleString("en-IN")} point${value === 1 ? "" : "s"}`;
+function TrueCost({ cost }) {
+  return <section className="desk-card desk-cost" aria-label="True cost before the trade"><h2>True cost before the trade</h2>
+    <ul className="desk-whatif">
+      <li><span>Planned loss at stop</span><b className="desk-down">{rupees(cost.plannedLoss)}</b></li>
+      <li><span>Estimated charges</span><b>{cost.charges == null ? "Not available" : rupees(cost.charges)}</b></li>
+      <li><span>Total</span><b className="desk-down">{cost.total == null ? "Not available" : rupees(cost.total)}</b></li>
+      <li><span>Points needed to cover charges</span><b>{cost.points == null ? "Not available" : points(cost.points)}</b></li>
+      {cost.premiumAtRisk != null && <li><span>Full premium at risk</span><b className="desk-down">{rupees(cost.premiumAtRisk)} plus charges</b></li>}
+    </ul>
+    {cost.chargesNote && <p className="desk-muted">{cost.chargesNote}</p>}
+    {cost.sellerNote && <Note tone="danger">{cost.sellerNote}</Note>}
+    <p className="desk-muted desk-estimate">{cost.estimate}</p>
+  </section>;
+}
+
+// D2: the lock message and the notice, as the instructions give them.
+function LimitLock({ limit }) {
+  if (!limit?.locked) return null;
+  return <div className="desk-card is-danger" role="alert"><p><b>{limit.message}</b></p><p className="desk-muted">{limit.notice}</p></div>;
 }
 
 // A5: "Check against my rules" tests only the user's own limits. No verdict on the trade.
@@ -67,7 +91,9 @@ function PlanTab({ api, overview, onSaved }) {
   const ownStop = Number(form.stop) > 0;
   const switches = useSwitches();  // A1: SENSEX leaves the list while BSE is switched off
   const money = overview.practice ? (practice ? "practice money" : "real money") : "";
+  const locked = Boolean(overview.dailyLimit?.locked);
   return <div className="desk-plan">
+    <LimitLock limit={overview.dailyLimit} />
     <form className="desk-card desk-form" onSubmit={check} aria-label="Plan a trade">
       <label>Market<select value={form.index} onChange={event => { const index = event.target.value; update("index", index); update("strike", atmOf(index)); }}>{INDEXES.filter(([key]) => key === "stock" || key === form.index || indexOn(key, switches)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       {form.index === "stock" ? <>
@@ -83,10 +109,11 @@ function PlanTab({ api, overview, onSaved }) {
         aria-describedby={ownStop ? undefined : "desk-own-stop"} />
         {!ownStop && <span id="desk-own-stop" className="desk-field-note">Enter your own stop price</span>}</label>
       <label>How do you feel?<select value={form.emotion} onChange={event => update("emotion", event.target.value)}>{EMOTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <button type="submit" className="desk-primary" disabled={!ownStop}>Check against my rules</button>
+      <button type="submit" className="desk-primary" disabled={!ownStop || locked}>Check against my rules</button>
     </form>
     {error && <p className="desk-error" role="alert">{error}</p>}
     {result && <div className="desk-result">
+      {result.cost && <TrueCost cost={result.cost} />}
       <Checklist checklist={result.checklist} />
       <section className="desk-card"><h2>Money guard</h2>
         <p>{result.sizing.text}</p>
@@ -99,7 +126,7 @@ function PlanTab({ api, overview, onSaved }) {
       {result.stockExpiry && <Note tone="danger">{result.stockExpiry.text}</Note>}
       {result.whatIf.length > 0 && <section className="desk-card"><h2>What if</h2><ul className="desk-whatif">{result.whatIf.map(item =>
         <li key={item.label}><span>{item.label}</span><b className={item.pnl >= 0 ? "desk-up" : "desk-down"}>{withArrow(item.pnl, `${item.pnl >= 0 ? "+" : ""}${rupees(item.pnl)}`, 0)}</b></li>)}</ul></section>}
-      <button type="button" className="desk-primary" onClick={save} disabled={!ownStop}>Add to my trade list{money && ` (${money})`}</button>
+      <button type="button" className="desk-primary" onClick={save} disabled={!ownStop || !result.cost || locked}>Add to my trade list{money && ` (${money})`}</button>
       {saved && <Note>Saved to your trade list.{saved.warnings.length ? " The coach noted: " + saved.warnings.join(" ") : ""}</Note>}
     </div>}
   </div>;
@@ -251,7 +278,18 @@ function ExpiryTab({ api, overview }) {
 
 function MoneyTab({ api, overview, onSaved, lang, setLang }) {
   const profile = overview.profile;
-  const [form, setForm] = useState({ capital: profile.capital || "", riskPct: profile.riskPct, monthlyLossLimit: profile.monthlyLossLimit || "", telegramChatId: "" });
+  const limit = overview.dailyLimit || {};
+  const [form, setForm] = useState({ capital: profile.capital || "", riskPct: profile.riskPct, monthlyLossLimit: profile.monthlyLossLimit || "",
+    brokerage: profile.brokerage ?? 20, telegramChatId: "" });
+  const [limits, setLimits] = useState({ dailyLossLimit: limit.lossLimit || "", dailyTradeLimit: limit.tradeLimit || "" });
+  const [limitMessage, setLimitMessage] = useState("");
+  const saveLimits = async () => {
+    try {
+      const reply = await api.saveProfile({ dailyLossLimit: limits.dailyLossLimit || 0, dailyTradeLimit: limits.dailyTradeLimit || 0 });
+      setLimitMessage(reply.looserLater ? `Saved. A looser limit starts on ${formatDate(reply.dailyLimit.pending.from)}.` : "Saved.");
+      onSaved();
+    } catch (exc) { setLimitMessage(exc.message); }
+  };
   const [message, setMessage] = useState("");
   const save = async extra => {
     try { await api.saveProfile({ ...form, ...extra }); setMessage("Saved."); onSaved(); } catch (exc) { setMessage(exc.message); }
@@ -262,8 +300,19 @@ function MoneyTab({ api, overview, onSaved, lang, setLang }) {
       <label>Trading money (₹)<input type="number" min="0" value={form.capital} onChange={event => setForm(old => ({ ...old, capital: event.target.value }))} /></label>
       <label>Risk per trade (% of money, max 5)<input type="number" min="0.1" max="5" step="0.1" value={form.riskPct} onChange={event => setForm(old => ({ ...old, riskPct: event.target.value }))} /></label>
       <label>Monthly loss limit (₹)<input type="number" min="0" value={form.monthlyLossLimit} onChange={event => setForm(old => ({ ...old, monthlyLossLimit: event.target.value }))} /></label>
+      <label>Brokerage per order (₹)<input type="number" min="0" step="0.01" value={form.brokerage} onChange={event => setForm(old => ({ ...old, brokerage: event.target.value }))} /></label>
       <button type="button" className="desk-primary" onClick={() => save({})}>Save</button>
       {message && <p className="desk-muted" role="status">{message}</p>}
+    </section>
+    <section className="desk-card" aria-label="My daily limit"><h2>My daily limit</h2>
+      <label>Maximum loss in one day (₹)<input type="number" min="0" value={limits.dailyLossLimit} onChange={event => setLimits(old => ({ ...old, dailyLossLimit: event.target.value }))} /></label>
+      <label>Maximum trades in one day<input type="number" min="0" step="1" value={limits.dailyTradeLimit} onChange={event => setLimits(old => ({ ...old, dailyTradeLimit: event.target.value }))} /></label>
+      <p className="desk-muted">Today: {rupees(limit.lossToday ?? 0)} lost after charges{limit.lossLimit ? ` of ${rupees(limit.lossLimit)}` : ""} · {limit.tradesToday ?? 0}{limit.tradeLimit ? ` of ${limit.tradeLimit}` : ""} trades</p>
+      {limit.pending && <p className="desk-muted">From {formatDate(limit.pending.from)}: {[limit.pending.lossLimit != null && `maximum loss ${limit.pending.lossLimit ? rupees(limit.pending.lossLimit) : "none"}`, limit.pending.tradeLimit != null && `maximum trades ${limit.pending.tradeLimit || "none"}`].filter(Boolean).join(", ")}.</p>}
+      <button type="button" className="desk-primary" onClick={saveLimits}>Save</button>
+      {limitMessage && <p className="desk-muted" role="status">{limitMessage}</p>}
+      <LimitLock limit={limit} />
+      <p className="desk-muted">{limit.notice}</p>
     </section>
     {overview.practice && <section className="desk-card"><h2>Practice money</h2>
       <p className="desk-big">{rupees(profile.practiceBalance)}</p>

@@ -8,7 +8,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
 
-from . import coach
+from . import coach, daily_limit, trade_cost
 from . import price_alerts, switches
 from .decision import decision_payload, india_vix
 from .equity import broker, catalogue
@@ -70,7 +70,7 @@ def practicing(profile):
 
 def profile_payload(profile):
     payload = {"capital": profile.capital, "riskPct": profile.risk_per_trade_pct, "monthlyLossLimit": profile.monthly_loss_limit,
-               "language": profile.language, "telegramLinked": bool(profile.telegram_chat_id), "mentorLink": profile.mentor_token or None}
+               "brokerage": profile.brokerage_per_order, "language": profile.language, "telegramLinked": bool(profile.telegram_chat_id), "mentorLink": profile.mentor_token or None}
     if coach.practice_on():
         payload.update(practiceMode=profile.practice_mode, practiceBalance=round(profile.practice_balance, 2))
     return payload
@@ -181,6 +181,8 @@ def plan_for(user, profile, trade, payload, now):
                                         2 if practice else level, trade["lots"]), "stop": stop}
     # A5: the check tests only the user's own limits; no market verdict, no coach warnings, no lottery line.
     result["checklist"] = coach.checklist(user, profile, result["sizing"], now, practice)
+    # D1: planned loss at stop, estimated charges, total and points to cover charges, before Save is possible.
+    result["cost"] = trade_cost.true_cost({**trade, "stop": stop}, profile.brokerage_per_order, now.date())
     result["whatIf"] = what_if(trade, spot, years, iv)
     label = card["label"] if card else trade["symbol"]
     if trade["instrument"] != "FUT":
@@ -252,7 +254,7 @@ def overview(request):
         "licence": coach.licence(user, profile, now) if coach.practice_on() else None,
         "coolingOff": coach.cooling_off(user, profile, now), "checkin": {"done": bool(checkin), "ok": ok, "text": mind_text},
         "dangerTimes": coach.danger_times(user, now), "emotionCost": coach.emotion_cost(user, now), "lessons": coach.plan_lessons(user),
-        "monthPnl": round(coach.month_real_pnl(user, now)), "openTrades": open_trades,
+        "monthPnl": round(coach.month_real_pnl(user, now)), "dailyLimit": daily_limit.status(user, profile, now), "openTrades": open_trades,
         "recentTrades": [coach.trade_payload(trade) for trade in coach.user_trades(user).filter(exit__isnull=False)[:30]],
         "optionCost": option_cost(india_vix()), "expiryLevels": expiry_levels, "atmStrikes": atm_strikes,
         "cards": [{key: card[key] for key in ("key", "label", "price", "light", "expiry")} for card in payload["cards"]],
@@ -270,7 +272,8 @@ def update_profile(request):
         data, profile = body(request), coach.profile_for(user)
         if not coach.practice_on() and ("practiceMode" in data or data.get("resetPractice")):
             return error(PRACTICE_OFF, 403)
-        for key, field, minimum in (("capital", "capital", 0), ("riskPct", "risk_per_trade_pct", 0.1), ("monthlyLossLimit", "monthly_loss_limit", 0)):
+        for key, field, minimum in (("capital", "capital", 0), ("riskPct", "risk_per_trade_pct", 0.1), ("monthlyLossLimit", "monthly_loss_limit", 0),
+                                    ("brokerage", "brokerage_per_order", 0)):
             value = number(data, key, minimum=minimum)
             if value is not None:
                 setattr(profile, field, value)
@@ -285,7 +288,12 @@ def update_profile(request):
         if data.get("resetPractice"):
             profile.practice_balance = 100000
         profile.save()
-        return JsonResponse({"type": "success", "profile": profile_payload(profile)})
+        later = []
+        if "dailyLossLimit" in data or "dailyTradeLimit" in data:
+            loss_limit, trade_limit = number(data, "dailyLossLimit", minimum=0), number(data, "dailyTradeLimit", minimum=0)
+            later = daily_limit.change_limits(profile, loss_limit, None if trade_limit is None else int(trade_limit), now_ist())
+        return JsonResponse({"type": "success", "profile": profile_payload(profile),
+                             "dailyLimit": daily_limit.status(user, profile, now_ist()), "looserLater": bool(later)})
     except ValueError as exc:
         return error(str(exc))
 
@@ -312,6 +320,9 @@ def plan(request):
     try:
         now = now_ist()
         profile = coach.profile_for(user)
+        limit = daily_limit.status(user, profile, now)
+        if limit["locked"]:
+            return error(limit["message"], 403)   # D2: new plans wait until 09:00 on the next trading day
         trade = describe(body(request))
         return JsonResponse({"type": "success", **plan_for(user, profile, trade, decision_payload(now), now)})
     except ValueError as exc:
@@ -329,6 +340,9 @@ def trades(request):
     try:
         now = now_ist()
         profile = coach.profile_for(user)
+        limit = daily_limit.status(user, profile, now)
+        if limit["locked"]:
+            return error(limit["message"], 403)
         trade = describe(body(request))
         blocked = enforce(user, profile, trade, now)
         if blocked:
@@ -343,7 +357,8 @@ def trades(request):
             light_at_entry=card["light"]["color"] if card else "", checklist_ready=planned["checklist"]["withinLimits"],
             alert=Alert.objects.filter(index_key=trade["index_key"], created_at__gte=coach.naive(now) - dt.timedelta(minutes=30)).first() if trade["index_key"] else None,
             note=str(body(request).get("note", ""))[:240])
-        return JsonResponse({"type": "success", "trade": coach.trade_payload(record), "warnings": coach.coach_warnings(user, trade, now)})
+        return JsonResponse({"type": "success", "trade": coach.trade_payload(record), "warnings": coach.coach_warnings(user, trade, now),
+                             "dailyLimit": daily_limit.status(user, profile, now)})
     except ValueError as exc:
         return error(str(exc))
 
@@ -368,7 +383,9 @@ def close_trade(request, trade_id):
         profile.practice_balance += trade.pnl
         profile.save(update_fields=["practice_balance"])
     lesson = next((item for item in coach.plan_lessons(user)["lessons"] if item["tradeId"] == trade.id), None)
-    return JsonResponse({"type": "success", "trade": coach.trade_payload(trade), "lesson": lesson})
+    # D2: exits stay open while locked; a loss that reaches the limit locks new plans from here.
+    limit = daily_limit.status(user, coach.profile_for(user), now_ist())
+    return JsonResponse({"type": "success", "trade": coach.trade_payload(trade), "lesson": lesson, "dailyLimit": limit})
 
 
 def alerts_reply(user):

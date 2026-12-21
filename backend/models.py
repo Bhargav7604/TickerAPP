@@ -303,6 +303,15 @@ class TraderProfile(models.Model):
     language = models.CharField(max_length=2, default="en", choices=LANGUAGES)
     telegram_chat_id = models.CharField(max_length=40, blank=True, default="")
     mentor_token = models.CharField(max_length=48, blank=True, default="")
+    # D1: brokerage per order used in the cost estimate before a trade.
+    brokerage_per_order = models.FloatField(default=20)
+    # D2: My daily limit (0 = not set). Looser limits wait in next_* until next_limits_from; the lock is kept on the server.
+    daily_loss_limit = models.FloatField(default=0)
+    daily_trade_limit = models.PositiveIntegerField(default=0)
+    next_daily_loss_limit = models.FloatField(blank=True, null=True)
+    next_daily_trade_limit = models.PositiveIntegerField(blank=True, null=True)
+    next_limits_from = models.DateField(blank=True, null=True)
+    daily_lock_until = models.DateTimeField(blank=True, null=True)
     updated_at = models.DateTimeField(auto_now=True)
 
 
