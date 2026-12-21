@@ -8,6 +8,7 @@ import EquityTerminal from "./equityTerminal";
 import { EQUITY_COLUMNS, DEFAULT_EQUITY_COLUMNS, batches, contractLabel, directionClass, equityPollDelay, expiryLabel, formatChange, formatLots, formatPrice, futuresForMonth, mergeContracts, readEquityPreferences, reconcileEquityQuotes } from "../equityData";
 import "../equity.css";
 import "../equityTerminal.css";
+import { spotText } from "../spot";
 
 
 const priceCell = (id, value) => id === "changePct" ? formatChange(value) : id.endsWith("Lots") ? formatLots(value) : formatPrice(value);
@@ -118,6 +119,7 @@ function Equity({ api, username, indexOptions = false }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [status, setStatus] = useState("");
+  const [spot, setSpot] = useState(null);  // B1: NIFTY spot and its time from the shared price store
   const [notice, setNotice] = useState("");
   const [view, setView] = useState(indexOptions ? "options" : "watchlist");
   const [month, setMonth] = useState(0);
@@ -259,7 +261,7 @@ function Equity({ api, username, indexOptions = false }) {
       try {
         const response = await api.quotes(requestedKey.split(","), abort.signal);
         delay = equityPollDelay(response, 4000);
-        if (!abort.signal.aborted) { setQuotes(previous => reconcileEquityQuotes(previous, response.quotes)); setStatus(response.message || response.status); }
+        if (!abort.signal.aborted) { setQuotes(previous => reconcileEquityQuotes(previous, response.quotes)); setStatus(response.message || response.status); setSpot(response.spot || null); }
       } catch (error) {
         if (!abort.signal.aborted) { setQuotes({}); setStatus(error.message); }
       }
@@ -334,6 +336,7 @@ function Equity({ api, username, indexOptions = false }) {
     <div className={`eq-head${terminal ? "" : " page-sticky-head"}`}>
     <div className="eq-command">
     <div className="eq-heading"><h1>{title}</h1><span className="eq-state">{api.preview ? "Sample data" : indexOptions ? "NSE + BSE options" : "NSE derivatives"}</span>
+      {spot && <span className="eq-state eq-spot" aria-label="NIFTY spot">{spotText("NIFTY", spot)}</span>}
       <time>{new Date().toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" })}</time>
       <span className="eq-readonly">Read-only</span>
     </div>

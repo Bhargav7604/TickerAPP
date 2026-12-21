@@ -10,8 +10,9 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from . import price_store
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result, catalogue
-from .live_cache import read_feed, remember
+from .live_cache import remember
 from .market_contracts import MARKET_TZ, market_today
 from .models import OptionOIBaseline, OptionOISnapshot
 from .oi_recorder import INDEX_CHOICE_MESSAGE, OPTION_INDEXES, SPOT_KEYS, is_recording_time, quote_all, select_strikes
@@ -342,13 +343,10 @@ def _chain_payload(index_key, expiry, window, strike_range):
 
 
 def live_spot(index_key):
-    """Spot from the streaming index feed when it is live, else the latest recorded underlying."""
-    payload, age = read_feed(1)
-    if payload and payload.get("status") == "live" and age < 15:
-        token = payload.get("spotTokens", {}).get(index_key)
-        price = (payload.get("ticks", {}).get(str(token)) or {}).get("last_price")
-        if price:
-            return price
+    """B1: spot from the shared price store (stream ticks and quotes, the newest wins), else the latest recorded underlying."""
+    entry = price_store.spot(index_key)
+    if entry:
+        return entry["price"]
     return (OptionOISnapshot.objects.filter(index_key=index_key, underlying__isnull=False)
             .order_by("-bucket_time").values_list("underlying", flat=True).first())
 
@@ -411,11 +409,13 @@ def live_chain_payload(index_key, expiry, window=DEFAULT_CHANGE_WINDOW, strike_r
     base, baseline_source = baselines(index_key, expiry, now.date(), buckets, [item for item in latest if item in recorded] or list(latest))
     if baseline_source != "previous close" and not buckets:
         baseline_source = "unavailable"
-    spot = (entries.get(spot_key, {}).get("data") or {}).get("ltp") or spot
+    # B1: the spot shown and used is the shared store's (the quote above has just updated it where newer), with its time.
+    stored = price_store.spot(index_key)
+    spot = stored["price"] if stored else (entries.get(spot_key, {}).get("data") or {}).get("ltp") or spot
     fetched = [entry["at"] for key, entry in entries.items() if key != spot_key and entry.get("data")]
     lot_size = int(chosen["lot_size"].iloc[0]) if "lot_size" in chosen and not chosen.empty else lot_size_for(index_key, expiry)
     chain = add_window_change(build_chain(latest, base, spot, now, lot_size), buckets, now, window)
-    return {**chain, "bucketTime": int(min(fetched)), "baseline": baseline_source, "live": True, "retryAfterMs": retry,
+    return {**chain, "bucketTime": int(min(fetched)), "baseline": baseline_source, "live": True, "retryAfterMs": retry, "spot": price_store.public(stored),
             "expiry": expiry.isoformat(), "range": strike_range, "totalStrikes": len({strike for strike, _ in every.values()}),
             "maxPain": max_pain(open_interest), "marketOpen": is_recording_time(dt.datetime.now(MARKET_TZ))}
 

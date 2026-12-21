@@ -14,6 +14,7 @@ import { CHART, MONO, SANS } from "../ui/brand";
 import { Panel, Tag, toneColor } from "./boardUi";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
 import { indexOn, useSwitches } from "../switches";
+import { spotPrice, spotTime } from "../spot";
 
 const LIVE_MS = 5000;
 const IDLE_MS = 60000;
@@ -407,7 +408,7 @@ function StraddlePanel({ api, index, onIndex, prefs, compact, showChart, showTab
           {withArrow(move.change, `${signed(move.change)}${Number.isFinite(move.pct) ? ` (${move.pct > 0 ? "+" : move.pct < 0 ? "−" : ""}${Math.abs(move.pct).toFixed(1)}%)` : ""}`)} since {timeLabel(move.since)}
         </Box>}
       </Box>
-      <Stat label="Spot" note={Number.isFinite(straddle) && current.spot ? `${(straddle / current.spot * 100).toFixed(2)}% of spot` : null}>{money(current.spot)}</Stat>
+      <Stat label={data.spot ? `Spot · ${spotTime(data.spot)}` : "Spot"} note={Number.isFinite(straddle) && current.spot ? `${(straddle / current.spot * 100).toFixed(2)}% of spot` : null}>{data.spot ? spotPrice(data.spot) : money(current.spot)}</Stat>
       <Stat label="Synthetic">{money(current.synthetic)}</Stat>
       {!compact && <Stat label="CE · PE"><Box component="span" sx={{ color: "success.main" }}>{money(current.ce ?? atmRow?.ce)}</Box> · <Box component="span" sx={{ color: "error.main" }}>{money(current.pe ?? atmRow?.pe)}</Box></Stat>}
       <Stat label="Avg straddle">{money(last(average))}</Stat>

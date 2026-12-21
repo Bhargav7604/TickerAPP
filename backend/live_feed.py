@@ -9,7 +9,8 @@ from django.utils import timezone
 from kiteconnect import KiteTicker
 
 from . import market_data
-from .instruments import resolve_spot_tokens
+from . import price_store
+from .instruments import SPOT_INSTRUMENTS, resolve_spot_tokens
 from .live_cache import publish_feed
 from .market_contracts import contract_to_payload, get_master_contract, resolve_contract_rows
 from .models import KiteSettings, LiveMarketFeed
@@ -57,6 +58,8 @@ class SharedMarketFeed:
         self.last_db_publish = 0.0
         self.last_db_status = None
         self.exhausted = False
+        self.pending_prices = {}
+        self.price_names = {}
 
     def renew_lease(self):
         now = time.time()
@@ -76,11 +79,14 @@ class SharedMarketFeed:
         frame = get_master_contract()
         contracts = {}
         tokens = set()
+        names = {}
         for (month, key), row in resolve_contract_rows(frame).items():
             token = int(row["instrument_token"])
             contracts.setdefault(month, {})[key] = {**contract_to_payload(row), "token": token}
             tokens.add(token)
+            names[token] = f"{row.get('exchange') or 'NFO'}:{row['tradingsymbol']}"
         spots = resolve_spot_tokens(frame)
+        names.update({token: f"{SPOT_INSTRUMENTS[key][0]}:{SPOT_INSTRUMENTS[key][1]}" for key, token in spots.items() if token is not None})
         tokens.update(token for token in spots.values() if token is not None)
         # A1: only instruments of switched-on segments are subscribed (a switch change gives a new signature and a reconnect).
         tokens = sorted(token for token in tokens if market_data.token_on(token, frame))
@@ -91,10 +97,15 @@ class SharedMarketFeed:
             except Exception:
                 extra = dict(self.extra_tokens)  # keep the last good board subscription
         extra = {token: mode for token, mode in extra.items() if market_data.token_on(token, frame)}
+        # B1: the board's index spots (FINNIFTY, INDIA VIX, ...) go to the shared price store as well.
+        board_indices = getattr(self.tracker, "indices", None)
+        for index in board_indices if isinstance(board_indices, list) else []:
+            names.setdefault(index["token"], f"{market_data.token_exchange(index['token'], frame)}:{index['name']}")
         signature = (credentials.api_key, credentials.access_token, tuple(tokens), tuple(sorted(extra.items())))
         with self.lock:
             self.contracts = contracts
             self.spot_tokens = spots
+            self.price_names = names
             if signature == self.signature and not self.exhausted:
                 return
         self.disconnect()
@@ -133,10 +144,13 @@ class SharedMarketFeed:
         with self.lock:
             if ticker is not self.ticker or not self.connected:
                 return
+            names = getattr(self, "price_names", {})
             for tick in ticks:
                 token = tick.get("instrument_token")
                 if token in self.tokens:
                     self.ticks[str(token)] = public_tick(tick)
+                if token in names:
+                    self.pending_prices[names[token]] = (tick.get("last_price"), time.time())
             self.last_message = time.time()
         if self.tracker is not None and self.extra_tokens:
             try:
@@ -176,6 +190,11 @@ class SharedMarketFeed:
             }
         # Every second to the shared cache, which pages read; to Postgres every few seconds as the fallback copy.
         publish_feed(1, payload)
+        # B1: the same ticks feed the shared price store (index spots and futures), timed when the server received them.
+        with self.lock:
+            prices, self.pending_prices = (self.pending_prices if live else {}), {}
+        if prices:
+            price_store.record(prices, price_store.STREAM)
         if payload["status"] == self.last_db_status and time.time() - self.last_db_publish < FEED_DB_EVERY:
             return 1
         self.last_db_publish, self.last_db_status = time.time(), payload["status"]

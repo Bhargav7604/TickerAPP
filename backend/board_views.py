@@ -10,6 +10,7 @@ from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
 from .board_tracker import SCANNER_IDS, SESSION_CLOSE, SESSION_OPEN, SNAPSHOT_ID
+from . import price_store
 from .board_universe import universe
 from .equity import HISTORY_CACHE_ID, broker, cache_retry_ms, cached_broker_result
 from .live_cache import read_feed, read_feed_body
@@ -76,7 +77,7 @@ def board_snapshot(request):
         calendar = cached_calendar(today)
     except Exception:
         calendar = []
-    extra = {"calendar": calendar, "holidays": MARKET_HOLIDAYS}
+    extra = {"calendar": calendar, "holidays": MARKET_HOLIDAYS, "spots": price_store.board_spots()}  # B1: index spots and times
     body, age = read_feed_body(SNAPSHOT_ID)
     if body is None:
         return JsonResponse({"type": "success", "status": "offline", "rows": [], "fields": [], "indices": [], **extra,

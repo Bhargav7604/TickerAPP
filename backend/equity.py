@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from . import market_data
+from . import market_data, price_store
 from .market_hours import fno_close
 from .live_cache import safe_add, safe_delete, safe_get, safe_get_many, safe_set, safe_set_many
 from .market_contracts import CONTRACT_MONTH_INDEX, CONTRACT_NAMES, get_master_contract, market_today, resolve_contract_rows
@@ -348,12 +348,14 @@ def quotes(request, index_options=False):
         return auth
     try:
         ids = read_ids(request)
+        # B1: NIFTY spot from the shared price store, with its time, as Home, Option Chain and Straddle show it.
+        spot = price_store.public(price_store.spot("nifty"))
         if not ids:
-            return JsonResponse({"type": "success", "quotes": {}, "status": "empty"})
+            return JsonResponse({"type": "success", "quotes": {}, "status": "empty", "spot": spot})
         rows = selected_rows(ids, index_options)
         client, session = broker()
         if not client:
-            return JsonResponse({"type": "success", "quotes": {}, "status": "offline", "message": "Zerodha session is not connected. Refresh it in admin."})
+            return JsonResponse({"type": "success", "quotes": {}, "status": "offline", "spot": spot, "message": "Zerodha session is not connected. Refresh it in admin."})
         lots = {row["exchange"] + ":" + row["tradingsymbol"]: int(row["lot_size"]) for _, row in rows.iterrows()}
         def fetch(missing):
             raw = client.quote(missing)
@@ -363,7 +365,7 @@ def quotes(request, index_options=False):
                 for key, value in entries.items() if value["data"] is not None}
         retry = cache_retry_ms(QUOTE_CACHE_ID, entries, ids, 3)
         unavailable = [key for key, value in entries.items() if value["data"] is None]
-        return JsonResponse({"type": "success", "quotes": data, "status": "waiting" if retry else "ready",
+        return JsonResponse({"type": "success", "quotes": data, "status": "waiting" if retry else "ready", "spot": spot,
                              "retryAfterMs": retry, "unavailableIds": unavailable})
     except ValueError as exc:
         return failure(str(exc))

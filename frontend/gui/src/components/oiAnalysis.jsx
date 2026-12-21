@@ -10,6 +10,7 @@ import {
   STRIKE_RANGES, timeLabel,
 } from "../oiData";
 import { indexOn, useSwitches } from "../switches";
+import { spotPrice, spotTime } from "../spot";
 
 const TREND_REFRESH_MS = 30000;
 const LIVE_REFRESH_MS = 3000;
@@ -137,7 +138,7 @@ function ChainSummary({ chain, indexLabel }) {
   const totals = chain.totals || {};
   const windowTotals = chain.windowTotals;
   return <section className="oi-stats oi-chain-stats" aria-label="Option chain summary">
-    <Stat label="Spot" value={formatPrice(chain.underlying)} tone="oi-spot-value" />
+    <Stat label={chain.spot ? `Spot · ${spotTime(chain.spot)}` : "Spot"} value={chain.spot ? spotPrice(chain.spot) : formatPrice(chain.underlying)} tone="oi-spot-value" />
     <Stat label="ATM" value={chain.atm?.toLocaleString("en-IN") ?? "--"} />
     <Stat label="Expiry" value={chain.expiry ? new Date(chain.expiry + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "--"} />
     <Stat label="PCR (OI)" value={formatRatio(totals.pcr)} tone={totals.pcr >= 1 ? "oi-up" : totals.pcr ? "oi-down" : ""} />

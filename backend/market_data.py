@@ -72,7 +72,14 @@ class GuardedClient:
         return getattr(self._client, method)(allowed) if allowed else {}
 
     def quote(self, *instruments):
-        return self._by_name("quote", instruments)
+        data = self._by_name("quote", instruments)
+        # B1: every quote also updates the shared price store (only where it is newer than what is stored).
+        try:
+            from . import price_store
+            price_store.record({name: (quote.get("last_price"), None) for name, quote in data.items() if isinstance(quote, dict)}, price_store.QUOTE)
+        except Exception:
+            pass
+        return data
 
     def ltp(self, *instruments):
         return self._by_name("ltp", instruments)

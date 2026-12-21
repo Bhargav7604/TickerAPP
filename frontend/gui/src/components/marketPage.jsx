@@ -8,6 +8,7 @@ import { withArrow } from "../trend";
 import { AdvanceDonut, BreadthColumns, DriverBars, IndexSpark } from "./marketGraphs";
 import { GlobalCues } from "./globalCues";
 import { useSwitches } from "../switches";
+import { spotTime } from "../spot";
 
 export { GLOBAL_GROUPS, globalQuotesUrl } from "./globalCues";
 
@@ -72,6 +73,7 @@ function IndexCard({ ix }) {
     <Typography sx={{ ...mono, fontSize: 20, fontWeight: 850, mt: 0.25 }}>{fp(ix.ltp)}
       <Box component="small" sx={{ ml: 0.75, fontSize: 12, color: good ? UP : DOWN }}>{Number.isFinite(change) ? `${change >= 0 ? "+" : ""}${change.toFixed(vix ? 2 : 1)}` : ""}</Box>
     </Typography>
+    {ix.spot && <Typography variant="caption" color="text.secondary" sx={{ ...mono, display: "block", fontSize: 11 }}>{spotTime(ix.spot)}</Typography>}
     <IndexSpark ix={ix} good={good} />
     <Typography variant="caption" color="text.secondary" sx={{ display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
       {vix ? (ix.ltp < 12 ? "Very calm — option premiums cheap" : ix.ltp < 16 ? "Normal volatility" : ix.ltp < 20 ? "Nervous — wider swings" : "Fear — big swings likely")

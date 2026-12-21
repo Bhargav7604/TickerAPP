@@ -18,7 +18,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.gzip import gzip_page
 from django.views.decorators.http import require_GET
 
-from . import switches
+from . import price_store, switches
 from .board_tracker import SNAPSHOT_ID as BOARD_SNAPSHOT_ID
 from .equity import QUOTE_CACHE_ID, broker, cached_broker_result, catalogue
 from .live_cache import read_feed, remember, safe_get
@@ -260,7 +260,8 @@ def live_point(index_key, expiry):
     fetched = [entry["at"] for key, entry in entries.items() if key != spot_key and entry.get("data")]
     if not prices or not fetched:
         return None
-    spot = ((entries.get(spot_key) or {}).get("data") or {}).get("ltp") or spot
+    stored = price_store.spot(index_key)  # B1: the shared store's spot, as every page shows it
+    spot = stored["price"] if stored else ((entries.get(spot_key) or {}).get("data") or {}).get("ltp") or spot
     strikes = sorted({strike for strike, _ in names.values()})
     current = point(int(min(fetched)), strikes, prices, spot, ois, averages, board_vix())
     if current:
@@ -318,7 +319,8 @@ def straddle_payload(index_key, expiry, day=None, now=None):
     return {"index": index_key, "label": OPTION_INDEXES[index_key], "expiry": expiry.isoformat(), "day": day.isoformat(),
             "days": [item.isoformat() for item in days], "dte": (expiry - today).days, "live": live is not None,
             "source": source, "current": current, "series": series, "table": table, "closeWindow": close_window(day, expiry),
-            "marketOpen": is_recording_time(now), "message": "" if current else NO_DATA}
+            "marketOpen": is_recording_time(now), "message": "" if current else NO_DATA,
+            "spot": price_store.public(price_store.spot(index_key)) if day == today else None}
 
 
 def straddle_expiries(index_key, today=None):

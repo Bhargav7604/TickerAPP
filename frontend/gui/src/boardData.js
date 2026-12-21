@@ -69,7 +69,13 @@ export function stockFrom(fields, values, paceFrac) {
 export function decodeSnapshot(data) {
   const fields = data?.fields || [];
   const stocks = (data?.rows || []).map(row => stockFrom(fields, row, data.paceFrac)).filter(st => finite(st.pc));
-  const indices = (data?.indices || []).map(ix => ({ ...ix, pc: pctOf(ix.ltp, ix.prev) }));
+  // B1: the price store's spot and time replace the board's own copy, so Home matches every other page.
+  const spots = data?.spots || {};
+  const indices = (data?.indices || []).map(ix => {
+    const spot = spots[ix.key];
+    const ltp = spot && finite(spot.price) ? spot.price : ix.ltp;
+    return { ...ix, ltp, spot: spot || null, pc: pctOf(ltp, ix.prev) };
+  });
   return {
     status: data?.status || "offline", message: data?.message || "", session: data?.session || null, asOf: data?.asOf || null,
     minute: data?.minute ?? null, paceFrac: data?.paceFrac ?? 1, stocks, indices,
