@@ -7,9 +7,6 @@ import math
 
 from .oi_analysis import RISK_FREE_RATE, _cdf, option_price
 
-DEFAULT_FUTURES_STOP_PCT = 0.5
-DEFAULT_OPTION_BUY_STOP_PCT = 30
-DEFAULT_OPTION_SELL_STOP_PCT = 50
 PROFIT_KEEP_FRACTION = 2 / 3
 NEWS_IV_DROP = 0.2
 SELLER_SHOCK_PCT = 1.0
@@ -19,14 +16,6 @@ DELIVERY_WARNING_DAYS = 3
 
 def rupees(value):
     return f"₹{abs(value):,.0f}"
-
-
-def default_stop(side, entry, instrument):
-    if instrument == "FUT":
-        move = entry * DEFAULT_FUTURES_STOP_PCT / 100
-        return round(entry - move if side == "buy" else entry + move, 2)
-    pct = DEFAULT_OPTION_BUY_STOP_PCT if side == "buy" else -DEFAULT_OPTION_SELL_STOP_PCT
-    return round(entry * (1 - pct / 100), 2)
 
 
 def position_size(capital, risk_pct, entry, stop, lot_size, licence_level=2, lots_wanted=None):

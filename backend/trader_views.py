@@ -15,11 +15,12 @@ from .equity import broker, catalogue
 from .market_contracts import CONTRACT_NAMES, MARKET_TZ, get_master_contract, resolve_contracts
 from .models import Alert, CheckIn, MarketNote, Trade, TraderProfile
 from .oi_analysis import chain_payload, years_to_expiry
-from .risk import (break_even_odds, default_stop, expiry_close_level, option_cost, position_size, protect_profit,
+from .risk import (break_even_odds, expiry_close_level, option_cost, position_size, protect_profit,
                    seller_alarm, stock_expiry_warning, what_if)
 from .views import protected
 
 INSTRUMENTS = ("FUT", "CE", "PE")
+OWN_STOP = "Enter your own stop price"  # A4: the stop is always the user's own; the app never suggests one.
 SIDES = ("buy", "sell")
 
 
@@ -84,13 +85,23 @@ def contract_row(symbol):
     return rows.iloc[0] if not rows.empty else None
 
 
+def own_stop(data):
+    try:
+        stop = number(data, "stop", minimum=0.05)
+    except ValueError:
+        raise ValueError(OWN_STOP)
+    if stop is None:
+        raise ValueError(OWN_STOP)
+    return stop
+
+
 def describe(data):
     """Validate a proposed trade and fill lot size, symbol and expiry from the instrument catalogue."""
     instrument, side = data.get("instrument", "FUT"), data.get("side", "buy")
     if instrument not in INSTRUMENTS or side not in SIDES:
         raise ValueError("Choose futures, a call or a put, and buy or sell.")
     trade = {"instrument": instrument, "side": side, "lots": int(number(data, "lots", minimum=1) or 1),
-             "entry": number(data, "entry", minimum=0.05), "stop": number(data, "stop", minimum=0),
+             "entry": number(data, "entry", minimum=0.05), "stop": own_stop(data),
              "strike": number(data, "strike"), "symbol": str(data.get("symbol") or "").strip().upper(),
              "index_key": data.get("index", "") if data.get("index") in CONTRACT_NAMES else "", "emotion": data.get("emotion", "calm")}
     if trade["emotion"] not in dict(Trade.EMOTIONS):
@@ -164,12 +175,12 @@ def plan_for(user, profile, trade, payload, now):
     result = {"trade": {key: (value.isoformat() if isinstance(value, dt.date) else value) for key, value in trade.items()},
               "checklist": coach.checklist(user, profile, card, danger, now, practice),
               "warnings": coach.coach_warnings(user, trade, now), "dangerNow": coach.danger_times(user, now)["now"]}
-    stop = trade["stop"] or default_stop(trade["side"], trade["entry"], trade["instrument"])
+    stop = trade["stop"]
     # With practice off there is no licence ladder, so no lot cap from it.
     level = coach.licence(user, profile, now)["level"] if coach.practice_on() else 2
     capital = profile.practice_balance if practice else profile.capital
     result["sizing"] = {**position_size(capital, profile.risk_per_trade_pct, trade["entry"], stop, trade["lot_size"],
-                                        2 if practice else level, trade["lots"]), "stop": stop, "stopSuggested": trade["stop"] is None}
+                                        2 if practice else level, trade["lots"]), "stop": stop}
     result["whatIf"] = what_if(trade, spot, years, iv)
     label = card["label"] if card else trade["symbol"]
     if trade["instrument"] != "FUT":

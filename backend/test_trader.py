@@ -218,13 +218,13 @@ class TraderApiTests(TestCase):
     def test_learners_cannot_place_real_trades_and_practice_balance_moves(self):
         switch(practice_mode=True)
         self.post("/api/trader/profile/", {"capital": 200000, "riskPct": 1, "monthlyLossLimit": 10000, "practiceMode": False})
-        trade = {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 1, "entry": 100}
+        trade = {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 1, "entry": 100, "stop": 99}
         blocked = self.post("/api/trader/trades/", trade)
         self.assertEqual(blocked.status_code, 403)
         self.assertIn("Learner's licence", blocked.json()["message"])
         self.post("/api/trader/profile/", {"practiceMode": True})
         made = self.post("/api/trader/trades/", trade).json()["trade"]
-        self.assertEqual((made["practice"], made["stop"]), (True, 99.5))
+        self.assertEqual((made["practice"], made["stop"]), (True, 99))
         closed = self.post(f"/api/trader/trades/{made['id']}/close/", {"exit": 110}).json()
         self.assertEqual(closed["trade"]["pnl"], 100)
         self.assertEqual(TraderProfile.objects.get(user=self.user).practice_balance, 100100)
@@ -306,3 +306,33 @@ class PracticeSwitchTests(TestCase):
         switch(practice_mode=True)
         self.assertEqual(self.post("/api/trader/profile/", {"practiceMode": True}).status_code, 200)
         self.assertEqual(self.client.get("/api/trader/replay/", **self.headers).status_code, 200)
+
+
+class OwnStopTests(TestCase):
+    """A4: the plan cannot be checked or saved without a stop typed by the user; the app never suggests one."""
+
+    def setUp(self):
+        self.user = User(username="stop-user")
+        self.user.set_password("test-password")
+        self.user.save()
+        login = self.client.post("/api/login/", json.dumps({"username": "stop-user", "password": "test-password"}), content_type="application/json")
+        self.headers = {"HTTP_AUTHORIZATION": "jwt-token " + login.json()["jwtToken"]}
+        self.client.post("/api/trader/profile/", json.dumps({"capital": 200000, "riskPct": 1}), content_type="application/json", **self.headers)
+
+    def post(self, url, data):
+        return self.client.post(url, json.dumps(data), content_type="application/json", **self.headers)
+
+    def test_blank_or_zero_stop_is_refused(self):
+        trade = {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 1, "entry": 100}
+        for stop in (None, "", 0):
+            for url in ("/api/trader/plan/", "/api/trader/trades/"):
+                response = self.post(url, {**trade, "stop": stop})
+                self.assertEqual((response.status_code, response.json()["message"]), (400, "Enter your own stop price"))
+        self.assertFalse(Trade.objects.exists())
+
+    def test_the_users_stop_is_the_one_saved(self):
+        trade = {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 1, "entry": 100, "stop": 97.5}
+        plan = self.post("/api/trader/plan/", trade).json()
+        self.assertEqual(plan["sizing"]["stop"], 97.5)
+        self.assertNotIn("stopSuggested", plan["sizing"])
+        self.assertEqual(self.post("/api/trader/trades/", trade).json()["trade"]["stop"], 97.5)

@@ -59,6 +59,8 @@ function PlanTab({ api, overview, onSaved }) {
   };
   // A2: practice money exists only while the server's practice switch is on.
   const practice = overview.practice && overview.profile.practiceMode;
+  // A4: no suggested stop. Checking and saving wait for a stop the user typed.
+  const ownStop = Number(form.stop) > 0;
   const money = overview.practice ? (practice ? "practice money" : "real money") : "";
   return <div className="desk-plan">
     <form className="desk-card desk-form" onSubmit={check} aria-label="Plan a trade">
@@ -72,9 +74,11 @@ function PlanTab({ api, overview, onSaved }) {
       <label>Buy or sell<select value={form.side} onChange={event => update("side", event.target.value)}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>
       <label>Lots<input type="number" min="1" value={form.lots} onChange={event => update("lots", event.target.value)} /></label>
       <label>Price<input type="number" step="0.05" value={form.entry} onChange={event => update("entry", event.target.value)} placeholder="blank = latest price" /></label>
-      <label>Exit if wrong (stop)<input type="number" step="0.05" value={form.stop} onChange={event => update("stop", event.target.value)} placeholder="blank = suggested" /></label>
+      <label>Exit if wrong (stop)<input type="number" step="0.05" min="0.05" required aria-label="Exit if wrong (stop)" value={form.stop} onChange={event => update("stop", event.target.value)}
+        aria-describedby={ownStop ? undefined : "desk-own-stop"} />
+        {!ownStop && <span id="desk-own-stop" className="desk-field-note">Enter your own stop price</span>}</label>
       <label>How do you feel?<select value={form.emotion} onChange={event => update("emotion", event.target.value)}>{EMOTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <button type="submit" className="desk-primary">Check this trade</button>
+      <button type="submit" className="desk-primary" disabled={!ownStop}>Check this trade</button>
     </form>
     {error && <p className="desk-error" role="alert">{error}</p>}
     {result && <div className="desk-result">
@@ -84,7 +88,7 @@ function PlanTab({ api, overview, onSaved }) {
       <section className="desk-card"><h2>Money guard</h2>
         <p>{result.sizing.text}</p>
         {result.sizing.warning && <Note tone="danger">{result.sizing.warning}</Note>}
-        <p className="desk-muted">Exit if wrong at <b>{price(result.sizing.stop)}</b>{result.sizing.stopSuggested ? " (suggested)" : ""} · price {price(result.trade.entry)}{money && ` · ${money}`}</p>
+        <p className="desk-muted">Exit if wrong at <b>{price(result.sizing.stop)}</b> · price {price(result.trade.entry)}{money && ` · ${money}`}</p>
       </section>
       {result.breakEven && <section className="desk-card"><h2>Will this option make money?</h2><p>{result.breakEven.text}</p></section>}
       {result.sellerAlarm && <section className="desk-card is-danger"><h2>Option seller safety alarm</h2><p>{result.sellerAlarm.text}</p></section>}
@@ -93,7 +97,7 @@ function PlanTab({ api, overview, onSaved }) {
       {result.stockExpiry && <Note tone="danger">{result.stockExpiry.text}</Note>}
       {result.whatIf.length > 0 && <section className="desk-card"><h2>What if</h2><ul className="desk-whatif">{result.whatIf.map(item =>
         <li key={item.label}><span>{item.label}</span><b className={item.pnl >= 0 ? "desk-up" : "desk-down"}>{withArrow(item.pnl, `${item.pnl >= 0 ? "+" : ""}${rupees(item.pnl)}`, 0)}</b></li>)}</ul></section>}
-      <button type="button" className="desk-primary" onClick={save}>Add to my trade list{money && ` (${money})`}</button>
+      <button type="button" className="desk-primary" onClick={save} disabled={!ownStop}>Add to my trade list{money && ` (${money})`}</button>
       {saved && <Note>Saved to your trade list.{saved.warnings.length ? " The coach noted: " + saved.warnings.join(" ") : ""}</Note>}
     </div>}
   </div>;

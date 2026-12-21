@@ -33,6 +33,7 @@
 .desk-note.is-warning { background: var(--ui-warning-bg); color: var(--ui-warning-ink); border-color: var(--ui-warning-line); }
 .desk-note.is-danger { background: var(--ui-red-soft); color: var(--ui-red); border-color: var(--ui-red); font-weight: 650; }
 
+.desk-field-note { display: block; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--ui-red); }
 .desk-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
 .desk-page label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 650; color: var(--ui-muted); }
 .desk-page input, .desk-page select { height: 38px; min-width: 0; padding: 0 10px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink); font-size: 14px; }
