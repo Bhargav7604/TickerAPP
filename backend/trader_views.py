@@ -13,7 +13,7 @@ from .alerts import alert_payload, report_card, verify_record
 from .decision import decision_payload, india_vix
 from .equity import broker, catalogue
 from .market_contracts import CONTRACT_NAMES, MARKET_TZ, get_master_contract, resolve_contracts
-from .models import Alert, CheckIn, MarketNote, Trade, TraderProfile
+from .models import Alert, CheckIn, Trade, TraderProfile
 from .oi_analysis import chain_payload, years_to_expiry
 from .risk import (break_even_odds, expiry_close_level, option_cost, position_size, protect_profit,
                    seller_alarm, stock_expiry_warning, what_if)
@@ -165,22 +165,21 @@ def broker_margin(trade):
 
 def plan_for(user, profile, trade, payload, now):
     card = card_for(payload, trade["index_key"]) if trade["index_key"] else None
-    danger = [note.message for note in MarketNote.objects.filter(date=now.date(), level="danger")]
     practice = practicing(profile)
     chain, spot, years, iv, ltp = market_inputs(trade)
     if trade["entry"] is None:
         trade["entry"] = ltp if trade["instrument"] != "FUT" else (card and card["price"])
     if trade["entry"] is None:
         raise ValueError("Enter the price you plan to trade at.")
-    result = {"trade": {key: (value.isoformat() if isinstance(value, dt.date) else value) for key, value in trade.items()},
-              "checklist": coach.checklist(user, profile, card, danger, now, practice),
-              "warnings": coach.coach_warnings(user, trade, now), "dangerNow": coach.danger_times(user, now)["now"]}
+    result = {"trade": {key: (value.isoformat() if isinstance(value, dt.date) else value) for key, value in trade.items()}}
     stop = trade["stop"]
     # With practice off there is no licence ladder, so no lot cap from it.
     level = coach.licence(user, profile, now)["level"] if coach.practice_on() else 2
     capital = profile.practice_balance if practice else profile.capital
     result["sizing"] = {**position_size(capital, profile.risk_per_trade_pct, trade["entry"], stop, trade["lot_size"],
                                         2 if practice else level, trade["lots"]), "stop": stop}
+    # A5: the check tests only the user's own limits; no market verdict, no coach warnings, no lottery line.
+    result["checklist"] = coach.checklist(user, profile, result["sizing"], now, practice)
     result["whatIf"] = what_if(trade, spot, years, iv)
     label = card["label"] if card else trade["symbol"]
     if trade["instrument"] != "FUT":
@@ -192,8 +191,6 @@ def plan_for(user, profile, trade, payload, now):
                                                  trade["lot_size"], years, iv, label, broker_margin(trade))
         option_row = next((row for row in (chain or {}).get("rows", []) if row["strike"] == trade["strike"]), None)
         side = option_row and option_row.get("call" if trade["instrument"] == "CE" else "put")
-        if side and side.get("lottery"):
-            result["lottery"] = "Lottery ticket. Very likely to become zero" + (" today." if trade["expiry"] == now.date() else " by expiry.")
         if side and side.get("decayPerHour"):
             result["timeLoss"] = f"This option loses about ₹{side['decayPerHour'] * trade['lots']:,.0f} every hour for your {trade['lots']} lot{'s' if trade['lots'] != 1 else ''}, even if the market doesn't move."
     warning = stock_expiry_warning(trade, spot or trade["entry"], now.date())
@@ -340,10 +337,10 @@ def trades(request):
             user=user, opened_at=coach.naive(now), practice=practicing(profile), index_key=trade["index_key"], symbol=trade["symbol"], instrument=trade["instrument"],
             strike=trade["strike"], expiry=trade["expiry"], side=trade["side"], lots=trade["lots"], lot_size=trade["lot_size"],
             entry=planned["trade"]["entry"], stop=planned["sizing"]["stop"], emotion=trade["emotion"],
-            light_at_entry=card["light"]["color"] if card else "", checklist_ready=planned["checklist"]["ready"],
+            light_at_entry=card["light"]["color"] if card else "", checklist_ready=planned["checklist"]["withinLimits"],
             alert=Alert.objects.filter(index_key=trade["index_key"], created_at__gte=coach.naive(now) - dt.timedelta(minutes=30)).first() if trade["index_key"] else None,
             note=str(body(request).get("note", ""))[:240])
-        return JsonResponse({"type": "success", "trade": coach.trade_payload(record), "warnings": planned["warnings"]})
+        return JsonResponse({"type": "success", "trade": coach.trade_payload(record), "warnings": coach.coach_warnings(user, trade, now)})
     except ValueError as exc:
         return error(str(exc))
 

@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Copy, Lock, Pause, Play, ShieldAlert, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Lock, Pause, Play, ShieldAlert } from "lucide-react";
 import "../traderDesk.css";
 import { clockOf, dateOf, price, rupees } from "../traderData";
-import { LANGUAGES, saveLanguage, translate } from "../i18n";
+import { ENGLISH_ONLY, LANGUAGES, readLanguage, saveLanguage, translate } from "../i18n";
 import { withArrow } from "../trend";
 
 const TABS = [["plan", "Plan a trade"], ["trades", "My trades"], ["coach", "Coach"], ["alerts", "Alerts"], ["replay", "Replay"], ["expiry", "Expiry report"], ["money", "My money"]];
@@ -30,11 +30,12 @@ function CheckIn({ api, onDone }) {
   </section>;
 }
 
+// A5: "Check against my rules" tests only the user's own limits. No verdict on the trade.
 function Checklist({ checklist }) {
-  return <div className="desk-checklist" aria-label="Pre-trade checklist">
-    <div className={`desk-verdict ${checklist.ready ? "is-ready" : "is-not-ready"}`}>{checklist.ready ? <CheckCircle2 size={22} /> : <XCircle size={22} />}{checklist.verdict}</div>
-    <ul>{checklist.checks.map(check => <li key={check.name} className={check.ok ? "is-ok" : "is-bad"}>
-      <span className="desk-lamp" aria-hidden="true" /><b>{check.name}</b><span>{check.text}</span></li>)}</ul>
+  return <div className="desk-checklist" aria-label="Check against my rules">
+    <ul>{checklist.checks.map(check => <li key={check.name} className={check.ok === false ? "is-bad" : check.ok ? "is-ok" : ""}>
+      <span className="desk-lamp" aria-hidden="true" /><b>{check.name}</b>
+      <span>{check.text}{check.ok != null && ` ${check.ok ? "Within your limit." : "Over your limit."}`}</span></li>)}</ul>
   </div>;
 }
 
@@ -78,13 +79,11 @@ function PlanTab({ api, overview, onSaved }) {
         aria-describedby={ownStop ? undefined : "desk-own-stop"} />
         {!ownStop && <span id="desk-own-stop" className="desk-field-note">Enter your own stop price</span>}</label>
       <label>How do you feel?<select value={form.emotion} onChange={event => update("emotion", event.target.value)}>{EMOTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-      <button type="submit" className="desk-primary" disabled={!ownStop}>Check this trade</button>
+      <button type="submit" className="desk-primary" disabled={!ownStop}>Check against my rules</button>
     </form>
     {error && <p className="desk-error" role="alert">{error}</p>}
     {result && <div className="desk-result">
       <Checklist checklist={result.checklist} />
-      {result.dangerNow && <Note tone="danger">{result.dangerNow}</Note>}
-      {result.warnings.map(text => <Note key={text} tone="warning">{text}</Note>)}
       <section className="desk-card"><h2>Money guard</h2>
         <p>{result.sizing.text}</p>
         {result.sizing.warning && <Note tone="danger">{result.sizing.warning}</Note>}
@@ -92,7 +91,6 @@ function PlanTab({ api, overview, onSaved }) {
       </section>
       {result.breakEven && <section className="desk-card"><h2>Will this option make money?</h2><p>{result.breakEven.text}</p></section>}
       {result.sellerAlarm && <section className="desk-card is-danger"><h2>Option seller safety alarm</h2><p>{result.sellerAlarm.text}</p></section>}
-      {result.lottery && <Note tone="danger">{result.lottery}</Note>}
       {result.timeLoss && <Note tone="warning">{result.timeLoss}</Note>}
       {result.stockExpiry && <Note tone="danger">{result.stockExpiry.text}</Note>}
       {result.whatIf.length > 0 && <section className="desk-card"><h2>What if</h2><ul className="desk-whatif">{result.whatIf.map(item =>
@@ -298,10 +296,10 @@ function MoneyTab({ api, overview, onSaved, lang, setLang }) {
         <button type="button" className="desk-secondary" onClick={() => save({ resetPractice: true })}>Reset to ₹1,00,000</button>
       </div>
     </section>}
-    <section className="desk-card"><h2>Language</h2>
+    {!ENGLISH_ONLY && <section className="desk-card"><h2>Language</h2>
       <div role="group" aria-label="Language" className="desk-segments">{LANGUAGES.map(([key, label]) =>
         <button key={key} type="button" aria-pressed={lang === key} className={lang === key ? "active" : ""} onClick={() => { setLang(key); saveLanguage(key); save({ language: key }); }}>{label}</button>)}</div>
-    </section>
+    </section>}
     <section className="desk-card"><h2>Alerts on Telegram</h2>
       <p className="desk-muted">{profile.telegramLinked ? "Telegram is linked." : "Open our alert bot in Telegram, send /start, then paste your chat ID here."}</p>
       <label>Telegram chat ID<input value={form.telegramChatId} onChange={event => setForm(old => ({ ...old, telegramChatId: event.target.value }))} placeholder="e.g. 123456789" /></label>
@@ -321,7 +319,7 @@ function TraderDesk({ api }) {
   const [tab, setTab] = useState("plan");
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState("");
-  const [lang, setLang] = useState(() => { try { return localStorage.getItem("utraders-language") || "en"; } catch { return "en"; } });
+  const [lang, setLang] = useState(readLanguage);
   const abort = useRef(null);
   const load = useCallback(async () => {
     abort.current?.abort();

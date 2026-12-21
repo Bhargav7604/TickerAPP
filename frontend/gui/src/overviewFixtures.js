@@ -25,9 +25,9 @@ export function makeDecisionPayload() {
     type: "success", mustKnow: [], calendar: { nifty: expiry, banknifty: expiry, sensex: [{ date: "2026-11-27", label: "Fri 27 Nov" }] },
     expiryToday: [], marketOpen: true, lastHour: false, closesAt: Math.floor(Date.parse("2026-11-23T15:30:00+05:30") / 1000),
     now: Math.floor(Date.parse("2026-11-23T14:30:00+05:30") / 1000), disclaimer: "Sample data for the design preview.", optionCost: null, cards: [
-      card("nifty", "NIFTY", 25448.6, -0.52, ["red", "Risky time. Better to wait."], ["down", "Going down"], ["selling", "Big players are selling"]),
-      card("banknifty", "BANKNIFTY", 56120, 0.31, ["green", "Good time to trade."], ["up", "Going up"], ["buying", "Big players are buying"]),
-      card("sensex", "SENSEX", 83510.2, -0.18, ["yellow", "Unclear. Trade small."], ["flat", "Going nowhere"], ["mixed", "Big players are not clearly on one side"]),
+      card("nifty", "NIFTY", 25448.6, -0.52, ["red", "High-risk conditions"], ["down", "Going down"], ["selling", "Futures positions rising as price falls"]),
+      card("banknifty", "BANKNIFTY", 56120, 0.31, ["green", "Signals mostly agree"], ["up", "Going up"], ["buying", "Futures positions rising with price"]),
+      card("sensex", "SENSEX", 83510.2, -0.18, ["yellow", "Mixed signals"], ["flat", "Going nowhere"], ["none", "No clear position change"]),
     ],
   };
 }

@@ -1,4 +1,4 @@
-"""Plain-language home cards: market direction, big players, trap warning, Trade/Wait light and expected range.
+"""Plain-language home cards: market direction, futures positions, trap warning, the signal light and expected range.
 
 Every rule is deliberately simple and spelled out here so it can be reviewed and back-tested.
 Samatryx describes the market; nothing here tells anyone to buy or sell.
@@ -37,6 +37,12 @@ DECISION_TTL = 15  # seconds one built set of cards is shared by every request
 # The brand's full disclaimer, plus the adviser line. The app translates this exact text (frontend i18n.js).
 DISCLAIMER = ("Samatryx Terminal describes the market. It does not give buy or sell advice. F&O trading is high risk, and "
               "most individual traders lose money. Please talk to a SEBI-registered adviser before you invest.")
+# Instructions v1.0, A5: the exact words for the light and the futures position line.
+LIGHT_LABELS = {"green": "Signals mostly agree", "yellow": "Mixed signals", "red": "High-risk conditions"}
+FUTURES_UP = "Futures positions rising with price"
+FUTURES_DOWN = "Futures positions rising as price falls"
+NO_POSITION_CHANGE = "No clear position change"
+PREVIOUS_OI_TTL = 6 * 3600
 _ban_cache = {}
 
 
@@ -87,8 +93,41 @@ def big_players(oi_row, net_lots):
     else:
         sign = options or futures
     code = {1: "buying", -1: "selling", 0: "mixed"}[sign]
-    label = {"buying": "Big players are buying", "selling": "Big players are selling", "mixed": "Big players are not clearly on one side"}[code]
+    label = {"buying": FUTURES_UP, "selling": FUTURES_DOWN, "mixed": NO_POSITION_CHANGE}[code]
     return {"code": code, "label": label, "detail": " ".join(details) or "No position data yet today."}
+
+
+def futures_position(price, close, oi, previous_oi):
+    """The line shown on a card: futures open interest against the last session, named only when price and OI meet
+    the condition (A5). The light keeps its own calculation in big_players()."""
+    if not (price and close and oi and previous_oi):
+        return {"code": "none", "label": NO_POSITION_CHANGE, "detail": "No futures open interest from the last session to compare with yet."}
+    oi_pct, move = (oi / previous_oi - 1) * 100, (price / close - 1) * 100
+    detail = (f"Futures open interest {'up' if oi_pct >= 0 else 'down'} {abs(oi_pct):.1f}% since the last session; "
+              f"futures price {'up' if move >= 0 else 'down'} {abs(move):.2f}%.")
+    if oi > previous_oi and price > close:
+        return {"code": "buying", "label": FUTURES_UP, "detail": detail}
+    if oi > previous_oi and price < close:
+        return {"code": "selling", "label": FUTURES_DOWN, "detail": detail}
+    return {"code": "none", "label": NO_POSITION_CHANGE, "detail": detail}
+
+
+def previous_futures_oi(token, today):
+    """Closing open interest of the futures contract in its last session (one broker call per contract per day)."""
+    key = f"previous-futures-oi:{token}:{today.isoformat()}"
+    cached = safe_get(key)
+    if cached is not None:
+        return cached or None
+    client, _ = broker()
+    value = 0
+    if client and token:
+        try:
+            candles = client.historical_data(int(token), today - dt.timedelta(days=10), today - dt.timedelta(days=1), "day", oi=True)
+            value = (candles[-1].get("oi") if candles else 0) or 0
+        except Exception:
+            value = 0
+    safe_set(key, value, PREVIOUS_OI_TTL if value else 300)
+    return value or None
 
 
 def trap(direction_code, players_code):
@@ -116,7 +155,7 @@ def light(now, is_open, late, expiry_today, trap_warning, direction_code, player
         red.append("Price and big players disagree (possible trap).")
     red.extend(f"Big news today: {note}" for note in danger_notes)
     if red:
-        return {"color": "red", "label": "Risky time. Better to wait.", "reasons": red}
+        return {"color": "red", "label": LIGHT_LABELS["red"], "reasons": red}
     yellow = []
     if direction_code == "flat":
         yellow.append("The market is going nowhere.")
@@ -125,8 +164,8 @@ def light(now, is_open, late, expiry_today, trap_warning, direction_code, player
     elif direction_code != "flat" and {"up": "buying", "down": "selling"}[direction_code] != players_code:
         yellow.append("Price and big players point different ways.")
     if yellow:
-        return {"color": "yellow", "label": "Unclear. Trade small.", "reasons": yellow}
-    return {"color": "green", "label": "Good time to trade.", "reasons": ["Price direction and big players agree."]}
+        return {"color": "yellow", "label": LIGHT_LABELS["yellow"], "reasons": yellow}
+    return {"color": "green", "label": LIGHT_LABELS["green"], "reasons": ["Price direction and big players agree."]}
 
 
 def expected_range(key, chain, expiry, now):
@@ -203,6 +242,7 @@ def card(key, now, contracts, calendar, danger_notes, feed):
         points = [(row.bucket_time.replace(tzinfo=None), row.index_level, row.vwap) for row in rows if row.index_level]
         net_lots, as_of = latest.net_lots, latest.bucket_time.replace(tzinfo=None)
     price, change = (points[-1][1] if points else None), None
+    position = futures_position(None, None, None, None)
     if points:
         change = {"value": round(points[-1][1] - points[0][1], 2), "pct": round((points[-1][1] / points[0][1] - 1) * 100, 2), "since": "open"}
     if feed:
@@ -215,6 +255,8 @@ def card(key, now, contracts, calendar, danger_notes, feed):
                 change = {"value": round(price - close, 2), "pct": round((price / close - 1) * 100, 2), "since": "yesterday"}
             if points:
                 points.append((as_of, price, points[-1][2]))
+            if tick.get("oi"):
+                position = futures_position(price, close, tick["oi"], previous_futures_oi(token, now.date()))
     expiries = calendar.get(key) or []
     expiry = dt.date.fromisoformat(expiries[0]["date"]) if expiries else None
     oi_row, chain, oi_expiry = None, None, None
@@ -232,7 +274,7 @@ def card(key, now, contracts, calendar, danger_notes, feed):
     return {
         "key": key, "label": LABELS[key], "symbol": symbol, "price": price, "change": change,
         "asOf": int(as_of.replace(tzinfo=MARKET_TZ).timestamp()) if as_of else None, "late": late, "live": bool(feed),
-        "direction": move, "bigPlayers": players, "trap": warning,
+        "direction": move, "bigPlayers": position, "trap": warning,
         "light": light(now, is_open, late, expiry_today, warning, move["code"], players["code"], danger_notes),
         "range": expected_range(key, chain, oi_expiry, now) if oi_expiry else None,
         "expiryLevel": expiry_close_level(chain.get("rows", []), chain.get("underlying")) if chain else None,

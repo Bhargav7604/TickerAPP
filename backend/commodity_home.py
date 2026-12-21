@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET
 from .board_universe import previous_candle, previous_oi
 from .commodities import CONTINUOUS_PREFIX, KEY_PREFIX, STATS_PREFIX, compact, mcx_session
 from . import commodity_math as cm
-from .decision import DISCLAIMER, LATE_AFTER, direction, light, trap
+from .decision import DISCLAIMER, FUTURES_DOWN, FUTURES_UP, LATE_AFTER, NO_POSITION_CHANGE, direction, light, trap
 from .equity import QUOTE_CACHE_ID, broker, cache_retry_ms, cached_broker_result
 from .index_stocks import quote_batches
 from .live_dashboard import instrument
@@ -77,7 +77,7 @@ def futures_players(build, oi_change_pct, net_lots):
         details.append(f"In futures, {abs(net_lots):,.0f} more lots are waiting to {'buy' if net_lots > 0 else 'sell'}.")
     sign = 0 if positions and book and positions != book else (positions or book)
     code = {1: "buying", -1: "selling", 0: "mixed"}[sign]
-    label = {"buying": "Big players are buying", "selling": "Big players are selling", "mixed": "Big players are not clearly on one side"}[code]
+    label = {"buying": FUTURES_UP, "selling": FUTURES_DOWN, "mixed": NO_POSITION_CHANGE}[code]
     return {"code": code, "label": label, "detail": " ".join(details) or "No position data yet today."}
 
 
@@ -119,6 +119,9 @@ def card(key, now, row, quote, stat, session, continuous=None):
     late = bool(is_open and (as_of is None or now.replace(tzinfo=None) - as_of > LATE_AFTER))
     move = direction(points)
     players = futures_players(build, oi_change_pct, net_lots)
+    # A5: the card names a futures position change only when price and OI meet it; the light keeps futures_players().
+    position = {"code": {"LB": "buying", "SB": "selling"}.get(build, "none"),
+                "label": {"LB": FUTURES_UP, "SB": FUTURES_DOWN}.get(build, NO_POSITION_CHANGE), "detail": players["detail"]}
     warning = trap(move["code"], players["code"])
     expiry = row["expiry"].date()
     expiry_today = expiry == now.date()
@@ -128,7 +131,7 @@ def card(key, now, row, quote, stat, session, continuous=None):
     return {
         "key": key, "label": LABELS[key], "symbol": symbol, "price": price, "change": change,
         "asOf": int(as_of.replace(tzinfo=MARKET_TZ).timestamp()) if as_of else None, "late": late, "live": bool(quote.get("ltp")),
-        "direction": move, "bigPlayers": players, "trap": warning,
+        "direction": move, "bigPlayers": position, "trap": warning,
         "light": light(now, is_open, late, expiry_today, warning, move["code"], players["code"], [], opening_end=OPENING_END),
         "range": expected, "expiryLevel": None, "expiry": {"date": expiry.isoformat(), "isToday": expiry_today},
         "numbers": {"netLots": net_lots, "oiChangePct": round(oi_change_pct, 2) if oi_change_pct is not None else None,

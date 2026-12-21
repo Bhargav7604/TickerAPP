@@ -28,7 +28,8 @@ class RiskTests(TestCase):
         self.assertIn("more than your ₹1,000 limit", size["text"])
         size = position_size(1000000, 1, 22600, 22500, 65, lots_wanted=3)
         self.assertEqual(size["lots"], 1)
-        self.assertIn("too much risk", size["warning"])
+        self.assertIn("could lose ₹19,500", size["warning"])
+        self.assertNotIn("too much", size["warning"])
         self.assertEqual(position_size(10000000, 1, 22600, 22500, 65, licence_level=1)["lots"], 1)
 
     def test_what_if_for_futures_and_options(self):
@@ -165,17 +166,21 @@ class CoachTests(TestCase):
         result = coach.cooling_off(self.user, self.profile, at(28, 12))
         self.assertTrue(result["allDay"])
 
-    def test_checklist_needs_all_four(self):
-        card = {"light": {"color": "green", "label": "Good time to trade."}, "expiry": None}
-        result = coach.checklist(self.user, self.profile, card, [], at(28, 11), practice=True)
-        self.assertFalse(result["ready"])
-        self.assertEqual(result["verdict"], "Not ready. Take a 30-minute break.")
-        CheckIn.objects.create(user=self.user, date=dt.date(2026, 10, 28), slept_well=True, upset=False, chasing_loss=False)
-        self.assertTrue(coach.checklist(self.user, self.profile, card, [], at(28, 11), practice=True)["ready"])
-        self.assertFalse(coach.checklist(self.user, self.profile, card, ["RBI policy"], at(28, 11), practice=True)["ready"])
-        self.trade(at(28, 9, 40), -5)
-        self.trade(at(28, 9, 50), -5)
-        self.assertIn("You lost 2 times today", coach.checklist(self.user, self.profile, card, [], at(28, 11), True)["checks"][3]["text"])
+    def test_check_against_my_rules_tests_only_own_limits(self):
+        # A5: only the user's own limits, as facts; no Ready verdict and no market, news or mood checks.
+        sizing = position_size(100000, 1, 100, 90, 50, lots_wanted=3)  # 3 lots × ₹500 at risk against a ₹1,000 limit
+        result = coach.checklist(self.user, self.profile, sizing, at(28, 11), practice=False)
+        self.assertEqual([check["name"] for check in result["checks"]], ["Risk per trade", "Monthly loss limit"])
+        self.assertEqual(result["checks"][0]["text"], "At your stop this trade could lose ₹1,500 (1.5% of your money). Your limit is 1% (₹1,000).")
+        self.assertFalse(result["checks"][0]["ok"])
+        self.assertEqual(result["checks"][1]["text"], "Lost this month: ₹0 of your ₹5,000 limit.")
+        self.assertFalse(result["withinLimits"])
+        self.assertNotIn("verdict", result)
+        self.assertNotIn("ready", result)
+        self.trade(at(28, 9, 40), -4000, practice=False)
+        within = coach.checklist(self.user, self.profile, position_size(100000, 1, 100, 90, 50, lots_wanted=2), at(28, 11), practice=False)
+        self.assertEqual((within["checks"][0]["ok"], within["checks"][1]["ok"], within["withinLimits"]), (True, True, True))
+        self.assertEqual(within["checks"][1]["text"], "Lost this month: ₹4,000 of your ₹5,000 limit.")
 
     def test_coach_warnings(self):
         new = {"symbol": "NIFTY26NOVFUT", "side": "buy", "entry": 95, "lots": 3, "emotion": "revenge"}
@@ -238,7 +243,8 @@ class TraderApiTests(TestCase):
         data = self.post("/api/trader/plan/", {"symbol": "TESTFUT", "lotSize": 10, "instrument": "FUT", "side": "buy", "lots": 2, "entry": 1000, "stop": 990}).json()
         self.assertEqual(data["sizing"]["lots"], 50)
         self.assertEqual(len(data["whatIf"]), 4)
-        self.assertEqual([check["name"] for check in data["checklist"]["checks"]], ["Market", "News", "Money", "Mind"])
+        self.assertEqual([check["name"] for check in data["checklist"]["checks"]], ["Risk per trade", "Monthly loss limit"])
+        self.assertFalse({"warnings", "dangerNow", "lottery"} & set(data))
 
     def test_mentor_link_is_read_only_and_revocable(self):
         token = self.post("/api/trader/mentor-link/", {}).json()["mentorLink"]

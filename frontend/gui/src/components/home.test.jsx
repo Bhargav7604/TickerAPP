@@ -7,8 +7,8 @@ const card = (key, label, overrides = {}) => ({
   key, label, symbol: `${label}26NOVFUT`, price: 22540.5, change: { value: 85.4, pct: 0.38, since: "yesterday" },
   asOf: NOW, late: false, live: true,
   direction: { code: "up", label: "Going up", detail: "Futures up 0.40% in the last 30 minutes." },
-  bigPlayers: { code: "buying", label: "Big players are buying", detail: "More put selling." },
-  trap: null, light: { color: "green", label: "Good time to trade.", reasons: ["Price direction and big players agree."] },
+  bigPlayers: { code: "buying", label: "Futures positions rising with price", detail: "Futures open interest up 2.0% since the last session; futures price up 0.38%." },
+  trap: null, light: { color: "green", label: "Signals mostly agree", reasons: ["Price direction and big players agree."] },
   range: { low: 22150, high: 23100, spot: 22540, iv: 15, support: 22500, resistance: 23000, text: `${label} will most likely stay between 22,150 and 23,100 until expiry on 03 Nov (about a 2 in 3 chance).` },
   expiry: { date: "2026-11-03", isToday: false }, numbers: { pcr: 1.1 }, ...overrides,
 });
@@ -18,9 +18,9 @@ function payload(overrides = {}) {
     cards: [
       card("nifty", "NIFTY", { expiry: { date: "2026-10-27", isToday: true },
         trap: { message: "Careful. This rise may not last. Don't chase it.", detail: "Big players are selling." },
-        bigPlayers: { code: "selling", label: "Big players are selling", detail: "More call selling." },
-        light: { color: "red", label: "Risky time. Better to wait.", reasons: ["Last hour of expiry: option prices can jump fast."] } }),
-      card("banknifty", "BANKNIFTY", { light: { color: "yellow", label: "Unclear. Trade small.", reasons: ["The market is going nowhere."] },
+        bigPlayers: { code: "selling", label: "Futures positions rising as price falls", detail: "More call selling." },
+        light: { color: "red", label: "High-risk conditions", reasons: ["Last hour of expiry: option prices can jump fast."] } }),
+      card("banknifty", "BANKNIFTY", { light: { color: "yellow", label: "Mixed signals", reasons: ["The market is going nowhere."] },
         direction: { code: "flat", label: "Going nowhere", detail: "Flat." } }),
       card("sensex", "SENSEX", { late: true, live: false }),
     ],
@@ -43,12 +43,13 @@ beforeEach(() => localStorage.clear());
 test("every card shows only the short summary until More details is opened", async () => {
   await renderHome();
   const nifty = screen.getByRole("article", { name: "NIFTY summary" });
-  expect(within(nifty).getByText("Risky time. Better to wait.")).toBeInTheDocument();
+  expect(within(nifty).getByText("High-risk conditions")).toBeInTheDocument();
+  expect(within(nifty).getByText("Futures positions rising as price falls")).toBeInTheDocument();
   expect(within(nifty).getByRole("alert")).toHaveTextContent("Careful. This rise may not last. Don't chase it.");
   expect(within(nifty).getByText("Expires today")).toBeInTheDocument();
   const bank = screen.getByRole("article", { name: "BANKNIFTY summary" });
   expect(within(bank).getByText("Going nowhere")).toBeInTheDocument();
-  expect(within(bank).getByText("Unclear. Trade small.")).toBeInTheDocument();
+  expect(within(bank).getByText("Mixed signals")).toBeInTheDocument();
   // Range and levels stay behind More details on all three cards.
   ["NIFTY", "BANKNIFTY", "SENSEX"].forEach(label => {
     const summary = screen.getByRole("article", { name: `${label} summary` });
@@ -89,6 +90,17 @@ test("card details open on request and the market desk is always on the page", a
   expect(within(nifty).getByText("Why this light")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Full tables" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /full market tables/ })).not.toBeInTheDocument();
+});
+
+test("A5: English only, so no language picker; Voice Ask and Share use the exact words", async () => {
+  localStorage.setItem("utraders-language", "hi");
+  await renderHome(payload({ expiryToday: [], lastHour: false }));
+  expect(screen.queryByRole("group", { name: "Language" })).not.toBeInTheDocument();
+  expect(screen.queryByText("हिन्दी")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Listen" })).toBeInTheDocument();
+  const share = decodeURIComponent(screen.getByRole("link", { name: "Share on WhatsApp" }).getAttribute("href"));
+  expect(share).toContain("High-risk conditions.");
+  expect(share).not.toMatch(/Good time|Trade small|Better to wait|Big players are/);
 });
 
 test("normal days have no expiry banner", async () => {

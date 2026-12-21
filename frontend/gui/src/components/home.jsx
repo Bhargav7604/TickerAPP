@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Box, Button, Chip, Collapse, IconButton, Paper, Skeleton, Stack, Tooltip, Typography } from "@mui/material";
 import { AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, BellRing, BookOpen, CalendarDays, ChartScatter, ChevronDown, Info, Mic, Share2, ShieldAlert, Users, Volume2 } from "lucide-react";
-import { GLOSSARY, glossaryText, LANGUAGES, marketSummary, readLanguage, saveLanguage, speechLang, t, translate } from "../i18n";
+import { ENGLISH_ONLY, GLOSSARY, glossaryText, LANGUAGES, marketSummary, readLanguage, saveLanguage, speechLang, t, translate } from "../i18n";
 import { mono, PageShell, Segmented, StickyHead } from "../ui/Glass";
 import SectorContribution from "./sectorContribution";
 import { withArrow } from "../trend";
@@ -187,8 +187,13 @@ function speak(text, lang) {
 
 const INDEX_WORDS = { nifty: ["nifty", "निफ्टी", "ನಿಫ್ಟಿ", "నిఫ్టీ", "నిఫ్టి"], banknifty: ["bank", "बैंक", "ಬ್ಯಾಂಕ್", "బ్యాంక్"], sensex: ["sensex", "सेंसेक्स", "ಸೆನ್ಸೆಕ್ಸ್", "సెన్సెక్స్"] };
 
+// A5: asked what to buy, sell or do, Voice Ask gives this exact reply and nothing else.
+export const ADVICE_REPLY = "Samatryx describes the market. It does not give buy or sell advice.";
+const ADVICE_WORDS = /\b(buy|buying|sell|selling|should|invest|enter|exit)\b|\bwhat (?:to|do|can|should) (?:i |we )?do\b/;
+
 export function answerQuestion(question, cards, lang) {
   const text = question.toLowerCase();
+  if (ADVICE_WORDS.test(text)) return ADVICE_REPLY;
   const asked = cards.filter(card => INDEX_WORDS[card.key]?.some(word => text.includes(word)));
   const chosen = asked.length ? asked : cards;
   const wantsRange = ["range", "रेंज", "दायरा", "ಶ್ರೇಣಿ", "ವ್ಯಾಪ್ತಿ", "రేంజ్", "పరిధి"].some(word => text.includes(word));
@@ -279,7 +284,7 @@ export default function Home({ api, details, latestSwing, onOpenStocks, market =
         <Typography variant="body2" color="text.secondary">{t("Know the trend. Spot the trap. Protect your money.", lang)}</Typography>
       </Box>
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
-        <Segmented label="Language" value={lang} onChange={chooseLanguage} options={languageOptions} />
+        {!ENGLISH_ONLY && <Segmented label="Language" value={lang} onChange={chooseLanguage} options={languageOptions} />}
         {data && <Stack direction="row" spacing={0.5}>
           {actions.map(([Icon, label, onClick, extra]) => <Tooltip key={label} title={t(label, lang)}>
             <IconButton aria-label={t(label, lang)} onClick={onClick || undefined} {...extra}

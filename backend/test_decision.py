@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.test import TestCase
 
-from .decision import big_players, direction, expected_range, light, must_know, trap
+from .decision import big_players, direction, expected_range, futures_position, light, must_know, trap
 from .market_contracts import MARKET_TZ
 from .models import MarketNote
 from .oi_analysis import decay_and_odds
@@ -63,6 +63,24 @@ class PlayersTrapLightTests(TestCase):
         self.assertIn("possible trap", light(at(11, 0), True, False, False, {"message": "x"}, "up", "selling", [])["reasons"][0])
         self.assertEqual(light(at(11, 0), True, False, False, None, "up", "buying", ["RBI policy at 10 am"])["reasons"],
                          ["Big news today: RBI policy at 10 am"])
+
+
+class ExactWordingTests(TestCase):
+    """Instructions v1.0, A5: the light and futures lines use the file's exact words; the light's calculation is unchanged."""
+
+    def test_light_labels(self):
+        open_at = dt.datetime(2026, 10, 28, 11, 0)
+        self.assertEqual(light(open_at, True, False, False, None, "up", "buying", [])["label"], "Signals mostly agree")
+        self.assertEqual(light(open_at, True, False, False, None, "flat", "mixed", [])["label"], "Mixed signals")
+        self.assertEqual(light(open_at, True, True, False, None, "up", "buying", [])["label"], "High-risk conditions")
+
+    def test_futures_position_only_when_price_and_oi_meet_the_condition(self):
+        self.assertEqual(futures_position(26100, 26000, 1_200_000, 1_000_000)["label"], "Futures positions rising with price")
+        self.assertEqual(futures_position(25900, 26000, 1_200_000, 1_000_000)["label"], "Futures positions rising as price falls")
+        self.assertEqual(futures_position(26100, 26000, 900_000, 1_000_000)["label"], "No clear position change")  # OI falling
+        self.assertEqual(futures_position(26000, 26000, 1_200_000, 1_000_000)["label"], "No clear position change")  # price unchanged
+        self.assertEqual(futures_position(26100, 26000, 1_200_000, None)["label"], "No clear position change")  # no baseline yet
+        self.assertIn("up 20.0% since the last session", futures_position(26100, 26000, 1_200_000, 1_000_000)["detail"])
 
 
 class RangeAndOptionsTests(TestCase):

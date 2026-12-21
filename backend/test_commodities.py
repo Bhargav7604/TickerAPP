@@ -145,7 +145,9 @@ class HomeTests(Patched):
         self.assertIn("long build-up", crude["bigPlayers"]["detail"])
         gold = cards["gold"]
         self.assertEqual((gold["direction"]["code"], gold["bigPlayers"]["code"], gold["light"]["color"]), ("down", "selling", "green"))
-        self.assertEqual(cards["naturalgas"]["bigPlayers"]["code"], "mixed")  # no data yet
+        self.assertEqual(crude["bigPlayers"]["label"], "Futures positions rising with price")
+        self.assertEqual(gold["bigPlayers"]["label"], "Futures positions rising as price falls")
+        self.assertEqual((cards["naturalgas"]["bigPlayers"]["code"], cards["naturalgas"]["bigPlayers"]["label"]), ("none", "No clear position change"))  # no data yet
         self.assertEqual(data["calendar"]["crudeoil"][0], {"date": "2026-12-18", "label": "Fri 18 Dec", "thisWeek": False})
         self.assertTrue(any("US markets open at 20:00 IST" in item["text"] for item in data["mustKnow"]))
         self.assertEqual((data["market"], data["marketOpen"], data["optionCost"]), ("commodity", True, None))

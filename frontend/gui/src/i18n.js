@@ -2,19 +2,15 @@
 // known sentences are translated here so a trader can switch language instantly.
 export const LANGUAGES = [["en", "English", "en-IN"], ["hi", "हिन्दी", "hi-IN"], ["kn", "ಕನ್ನಡ", "kn-IN"], ["te", "తెలుగు", "te-IN"]];
 export const LANGUAGE_KEY = "utraders-language";
+// Instructions v1.0, A5: English only until translations of the new wording are approved. The tables stay for later.
+export const ENGLISH_ONLY = true;
 
 const PHRASES = {
   "Going up": { hi: "ऊपर जा रहा है", kn: "ಮೇಲೆ ಏರುತ್ತಿದೆ", te: "పైకి వెళ్తోంది" },
   "Going down": { hi: "नीचे जा रहा है", kn: "ಕೆಳಗೆ ಇಳಿಯುತ್ತಿದೆ", te: "కిందకి వెళ్తోంది" },
   "Going nowhere": { hi: "कहीं नहीं जा रहा", kn: "ಎಲ್ಲಿಗೂ ಹೋಗುತ್ತಿಲ್ಲ", te: "ఎటూ కదలడం లేదు" },
-  "Big players are buying": { hi: "बड़े निवेशक खरीद रहे हैं", kn: "ದೊಡ್ಡ ಹೂಡಿಕೆದಾರರು ಖರೀದಿಸುತ್ತಿದ್ದಾರೆ", te: "పెద్ద ఇన్వెస్టర్లు కొంటున్నారు" },
-  "Big players are selling": { hi: "बड़े निवेशक बेच रहे हैं", kn: "ದೊಡ್ಡ ಹೂಡಿಕೆದಾರರು ಮಾರುತ್ತಿದ್ದಾರೆ", te: "పెద్ద ఇన్వెస్టర్లు అమ్ముతున్నారు" },
-  "Big players are not clearly on one side": { hi: "बड़े निवेशक साफ़ तौर पर किसी एक तरफ़ नहीं हैं", kn: "ದೊಡ್ಡ ಹೂಡಿಕೆದಾರರು ಯಾವುದೇ ಒಂದು ಕಡೆ ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ", te: "పెద్ద ఇన్వెస్టర్లు ఏ వైపు ఉన్నారో స్పష్టంగా లేదు" },
   "Careful. This rise may not last. Don't chase it.": { hi: "सावधान। यह तेज़ी शायद टिके नहीं। इसके पीछे मत भागिए।", kn: "ಎಚ್ಚರಿಕೆ. ಈ ಏರಿಕೆ ಉಳಿಯದಿರಬಹುದು. ಇದರ ಹಿಂದೆ ಓಡಬೇಡಿ.", te: "జాగ్రత్త. ఈ పెరుగుదల నిలవకపోవచ్చు. దీని వెంట పడకండి." },
   "Careful. This fall may not last. Don't chase it.": { hi: "सावधान। यह गिरावट शायद टिके नहीं। इसके पीछे मत भागिए।", kn: "ಎಚ್ಚರಿಕೆ. ಈ ಇಳಿಕೆ ಉಳಿಯದಿರಬಹುದು. ಇದರ ಹಿಂದೆ ಓಡಬೇಡಿ.", te: "జాగ్రత్త. ఈ పతనం నిలవకపోవచ్చు. దీని వెంట పడకండి." },
-  "Good time to trade.": { hi: "ट्रेड के लिए अच्छा समय।", kn: "ವಹಿವಾಟಿಗೆ ಒಳ್ಳೆಯ ಸಮಯ.", te: "ట్రేడ్ చేయడానికి మంచి సమయం." },
-  "Unclear. Trade small.": { hi: "स्थिति साफ़ नहीं। छोटा ट्रेड करें।", kn: "ಸ್ಪಷ್ಟವಾಗಿಲ್ಲ. ಸಣ್ಣದಾಗಿ ವಹಿವಾಟು ಮಾಡಿ.", te: "స్పష్టత లేదు. చిన్నగా ట్రేడ్ చేయండి." },
-  "Risky time. Better to wait.": { hi: "जोखिम भरा समय। रुकना बेहतर है।", kn: "ಅಪಾಯಕಾರಿ ಸಮಯ. ಕಾಯುವುದು ಒಳ್ಳೆಯದು.", te: "ప్రమాదకరమైన సమయం. ఆగడం మంచిది." },
   "Market closed": { hi: "बाज़ार बंद है", kn: "ಮಾರುಕಟ್ಟೆ ಮುಚ್ಚಿದೆ", te: "మార్కెట్ మూసి ఉంది" },
   "The market is closed. Cards show the last trading session.": { hi: "बाज़ार बंद है। कार्ड पिछले कारोबारी सत्र का हाल दिखा रहे हैं।", kn: "ಮಾರುಕಟ್ಟೆ ಮುಚ್ಚಿದೆ. ಕಾರ್ಡ್‌ಗಳು ಕಳೆದ ವಹಿವಾಟಿನ ಮಾಹಿತಿ ತೋರಿಸುತ್ತಿವೆ.", te: "మార్కెట్ మూసి ఉంది. కార్డులు గత ట్రేడింగ్ సెషన్ వివరాలు చూపిస్తున్నాయి." },
   "First 15 minutes of the day: prices jump around. Many traders wait.": { hi: "दिन के पहले 15 मिनट: भाव ऊपर-नीचे उछलते हैं। कई ट्रेडर इंतज़ार करते हैं।", kn: "ದಿನದ ಮೊದಲ 15 ನಿಮಿಷ: ಬೆಲೆಗಳು ಏರಿಳಿಯುತ್ತವೆ. ಅನೇಕ ವ್ಯಾಪಾರಿಗಳು ಕಾಯುತ್ತಾರೆ.", te: "రోజు మొదటి 15 నిమిషాలు: ధరలు బాగా ఊగిసలాడతాయి. చాలా మంది ట్రేడర్లు వేచి చూస్తారు." },
@@ -78,7 +74,7 @@ const UI = {
 };
 
 export function translate(text, lang) {
-  if (!text || lang === "en") return text;
+  if (!text || lang === "en" || ENGLISH_ONLY) return text;
   if (PHRASES[text]?.[lang]) return PHRASES[text][lang];
   for (const [pattern, out] of PATTERNS) {
     const match = text.match(pattern);
@@ -89,7 +85,7 @@ export function translate(text, lang) {
   return text;
 }
 
-export const t = (text, lang) => (lang !== "en" && UI[text]?.[lang]) || text;
+export const t = (text, lang) => (!ENGLISH_ONLY && lang !== "en" && UI[text]?.[lang]) || text;
 
 export const GLOSSARY = [
   ["OI", "Open interest", "How many option or futures contracts are still open. Rising OI means new money is coming in.", "खुले सौदे: कितने कॉन्ट्रैक्ट अभी खुले हैं। OI बढ़ना यानी नया पैसा आ रहा है।", "ಓಪನ್ ಇಂಟರೆಸ್ಟ್: ಎಷ್ಟು ಒಪ್ಪಂದಗಳು ಇನ್ನೂ ತೆರೆದಿವೆ. OI ಏರಿದರೆ ಹೊಸ ಹಣ ಬರುತ್ತಿದೆ.", "ఓపెన్ ఇంటరెస్ట్: ఇంకా ఎన్ని కాంట్రాక్టులు తెరిచి ఉన్నాయో. OI పెరిగితే కొత్త డబ్బు వస్తోందని అర్థం."],
@@ -108,14 +104,15 @@ export const GLOSSARY = [
 
 export function glossaryText(entry, lang) {
   const [term, name, en, hi, kn, te] = entry;
-  return { term, name, meaning: { hi, kn, te }[lang] || en };
+  return { term, name, meaning: (!ENGLISH_ONLY && { hi, kn, te }[lang]) || en };
 }
 
 export function speechLang(lang) {
-  return (LANGUAGES.find(([key]) => key === lang) || LANGUAGES[0])[2];
+  return (LANGUAGES.find(([key]) => key === (ENGLISH_ONLY ? "en" : lang)) || LANGUAGES[0])[2];
 }
 
 export function readLanguage() {
+  if (ENGLISH_ONLY) return "en";
   try { return localStorage.getItem(LANGUAGE_KEY) || "en"; } catch { return "en"; }
 }
 
@@ -130,6 +127,6 @@ export function marketSummary(cards, lang) {
     `${translate(card.direction.label, lang)}.`,
     `${translate(card.bigPlayers.label, lang)}.`,
     card.trap ? translate(card.trap.message, lang) : "",
-    translate(card.light.label, lang),
+    `${translate(card.light.label, lang)}.`,
   ].filter(Boolean).join(" ")).join("\n");
 }

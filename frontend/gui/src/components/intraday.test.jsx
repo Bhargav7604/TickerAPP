@@ -30,8 +30,9 @@ async function renderPage(api = makeApi()) {
 test("the clock shows every session zone and the index level cards use yesterday's range", async () => {
   const { container } = await renderPage();
   expect(screen.getByRole("heading", { level: 1, name: "Intraday" })).toBeInTheDocument();
-  expect(container.querySelectorAll("[data-zone]")).toHaveLength(6);
-  ["Opening range forms", "Trend window", "Lunch chop", "Europe opens · second move", "No fresh entries", "Square-off 15:15–15:30"]
+  expect(container.querySelectorAll("[data-zone]")).toHaveLength(5);
+  expect(screen.getByText("Session phases")).toBeInTheDocument();
+  ["Opening range forms", "Trend window", "Lunch chop", "Europe opens · second move", "Last 45 minutes: fast price moves are common"]
     .forEach(label => expect(screen.getByText(label)).toBeInTheDocument());
   const nifty = screen.getByRole("region", { name: "NIFTY 50" });
   // prevH 24120, prevL 23860, prevC 23980 -> pivot 23,986.7, R1 24,113.3, S1 23,853.3

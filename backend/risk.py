@@ -30,14 +30,14 @@ def position_size(capital, risk_pct, entry, stop, lot_size, licence_level=2, lot
         lots = min(lots, 1)
     result = {"lots": lots, "riskPerLot": round(per_lot), "budget": round(budget), "maxLoss": round(lots * per_lot)}
     if lots == 0:
-        result["text"] = f"Even one lot risks {rupees(per_lot)}, more than your {rupees(budget)} limit per trade. Better to skip or use a closer stop."
+        result["text"] = f"Even one lot risks {rupees(per_lot)}, more than your {rupees(budget)} limit per trade."
     else:
         result["text"] = f"Up to {lots} lot{'s' if lots != 1 else ''}. If the stop is hit you lose about {rupees(lots * per_lot)} ({risk_pct:g}% of your money)."
     if lots_wanted:
         loss = lots_wanted * per_lot
         result["wantedLoss"] = round(loss)
         if lots_wanted > lots:
-            result["warning"] = f"{lots_wanted} lots could lose {rupees(loss)}, which is {loss / capital * 100:.1f}% of your money. That is too much risk."
+            result["warning"] = f"{lots_wanted} lots could lose {rupees(loss)}, which is {loss / capital * 100:.1f}% of your money."
     return result
 
 
@@ -82,12 +82,11 @@ def break_even_odds(spot, strike, premium, option_type, years, iv, label="The in
     vol = iv / 100
     d2 = (math.log(spot / breakeven) + (RISK_FREE_RATE - vol * vol / 2) * years) / (vol * math.sqrt(years))
     chance = (_cdf(d2) if option_type == "CE" else _cdf(-d2)) * 100
-    verdict = "That looks unlikely." if chance < 25 else "Possible, but less than an even chance." if chance < 50 else "That looks likely."
     if need <= 0:
         text = f"{label} is already past the break-even level of {breakeven:,.0f}. Chance it stays there until {when}: about {chance:.0f}%."
     else:
         text = (f"{label} must {'rise' if option_type == 'CE' else 'fall'} {need:,.0f} points ({need / spot * 100:.1f}%) "
-                f"before {when} to make money. Chance about {chance:.0f}%. {verdict}")
+                f"before {when} to make money. Chance about {chance:.0f}%.")
     return {"breakeven": round(breakeven, 2), "pointsNeeded": round(max(need, 0), 2), "chance": round(chance, 1), "text": text}
 
 

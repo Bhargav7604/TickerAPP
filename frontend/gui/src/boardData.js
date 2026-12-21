@@ -165,7 +165,11 @@ export function analyse(rows) {
   };
 }
 
-/** A plain-English line about the strong lists and the tape. */
+// A5: "Strong bulls / Strong bears" became "3 or more checks up / down". The number is the list's own threshold (3 with 5 or 6 checks).
+export const upLabel = A => `${A.need} or more checks up`;
+export const downLabel = A => `${A.need} or more checks down`;
+
+/** A plain-English line about the two lists and the tape. */
 export function readLine(A, viewLabel, clock) {
   const count = list => Object.entries(list.reduce((acc, st) => ({ ...acc, [st.sector]: (acc[st.sector] || 0) + 1 }), {}))
     .sort((a, b) => b[1] - a[1]).map(([sector]) => sector);
@@ -174,8 +178,8 @@ export function readLine(A, viewLabel, clock) {
   const tape = up / (up + down || 1) > 0.65 ? "a strong bullish tape" : down / (up + down || 1) > 0.65 ? "a heavy tape" : "a two-way tape";
   const bulls = count(A.strongB), bears = count(A.strongS);
   return {
-    bulls: bulls.length ? `${bulls.slice(0, 2).join(" and ")} lead the strong bulls${names(A.strongB)}.` : "No name has enough agreement to be a strong bull.",
-    bears: bears.length ? `${bears.slice(0, 2).join(" and ")} lead the bears${names(A.strongS)}.` : "No strong bears right now.",
+    bulls: bulls.length ? `${upLabel(A)}: led by ${bulls.slice(0, 2).join(" and ")}${names(A.strongB)}.` : `No name has ${A.need} or more checks up.`,
+    bears: bears.length ? `${downLabel(A)}: led by ${bears.slice(0, 2).join(" and ")}${names(A.strongS)}.` : `No name has ${A.need} or more checks down.`,
     tape: `Viewing ${viewLabel}: ${up} up · ${down} down — ${tape}${clock ? ` at ${clock}` : ""}.`,
   };
 }
@@ -381,7 +385,8 @@ export function scanSetups(stocks, scan, { side = "both", minPct = 80, volume = 
 
 export const TIME_ZONES = [
   [0, 15, "Opening range forms", "avoid"], [15, 135, "Trend window", "go"], [135, 255, "Lunch chop", "slow"],
-  [255, 330, "Europe opens · second move", "go"], [330, 360, "No fresh entries", "avoid"], [360, 375, "Square-off 15:15–15:30", "avoid"],
+  // A5: the last 45 minutes (14:45–15:30) are one phase with the exact wording.
+  [255, 330, "Europe opens · second move", "go"], [330, 375, "Last 45 minutes: fast price moves are common", "avoid"],
 ];
 export const sessionMinute = (now = new Date()) => {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })

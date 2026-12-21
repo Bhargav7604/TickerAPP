@@ -15,13 +15,12 @@ const overview = (overrides = {}) => ({
 
 const plan = {
   trade: { entry: 120, symbol: "NIFTY26N0322600CE" },
-  checklist: { ready: false, verdict: "Not ready. Take a 30-minute break.", checks: [
-    { name: "Market", ok: true, text: "Price direction and big players agree." }, { name: "News", ok: true, text: "No big news." },
-    { name: "Money", ok: true, text: "Your money guard is set." }, { name: "Mind", ok: false, text: "You lost 2 times today. Take a 30-minute break." }] },
-  warnings: ["You're adding money to a losing trade."], dangerNow: "You often lose on Tuesdays between 2-3 pm. It is 2:10 pm now. Be careful.",
-  sizing: { lots: 1, text: "Up to 1 lot. If the stop is hit you lose about ₹2,340 (1% of your money).", warning: "3 lots could lose ₹7,020, which is 3.5% of your money. That is too much risk.", stop: 84 },
-  breakEven: { text: "NIFTY must rise 120 points (0.5%) before expiry on 03 Nov to make money. Chance about 22%. That looks unlikely." },
-  lottery: "Lottery ticket. Very likely to become zero by expiry.", timeLoss: "This option loses about ₹117 every hour for your 3 lots, even if the market doesn't move.",
+  checklist: { withinLimits: false, checks: [
+    { name: "Risk per trade", ok: false, text: "At your stop this trade could lose ₹7,020 (3.5% of your money). Your limit is 1% (₹2,000)." },
+    { name: "Monthly loss limit", ok: true, text: "Lost this month: ₹0 of your ₹10,000 limit." }] },
+  sizing: { lots: 1, text: "Up to 1 lot. If the stop is hit you lose about ₹2,340 (1% of your money).", warning: "3 lots could lose ₹7,020, which is 3.5% of your money.", stop: 84 },
+  breakEven: { text: "NIFTY must rise 120 points (0.5%) before expiry on 03 Nov to make money. Chance about 22%." },
+  timeLoss: "This option loses about ₹117 every hour for your 3 lots, even if the market doesn't move.",
   whatIf: [{ label: "If the market falls 1%", pnl: -5000 }, { label: "If option prices drop after the news", pnl: -1200 }],
 };
 
@@ -43,20 +42,22 @@ async function renderDesk(api = makeApi()) {
   return api;
 }
 
-test("plan a trade shows the four-light checklist, money guard and option checks", async () => {
+test("Check against my rules shows only the user's own limits, the money guard and option facts", async () => {
   const api = await renderDesk();
   expect(screen.getByText(/Practice money/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Strike"), { target: { value: "22600" } });
   fireEvent.change(screen.getByLabelText("Lots"), { target: { value: "3" } });
   fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "84" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check this trade" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check against my rules" })); });
   expect(api.plan).toHaveBeenCalledWith(expect.objectContaining({ index: "nifty", expiry: "2026-11-03", instrument: "CE", strike: "22600", lots: "3", stop: "84" }));
-  expect(screen.getByText("Not ready. Take a 30-minute break.")).toBeInTheDocument();
-  expect(within(screen.getByLabelText("Pre-trade checklist")).getAllByRole("listitem")).toHaveLength(4);
-  expect(screen.getByText(/too much risk/)).toBeInTheDocument();
-  expect(screen.getByText(/That looks unlikely/)).toBeInTheDocument();
-  expect(screen.getByText(/Lottery ticket/)).toBeInTheDocument();
-  expect(screen.getByText(/You often lose on Tuesdays/)).toBeInTheDocument();
+  const rules = within(screen.getByLabelText("Check against my rules")).getAllByRole("listitem");
+  expect(rules).toHaveLength(2);
+  expect(rules[0]).toHaveTextContent("Risk per trade");
+  expect(rules[0]).toHaveTextContent("Over your limit.");
+  expect(rules[1]).toHaveTextContent("Within your limit.");
+  expect(screen.getByText("3 lots could lose ₹7,020, which is 3.5% of your money.")).toBeInTheDocument();
+  expect(screen.getByText(/Chance about 22%/)).toBeInTheDocument();
+  expect(screen.queryByText(/Ready|Not ready|Lottery|too much risk|unlikely/)).not.toBeInTheDocument();
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Add to my trade list \(practice money\)/ })); });
   expect(api.addTrade).toHaveBeenCalled();
 });
@@ -123,14 +124,14 @@ test("with the practice switch off there is no practice money, licence or replay
   expect(screen.queryByText(/Reset to/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("tab", { name: "Plan a trade" }));
   fireEvent.change(screen.getByLabelText("Exit if wrong (stop)"), { target: { value: "84" } });
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check this trade" })); });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Check against my rules" })); });
   expect(screen.getByRole("button", { name: "Add to my trade list" })).toBeInTheDocument();
   expect(api.replay).not.toHaveBeenCalled();
 });
 
 test("the plan waits for the user's own stop and never suggests one", async () => {
   const api = await renderDesk();
-  const check = screen.getByRole("button", { name: "Check this trade" });
+  const check = screen.getByRole("button", { name: "Check against my rules" });
   expect(check).toBeDisabled();
   expect(screen.getByText("Enter your own stop price")).toBeInTheDocument();
   expect(screen.queryByPlaceholderText(/suggested/)).not.toBeInTheDocument();

@@ -143,28 +143,26 @@ def mind_status(user, now):
     return True, "You are calm and rested.", checkin
 
 
-def checklist(user, profile, card, danger_notes, now, practice):
-    color = card["light"]["color"] if card else "grey"
-    market_ok = color == "green"
-    market_text = "Price direction and big players agree." if market_ok else card["light"]["label"] if card else "No market data."
-    news_ok = not danger_notes and not (card and card.get("expiry", {}) and card["expiry"]["isToday"] and now.time() >= dt.time(14, 30))
-    news_text = "No big news or expiry danger right now." if news_ok else (f"Big news today: {danger_notes[0]}" if danger_notes else "Last hour of expiry.")
-    cool = cooling_off(user, profile, now)
-    level = licence(user, profile, now) if practice_on() else {"realAllowed": True}
-    money_ok, money_text = True, "Your money guard is set."
-    if not profile.capital:
-        money_ok, money_text = False, "Enter your trading money first."
-    elif not practice and cool.get("active"):
-        money_ok, money_text = False, cool["text"]
-    elif not practice and not level["realAllowed"]:
-        money_ok, money_text = False, "Learner's licence: real trading unlocks after 20 disciplined practice trades."
-    mind_ok, mind_text, _ = mind_status(user, now)
-    checks = [{"name": "Market", "ok": market_ok, "text": market_text}, {"name": "News", "ok": news_ok, "text": news_text},
-              {"name": "Money", "ok": money_ok, "text": money_text}, {"name": "Mind", "ok": mind_ok, "text": mind_text}]
-    ready = all(check["ok"] for check in checks)
-    first_problem = next((check for check in checks if not check["ok"]), None)
-    verdict = "Ready." if ready else ("Not ready. Take a 30-minute break." if first_problem["name"] == "Mind" else f"Not ready: {first_problem['text']}")
-    return {"ready": ready, "verdict": verdict, "checks": checks}
+def checklist(user, profile, sizing, now, practice):
+    """A5 "Check against my rules": only the user's own limits, stated as facts. It never calls a trade good or bad."""
+    money = profile.practice_balance if practice else profile.capital
+    if not money:
+        return {"withinLimits": False, "checks": [{"name": "Trading money", "ok": False, "text": "Enter your trading money in My money to check your limits."}]}
+    checks = []
+    loss = sizing.get("wantedLoss")
+    if loss is None:
+        checks.append({"name": "Risk per trade", "ok": None, "text": sizing["text"]})
+    else:
+        checks.append({"name": "Risk per trade", "ok": loss <= sizing["budget"],
+                       "text": f"At your stop this trade could lose {rupees(loss)} ({loss / money * 100:.1f}% of your money). "
+                               f"Your limit is {profile.risk_per_trade_pct:g}% ({rupees(sizing['budget'])})."})
+    if profile.monthly_loss_limit:
+        lost = max(-month_real_pnl(user, now), 0)
+        checks.append({"name": "Monthly loss limit", "ok": lost < profile.monthly_loss_limit,
+                       "text": f"Lost this month: {rupees(lost)} of your {rupees(profile.monthly_loss_limit)} limit."})
+    else:
+        checks.append({"name": "Monthly loss limit", "ok": None, "text": "You have not set a monthly loss limit."})
+    return {"withinLimits": all(check["ok"] is not False for check in checks), "checks": checks}
 
 
 def coach_warnings(user, new, now):
@@ -219,7 +217,7 @@ def plan_lessons(user, limit=10):
         if trade.light_at_entry == "red":
             saved, why = loss, "The light was red. Waiting would have saved"
         elif not trade.checklist_ready:
-            saved, why = loss, "The checklist said Not ready. Skipping this trade would have saved"
+            saved, why = loss, "The check showed this trade over your own limits. Skipping it would have saved"
         elif beyond_stop(trade):
             planned = abs(trade.entry - trade.stop) * trade.lots * trade.lot_size
             saved, why = max(loss - planned, 0), "Exiting at your stop would have saved"

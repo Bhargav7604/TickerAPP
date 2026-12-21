@@ -29,7 +29,7 @@ function makeApi() {
 async function renderPage(api = makeApi()) {
   await act(async () => { render(<MoneyFlow api={api} />); });
   await screen.findByRole("region", { name: "What the board sees" });
-  await screen.findByText(/lead the strong bulls|No name has enough agreement/);
+  await screen.findByText(/or more checks up: led by|No name has \d+ or more checks up/);
   return api;
 }
 
@@ -57,11 +57,11 @@ test("shows the read line, sectors, seven conditions with delivery off, tunnels 
   const first = A.sectors[0];
   expect(sectors[0]).toHaveAccessibleName(`${first.sector}: ${first.bull} leaning bull, ${first.bear} leaning bear, ${first.neutral} neutral of ${first.n}; net ${first.net}`);
   expect(sectors[0]).toHaveTextContent(`${first.bull}▲ ${first.bear}▼ ${first.neutral}·`);
-  const bulls = within(screen.getByRole("list", { name: "Strong bull names" })).getAllByRole("listitem");
+  const bulls = within(screen.getByRole("list", { name: "Names with checks up" })).getAllByRole("listitem");
   expect(bulls).toHaveLength(Math.min(14, A.strongB.length));
   expect(bulls[0]).toHaveAccessibleName(A.strongB[0].sym);
   expect(bulls[0]).toHaveTextContent(`${A.mem[A.strongB[0].sym].bull.size}/${A.nAvail}`);
-  expect(within(screen.getByRole("list", { name: "Strong bear names" })).getAllByRole("listitem")).toHaveLength(Math.min(14, A.strongS.length));
+  expect(within(screen.getByRole("list", { name: "Names with checks down" })).getAllByRole("listitem")).toHaveLength(Math.min(14, A.strongS.length));
   expect(screen.getByRole("region", { name: "Market breadth" })).toHaveTextContent("Sensex 30");
   expect(screen.getByText(/rule: top 10 per condition/)).toBeInTheDocument();
 });
@@ -98,7 +98,7 @@ test("clicking a strong name opens its stock card", async () => {
   const api = await renderPage();
   const A = analyse(decoded().stocks);
   const sym = A.strongB[0].sym;
-  const list = screen.getByRole("list", { name: "Strong bull names" });
+  const list = screen.getByRole("list", { name: "Names with checks up" });
   await act(async () => { fireEvent.click(within(list).getByRole("button", { name: sym })); });
   expect(await screen.findByRole("heading", { level: 2, name: sym })).toBeInTheDocument();
   expect(api.candles).toHaveBeenCalledWith(sym, expect.anything());

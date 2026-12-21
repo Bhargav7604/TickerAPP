@@ -47,13 +47,10 @@
 
 .desk-result { display: grid; gap: 0; }
 .desk-checklist { margin-bottom: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--ui-line); background: var(--ui-surface); }
-.desk-verdict { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 20px; font-weight: 800; }
-.desk-verdict.is-ready { color: var(--ui-green); }
-.desk-verdict.is-not-ready { color: var(--ui-red); }
 .desk-checklist ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 .desk-checklist li { display: grid; grid-template-columns: 14px auto; gap: 2px 8px; align-items: center; padding: 10px; border-radius: 10px; background: var(--ui-subtle); font-size: 13px; }
 .desk-checklist li > span:last-child { grid-column: 2; color: var(--ui-muted); }
-.desk-lamp { width: 12px; height: 12px; border-radius: 50%; }
+.desk-lamp { width: 12px; height: 12px; border-radius: 50%; background: var(--ui-line); }
 .desk-checklist .is-ok .desk-lamp { background: var(--ui-up); }
 .desk-checklist .is-bad .desk-lamp { background: var(--ui-down); }
 .desk-whatif { list-style: none; padding: 0 !important; }

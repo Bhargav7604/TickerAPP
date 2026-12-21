@@ -35,11 +35,11 @@ function useSessionMinute() {
   return minute;
 }
 
-/** When to trade and when to sit out, with a marker for now during the session. */
+/** Session phases, with a marker for now during the session. */
 function IntradayClock() {
   const now = useSessionMinute();
   const live = now >= 0 && now <= 375;
-  return <Panel title="Intraday clock" note="when to trade, when to sit out" sx={{ mb: 1.5 }}>
+  return <Panel title="Intraday clock" note="Session phases" sx={{ mb: 1.5 }}>
     <Box sx={{ position: "relative", display: "flex", borderRadius: 1.5, overflow: "visible", pt: live ? 2.5 : 0 }}>
       {TIME_ZONES.map(([from, to, label, kind]) => <Box key={label} data-zone={kind} title={`${label} · ${minuteClock(from)}–${minuteClock(to)}`}
         sx={{ width: `${(to - from) / 375 * 100}%`, minWidth: 0, px: 0.75, py: 0.75, borderRight: 1, borderColor: "background.paper",
@@ -164,7 +164,7 @@ export default function Intraday({ api }) {
   const minute = snapshot?.minute;
   const warning = snapshot?.status === "live" && isNum(minute)
     ? minute < 15 ? "Opening range still forming (till 09:30) — signals are early."
-      : minute >= 330 ? "After 14:45: no fresh intraday entries; manage open trades, square off by 15:15." : ""
+      : minute >= 330 ? "Last 45 minutes: fast price moves are common." : ""
     : "";
   const levels = LEVEL_INDICES.map(key => snapshot?.idx?.[key]).filter(Boolean);
   const started = Object.keys(scan || {}).length > 0;
@@ -177,7 +177,7 @@ export default function Intraday({ api }) {
       </Box>
       <FilterBar filter={filter} onChange={setFilter} shown={view.length} total={stocks.length} />
     </StickyHead>
-    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>When to trade, today's index levels, and stocks where most indicators agree.</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Session phases, today's index levels, and stocks where most indicators agree.</Typography>
     <BoardMessage snapshot={snapshot} error={error} />
     <IntradayClock />
     <Box sx={{ display: "grid", gap: 1.5, mb: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(3, minmax(0, 1fr))" } }}>

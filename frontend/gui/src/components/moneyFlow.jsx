@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
-import { FLOW_TAGS, analyse, breadthGroups, capRead, contributions, flowRead, inView, readLine, scanSetups, sectorFlow,
-  segmentLabel, useBoard } from "../boardData";
+import { FLOW_TAGS, analyse, breadthGroups, capRead, contributions, downLabel, flowRead, inView, readLine, scanSetups, sectorFlow,
+  segmentLabel, upLabel, useBoard } from "../boardData";
 import { BoardMessage, BuildTag, DOWN, FilterBar, NameButton, Panel, Pct, SegBadges, StatusChip, UP, toneColor, useBoardFilters } from "./boardUi";
 import StockDrawer from "./stockDrawer";
 import { PageShell, Segmented, StickyHead, mono } from "../ui/Glass";
@@ -226,19 +226,19 @@ function SignalLog({ log, nAvail, onPick }) {
         ? <Box key={i} sx={{ color: "text.secondary", py: 0.2 }}>{entry.t} — view switched to {entry.view} —</Box>
         : <Box key={i} sx={{ display: "flex", gap: 1, py: 0.2 }}>
           <Box component="span" sx={{ color: "text.secondary", ...mono }}>{entry.t}</Box>
-          <span><NameButton st={{ sym: entry.sym }} onPick={onPick} sx={{ color: entry.side === "bull" ? UP : DOWN }} /> {entry.act} the strong {entry.side}s{entry.act === "joined" ? ` (${entry.n}/${nAvail})` : ""}</span>
+          <span><NameButton st={{ sym: entry.sym }} onPick={onPick} sx={{ color: entry.side === "bull" ? UP : DOWN }} /> {entry.act} the {entry.side === "bull" ? "checks up" : "checks down"} list{entry.act === "joined" ? ` (${entry.n}/${nAvail})` : ""}</span>
         </Box>)
-        : <Typography variant="body2" color="text.secondary">Changes in the strong lists will appear here.</Typography>}
+        : <Typography variant="body2" color="text.secondary">Changes in the two checks lists will appear here.</Typography>}
     </Box>
   </Panel>;
 }
 
-function DayChart({ series }) {
+function DayChart({ series, need }) {
   const theme = useMuiTheme();
   const max = Math.max(3, ...series.map(x => Math.max(x.b, x.s)));
   const points = key => series.map((x, i) => `${(series.length > 1 ? i / (series.length - 1) : 0) * 300},${(77 - x[key] / max * 72).toFixed(1)}`).join(" ");
   return <Panel title="The day" note={`${series.length} update${series.length === 1 ? "" : "s"} since you opened this page`} aria-label="The day">
-    <Box component="svg" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Strong bulls and bears over time"
+    <Box component="svg" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label={`Names with ${need} or more checks up and down over time`}
       sx={{ width: "100%", height: 80, display: "block" }}>
       <line x1="0" y1="79" x2="300" y2="79" stroke="currentColor" strokeOpacity="0.2" />
       {series.length > 1 && <>
@@ -246,7 +246,7 @@ function DayChart({ series }) {
         <polyline points={points("s")} fill="none" stroke={theme.palette.error.main} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </>}
     </Box>
-    <Typography variant="caption"><Box component="span" sx={{ color: UP }}>━ strong bulls</Box> &nbsp; <Box component="span" sx={{ color: DOWN }}>━ strong bears</Box></Typography>
+    <Typography variant="caption"><Box component="span" sx={{ color: UP }}>━ {need} or more checks up</Box> &nbsp; <Box component="span" sx={{ color: DOWN }}>━ {need} or more checks down</Box></Typography>
   </Panel>;
 }
 
@@ -255,12 +255,12 @@ function StrongTable({ side, A, lock, onPick, onHover }) {
   const list = bull ? A.strongB : A.strongS;
   const near = bull ? A.nearB : A.nearS;
   const available = A.conds.filter(cond => cond.avail);
-  const title = <Box component="span" sx={{ color: bull ? UP : DOWN, fontWeight: 900, letterSpacing: 1 }}>{bull ? "▲ STRONG BULLS" : "▼ STRONG BEARS"}</Box>;
-  return <Panel title={title} aria-label={bull ? "Strong bulls" : "Strong bears"} note={`${list.length} names · ${A.need}+ of ${A.nAvail} conditions`}>
+  const title = <Box component="span" sx={{ color: bull ? UP : DOWN, fontWeight: 900, letterSpacing: 1 }}>{bull ? `▲ ${upLabel(A)}` : `▼ ${downLabel(A)}`}</Box>;
+  return <Panel title={title} aria-label={bull ? upLabel(A) : downLabel(A)} note={`${list.length} names · ${A.need}+ of ${A.nAvail} conditions`}>
     <Box sx={{ display: "grid", gridTemplateColumns: STRONG_COLUMNS, gap: 1, fontSize: 10.5, color: "text.secondary", fontWeight: 700, textTransform: "uppercase", pb: 0.5, borderBottom: 1, borderColor: "divider" }}>
       <span>Name</span><span>Agree</span><span>N</span><span>Build</span><Box component="span" sx={{ textAlign: "right" }}>Chg</Box><span>Sector</span>
     </Box>
-    <Box role="list" aria-label={bull ? "Strong bull names" : "Strong bear names"}>
+    <Box role="list" aria-label={bull ? "Names with checks up" : "Names with checks down"}>
     {list.length ? list.slice(0, STRONG_CAP).map(st => {
       const M = A.mem[st.sym][side];
       const traced = lock?.sector === st.sector;
@@ -455,7 +455,7 @@ export default function MoneyFlow({ api }) {
         <BreadthPanel stocks={rows} />
         <MoversPanel snapshot={snapshot || { idx: {}, bySym: {}, weights: {} }} indexKey={indexKey} onIndex={setIndexKey} onPick={setPick} />
         <SignalLog log={log} nAvail={A.nAvail} onPick={setPick} />
-        <DayChart series={series} />
+        <DayChart series={series} need={A.need} />
       </Stack>
       <Stack spacing={1.25} sx={{ position: "relative", zIndex: 1, minWidth: 0 }}>
         <StrongTable side="bull" A={A} lock={lock} onPick={setPick} onHover={setHover} />
@@ -466,8 +466,8 @@ export default function MoneyFlow({ api }) {
     <SectorFlowTable flows={flows} lock={lock} onLock={setLock} onPick={setPick} />
 
     <Typography component="footer" variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
-      view: {view} · rule: top {A.TOPN} per condition · OI build-up applies to F&O names · a name in {A.need}+ bull lists (and fewer bear lists) is a
-      strong bull, same for bears · green bull · red bear · hover a name to trace its path · click a name for its card · information only, not investment advice
+      view: {view} · rule: top {A.TOPN} per condition · OI build-up applies to F&O names · a name in {A.need}+ bull lists (and fewer bear lists) has
+      {" "}{upLabel(A)}, same for down · green bull · red bear · hover a name to trace its path · click a name for its card · information only, not investment advice
     </Typography>
 
     <StockDrawer sym={pick} snapshot={snapshot} scan={scan} analysis={A} api={api} onClose={() => setPick(null)} />
