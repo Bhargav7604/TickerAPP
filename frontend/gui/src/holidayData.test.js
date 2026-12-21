@@ -82,3 +82,12 @@ test("from 7 Dec 2026 F&O trades to 15:45 and cash has a closing auction and a p
   expect(status("NFO", "2026-12-04T15:40:00").state).toBe("closed");
   expect(status("NSE", "2026-12-04T15:35:00").state).toBe("closed");
 });
+
+test("B12: checked against the circulars: MCX on 1 Jan and 25 Dec, Muhurat F&O to 15:40", () => {
+  expect(sessionOn("mcx", "2026-01-01")).toEqual(["09:00", "17:00"]);
+  expect(sessionOn("equity", "2026-01-01")).toEqual(["09:15", "15:30"]);
+  expect(sessionOn("mcx", "2026-12-25")).toBeNull();
+  const fno = EXCHANGES.find(exchange => exchange.key === "NFO"), cash = EXCHANGES.find(exchange => exchange.key === "NSE");
+  expect(exchangeStatus(fno, Date.parse("2026-11-08T15:35:00+05:30")).state).toBe("open");
+  expect(exchangeStatus(cash, Date.parse("2026-11-08T15:35:00+05:30")).state).not.toBe("open");
+});

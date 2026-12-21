@@ -3,15 +3,17 @@
 Checked against the exchange circulars (see HOLIDAY_SOURCES). frontend/gui/src/holidayData.js carries the same list for the
 Holidays page; test_market_calendar keeps the two identical. Update both each December when the next year is published.
 
-kind: "trading" (exchanges shut), "settlement" (markets trade, settlement waits a day) or "special" (an extra session).
-equity (NSE, BSE, NFO, BFO): "closed", "open" or (start, end) of a special session.
-mcx: "closed", "evening" (from 17:00), "open" or (start, end).
+kind: "trading" (exchanges shut), "settlement" (markets trade, settlement waits a day), "special" (an extra session) or
+"mcx" (only MCX keeps shorter hours).
+equity (NSE, BSE, NFO, BFO): "closed", "open" or (start, end) of a special session; an optional sixth item gives F&O hours
+when they differ from cash. mcx: "closed", "evening" (from 17:00), "open" or (start, end).
 """
 import datetime as dt
 
 from .market_hours import CASH_CLOSE, OPEN, fno_close
 
 HOLIDAYS = [
+    ("2026-01-01", "New Year (MCX evening session closed)", "mcx", "open", ("09:00", "17:00")),
     ("2026-01-15", "Municipal Corporation Election", "trading", "closed", "evening"),
     ("2026-01-26", "Republic Day", "trading", "closed", "closed"),
     ("2026-02-01", "Union Budget session", "special", ("09:15", "15:30"), ("09:00", "17:00")),
@@ -30,13 +32,24 @@ HOLIDAYS = [
     ("2026-09-14", "Ganesh Chaturthi", "trading", "closed", "evening"),
     ("2026-10-02", "Mahatma Gandhi Jayanti", "trading", "closed", "closed"),
     ("2026-10-20", "Dussehra", "trading", "closed", "evening"),
-    ("2026-11-08", "Diwali Laxmi Pujan (Muhurat trading)", "special", ("14:20", "15:30"), ("14:20", "15:30")),
+    ("2026-11-08", "Diwali Laxmi Pujan (Muhurat trading)", "special", ("14:20", "15:30"), ("14:20", "15:30"), ("14:20", "15:40")),
     ("2026-11-10", "Diwali Balipratipada", "trading", "closed", "evening"),
     ("2026-11-24", "Guru Nanak Jayanti", "trading", "closed", "evening"),
     ("2026-12-25", "Christmas", "trading", "closed", "closed"),
 ]
-BY_DATE = {row[0]: {"date": row[0], "name": row[1], "kind": row[2], "equity": row[3], "mcx": row[4]} for row in HOLIDAYS}
-HOLIDAY_SOURCES = []
+BY_DATE = {row[0]: {"date": row[0], "name": row[1], "kind": row[2], "equity": row[3], "mcx": row[4], **({"fno": row[5]} if len(row) > 5 else {})}
+           for row in HOLIDAYS}
+# Checked on 21 Dec 2026. NSE PDFs: https://nsearchives.nseindia.com/content/circulars/<id>.pdf. The BSE and MCX sites refused
+# automated reads; their dates were checked through broker pages that quote the circulars. The 2027 lists are not out yet.
+HOLIDAY_SOURCES = [
+    "NSE/FAOP/71777 (12 Dec 2025): trading holidays 2026",
+    "NCL/CMPT/71904 (22 Dec 2025): settlement holidays 2026",
+    "NSE/CMTR/72260 and NSE/FAOP/72262 (12 Jan 2026): 15 Jan 2026 closed",
+    "NSE/CMTR/72349 and NSE/FAOP/72352 (16 Jan 2026): Budget day session 1 Feb 2026",
+    "NSE/CMTR/76941 and NSE/FAOP/76940 (19 Oct 2026): Muhurat trading 8 Nov 2026",
+    "MCX/TRD/636/2025 (15 Dec 2025): MCX holidays 2026, including 1 Jan and 25 Dec",
+    "MCX/TRD/590/2026 (19 Oct 2026): MCX Muhurat trading",
+]
 MCX_OPEN = dt.time(9, 0)
 MCX_EVENING = dt.time(17, 0)
 
@@ -55,6 +68,8 @@ def equity_session(day, derivatives=False):
     status = row["equity"] if row else ("open" if day.weekday() < 5 else "closed")
     if status == "closed":
         return None
+    if derivatives and row and row.get("fno"):
+        return _time(row["fno"][0]), _time(row["fno"][1])
     if isinstance(status, tuple):
         return _time(status[0]), _time(status[1])
     return OPEN, fno_close(day) if derivatives else CASH_CLOSE
@@ -95,5 +110,4 @@ def equity_open(moment, derivatives=True):
 
 def public_holidays():
     """The list as the Holidays page and the board expect it."""
-    return [{**row, "equity": list(row["equity"]) if isinstance(row["equity"], tuple) else row["equity"],
-             "mcx": list(row["mcx"]) if isinstance(row["mcx"], tuple) else row["mcx"]} for row in BY_DATE.values()]
+    return [{key: list(value) if isinstance(value, tuple) else value for key, value in row.items()} for row in BY_DATE.values()]

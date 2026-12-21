@@ -1,10 +1,14 @@
 // NSE, BSE and MCX trading calendar, and which exchanges are open at a given moment.
 // Update HOLIDAYS from the exchange circulars each December, when NSE publishes the next year's list.
 //
-// kind: "trading" (exchanges shut), "settlement" (markets trade, settlement waits a day) or "special" (an extra session, often on a Sunday).
-// equity, for NSE, BSE, NFO and BFO: "closed", "open" (normal hours) or ["HH:MM", "HH:MM"] for a special session.
-// mcx: "closed", "evening" (17:00 to the normal close), "open" or ["HH:MM", "HH:MM"].
+// kind: "trading" (exchanges shut), "settlement" (markets trade, settlement waits a day), "special" (an extra session, often
+// on a Sunday) or "mcx" (only MCX keeps shorter hours).
+// equity, for NSE, BSE, NFO and BFO: "closed", "open" (normal hours) or ["HH:MM", "HH:MM"] for a special session;
+// fno, when F&O hours differ from cash in a special session. mcx: "closed", "evening" (17:00 to the normal close), "open" or ["HH:MM", "HH:MM"].
+// Checked against the exchange circulars on 21 Dec 2026 (NSE/FAOP/71777, NCL/CMPT/71904, NSE/CMTR/72260, NSE/CMTR/72349,
+// NSE/FAOP/76940, NSE/CMTR/76941, MCX/TRD/636/2025, MCX/TRD/590/2026). The 2027 lists are not published yet.
 export const HOLIDAYS = [
+  { date: "2026-01-01", name: "New Year (MCX evening session closed)", kind: "mcx", equity: "open", mcx: ["09:00", "17:00"] },
   { date: "2026-01-15", name: "Municipal Corporation Election", kind: "trading", equity: "closed", mcx: "evening" },
   { date: "2026-01-26", name: "Republic Day", kind: "trading", equity: "closed", mcx: "closed" },
   { date: "2026-02-01", name: "Union Budget session", kind: "special", equity: ["09:15", "15:30"], mcx: ["09:00", "17:00"] },
@@ -23,7 +27,7 @@ export const HOLIDAYS = [
   { date: "2026-09-14", name: "Ganesh Chaturthi", kind: "trading", equity: "closed", mcx: "evening" },
   { date: "2026-10-02", name: "Mahatma Gandhi Jayanti", kind: "trading", equity: "closed", mcx: "closed" },
   { date: "2026-10-20", name: "Dussehra", kind: "trading", equity: "closed", mcx: "evening" },
-  { date: "2026-11-08", name: "Diwali Laxmi Pujan (Muhurat trading)", kind: "special", equity: ["14:20", "15:30"], mcx: ["14:20", "15:30"] },
+  { date: "2026-11-08", name: "Diwali Laxmi Pujan (Muhurat trading)", kind: "special", equity: ["14:20", "15:30"], fno: ["14:20", "15:40"], mcx: ["14:20", "15:30"] },
   { date: "2026-11-10", name: "Diwali Balipratipada", kind: "trading", equity: "closed", mcx: "evening" },
   { date: "2026-11-24", name: "Guru Nanak Jayanti", kind: "trading", equity: "closed", mcx: "evening" },
   { date: "2026-12-25", name: "Christmas", kind: "trading", equity: "closed", mcx: "closed" },
@@ -32,7 +36,7 @@ const BY_DATE = Object.fromEntries(HOLIDAYS.map(row => [row.date, row]));
 export const holidayOn = iso => BY_DATE[iso] || null;
 export const HOLIDAY_YEARS = [...new Set(HOLIDAYS.map(row => row.date.slice(0, 4)))];
 
-export const KINDS = { trading: "Trading holiday", settlement: "Settlement holiday", special: "Special session" };
+export const KINDS = { trading: "Trading holiday", settlement: "Settlement holiday", special: "Special session", mcx: "MCX shorter hours" };
 export const EQUITY_HOURS = ["09:15", "15:30"];
 // From 7 Dec 2026 (NSE circulars of 6 Nov 2026): F&O trades to 15:45 (contracts expiring that day stop at 15:30);
 // cash closes at 15:30, then the closing auction for F&O stocks runs 15:30-15:40 and the post-close session 15:50-16:00.
@@ -99,6 +103,7 @@ export const holidaySession = (group, iso) => sessionText(sessionOn(group, iso))
 /** An exchange's own session on a date: F&O runs past the cash close on regular days from FNO_EXTENDED_FROM. */
 export function exchangeSession(exchange, iso) {
   const session = sessionOn(exchange.group, iso);
+  if (exchange.derivatives && session && holidayOn(iso)?.fno) return holidayOn(iso).fno;   // e.g. Muhurat F&O to 15:40
   if (exchange.derivatives && session && session[1] === EQUITY_HOURS[1] && iso >= FNO_EXTENDED_FROM) return [session[0], FNO_CLOSE];
   return session;
 }

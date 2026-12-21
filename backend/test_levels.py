@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, TestCase
 
 from . import levels
 from .board_tracker import checked_candle
-from .market_calendar import BY_DATE, equity_open, is_trading_day, last_completed_session, previous_trading_day
+from .market_calendar import equity_open, equity_session, is_trading_day, last_completed_session, previous_trading_day, public_holidays
 from .market_contracts import MARKET_TZ
 from .models import AdminNotice, DailyLevel
 
@@ -53,16 +53,21 @@ class CalendarTests(SimpleTestCase):
         self.assertFalse(equity_open(ist(2026, 11, 24, 10, 0)))
         self.assertTrue(equity_open(ist(2026, 11, 8, 14, 30)))              # Muhurat trading, a Sunday
         self.assertFalse(equity_open(ist(2026, 11, 8, 10, 0)))
+        self.assertEqual(equity_session(dt.date(2026, 11, 8), derivatives=True), (dt.time(14, 20), dt.time(15, 40)))   # NSE/FAOP/76940
+        self.assertEqual(equity_session(dt.date(2026, 11, 8)), (dt.time(14, 20), dt.time(15, 30)))
+        self.assertTrue(is_trading_day(dt.date(2026, 1, 1)) and is_trading_day(dt.date(2026, 1, 1), "mcx"))   # MCX morning only
 
     def test_the_holidays_page_carries_the_same_list(self):
         source = (Path(__file__).resolve().parent.parent / "frontend/gui/src/holidayData.js").read_text()
         page = {}
-        for match in re.finditer(r'\{ date: "([\d-]+)", name: "([^"]+)", kind: "(\w+)", equity: ("[^"]+"|\[[^\]]+\]), mcx: ("[^"]+"|\[[^\]]+\]) \}', source):
-            date, name, kind, equity, mcx = match.groups()
-            page[date] = {"date": date, "name": name, "kind": kind, "equity": json.loads(equity), "mcx": json.loads(mcx)}
-        server = {date: {**row, "equity": list(row["equity"]) if isinstance(row["equity"], tuple) else row["equity"],
-                         "mcx": list(row["mcx"]) if isinstance(row["mcx"], tuple) else row["mcx"]} for date, row in BY_DATE.items()}
+        for match in re.finditer(r'\{ date: "([\d-]+)", name: "([^"]+)", kind: "(\w+)", equity: ("[^"]+"|\[[^\]]+\]),'
+                                 r'(?: fno: (\[[^\]]+\]),)? mcx: ("[^"]+"|\[[^\]]+\]) \}', source):
+            date, name, kind, equity, fno, mcx = match.groups()
+            page[date] = {"date": date, "name": name, "kind": kind, "equity": json.loads(equity), "mcx": json.loads(mcx),
+                          **({"fno": json.loads(fno)} if fno else {})}
+        server = {row["date"]: row for row in public_holidays()}
         self.assertEqual(page, server)
+        self.assertEqual(len(page), 23)
 
 
 class SavedLevelTests(TestCase):

@@ -51,8 +51,8 @@ test("a holiday morning shows NSE shut and MCX waiting for its evening session",
 test("the year table lists every holiday with both markets' hours, marks the next one and filters by type", () => {
   renderAt("2026-11-23T10:00:00");
   const rows = tableRows();
-  expect(rows).toHaveLength(22);
-  expect(rows.filter(row => row.dataset.past)).toHaveLength(20);
+  expect(rows).toHaveLength(23);   // B12: 1 Jan 2026 MCX shorter hours added from MCX/TRD/636/2025
+  expect(rows.filter(row => row.dataset.past)).toHaveLength(21);
   const guruNanak = rows.find(row => row.dataset.date === "2026-11-24");
   expect(guruNanak).toHaveAttribute("aria-current", "date");
   expect(within(guruNanak).getAllByRole("cell").map(cell => cell.textContent))
