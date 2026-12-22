@@ -73,7 +73,7 @@ class PageTests(TestCase):
                 if page.get("noindex"):
                     self.assertIn('content="noindex, follow"', html)
                 else:
-                    self.assertIn(f'<link rel="canonical" href="https://ticker.vlacksolutions.com{page["path"]}">', html)
+                    self.assertIn(f'<link rel="canonical" href="https://samatryx.trade{page["path"]}">', html)
                 if page.get("faqs") and not page.get("noindex"):
                     self.assertIn("FAQPage", ld_types(html))
                 self.assertNotIn("Zerodha", html)
@@ -109,13 +109,13 @@ class PageTests(TestCase):
 
     def test_sitemap_lists_indexable_pages_only(self):
         xml = self.client.get("/sitemap.xml").content.decode()
-        self.assertIn("<loc>https://ticker.vlacksolutions.com/</loc>", xml)
+        self.assertIn("<loc>https://samatryx.trade/</loc>", xml)
         for page in all_pages():
-            self.assertEqual(f"<loc>https://ticker.vlacksolutions.com{page['path']}</loc>" in xml, not page.get("noindex"), page["path"])
+            self.assertEqual(f"<loc>https://samatryx.trade{page['path']}</loc>" in xml, not page.get("noindex"), page["path"])
 
     def test_robots_points_to_the_sitemap(self):
         text = self.client.get("/robots.txt").content.decode()
-        self.assertIn("Sitemap: https://ticker.vlacksolutions.com/sitemap.xml", text)
+        self.assertIn("Sitemap: https://samatryx.trade/sitemap.xml", text)
         self.assertIn("Disallow: /api/", text)
 
     def test_site_config_gives_contact_details_without_secrets(self):

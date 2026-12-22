@@ -2,7 +2,7 @@
 
 Written 21 Dec 2026. One campaign, one message, one landing page.
 
-> **Domain to confirm before launch:** these ads use `samatryx.trade`, the brand domain in the legal pages. The site runs today at `ticker.vlacksolutions.com`, and its canonical links and sitemap follow the server setting `SAMATRYX_SITE_URL`. Use one domain everywhere (ads, profiles, sitemap) before spending on ads.
+> **Domain:** these ads use `samatryx.trade`, the site's live domain. Canonical links, the sitemap and email links follow the server setting `SAMATRYX_SITE_URL` (default `https://samatryx.trade`).
 
 - **Landing page:** `https://samatryx.trade/start/` (noindex). Its H1 is the same promise as the ads: *NIFTY option chain, OI and straddles on one screen*.
 - **One call to action:** Create your account (`/#signup`). The page also has the short lead form and the WhatsApp button.

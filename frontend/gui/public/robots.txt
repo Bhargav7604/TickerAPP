@@ -5,4 +5,4 @@ Disallow: /admin/
 Disallow: /thank-you/
 Disallow: /unsubscribe/
 
-Sitemap: https://ticker.vlacksolutions.com/sitemap.xml
+Sitemap: https://samatryx.trade/sitemap.xml
