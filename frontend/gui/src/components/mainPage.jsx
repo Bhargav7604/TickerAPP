@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense } from "react";
 
 import { BottomNavigation, BottomNavigationAction, Box, Paper, Tab, Tabs, Typography } from "@mui/material";
-import Navbar, { INDIA_ONLY, SECTIONS, firstPage, mobileItemsFor, navItemsFor, pageFromPath, pagePath, sectionOf } from "./navbar.jsx";
+import Navbar, { INDIA_ONLY, SECTIONS, firstPage, mobileItemsFor, navItemsFor, pageFromPath, pagePath, sectionOf, tabsFor } from "./navbar.jsx";
 import { Segmented } from "../ui/Glass";
 import Sidebar, { MobileMenu } from "./sidebar.jsx";
 import Settings from "./settings.jsx";
@@ -16,6 +16,7 @@ import { makeDashboardApi } from "../dashboardData";
 import { makeBoardApi } from "../boardData";
 import { makeNewsApi } from "../newsData";
 import { makeStraddleApi } from "../straddleData";
+import { makeFootprintApi } from "../footprintData";
 import { MARKETS, makeCommodityApi, readMarket, saveMarket } from "../commodityData";
 import { LegalFooter } from "./legal";
 import { getSwitches, subscribeSwitches } from "../switches";
@@ -24,7 +25,7 @@ import Guide, { guideSeen } from "./guide";
 import { makeAccountApi } from "../accountData";
 
 // D3: pages whose numbers all come from one stream turn grey together while it is Stopped.
-const PAGE_FEEDS = { dashboard: "board", "money-flow": "board", intraday: "board", levels: "board", "index-stocks": "board", charts: "stream" };
+const PAGE_FEEDS = { dashboard: "board", "money-flow": "board", intraday: "board", levels: "board", "index-stocks": "board", charts: "stream", footprint: "stream" };
 
 // C5: old links (#straddles, #money-flow, #index …) open the page's new place, and the address bar shows the new address.
 const pageFromHash = () => {
@@ -46,6 +47,7 @@ const MarketHolidays = lazy(() => import("./marketHolidays.jsx"));
 const News = lazy(() => import("./news.jsx"));
 const CommodityDetails = lazy(() => import("./commodityDetails.jsx"));
 const StraddleChart = lazy(() => import("./straddleChart.jsx"));
+const Footprint = lazy(() => import("./footprint.jsx"));
 const Plans = lazy(() => import("./plans.jsx"));
 
 class MainPage extends Component {
@@ -71,6 +73,7 @@ class MainPage extends Component {
     this.boardApi = props.boardApi || makeBoardApi(props.request);
     this.newsApi = props.newsApi || makeNewsApi(props.request);
     this.straddleApi = props.straddleApi || makeStraddleApi(props.request);
+    this.footprintApi = props.footprintApi || makeFootprintApi(props.request);
     this.commodityApi = props.commodityApi || makeCommodityApi(props.request);
     // Home in Commodity mode: the same page fed with MCX cards; no sector contribution or index swing alerts.
     this.commodityHomeApi = { decision: signal => this.commodityApi.decision(signal) };
@@ -164,6 +167,8 @@ class MainPage extends Component {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Market Holidays...</div>}><MarketHolidays /></Suspense>;
     } else if (this.state.currentPage === "charts") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Dashboard...</div>}><LiveDashboard api={this.dashboardApi} /></Suspense>;
+    } else if (this.state.currentPage === "footprint") {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Footprint candles...</div>}><Footprint api={this.footprintApi} /></Suspense>;
     } else if (this.state.currentPage === "index-stocks") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Index Stocks...</div>}><IndexStocks api={this.indexStocksApi} /></Suspense>;
     } else if (["equity", "index-options"].includes(this.state.currentPage)) {
@@ -191,7 +196,7 @@ class MainPage extends Component {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Plans...</div>}><Plans api={this.accountApi} planRequired={this.props.planRequired} onPaid={this.props.onPlanChange} onCoupon={this.props.onCoupon} /></Suspense>;
     }
     const section = sectionOf(this.state.currentPage);
-    const tabs = SECTIONS[section] || [];
+    const tabs = tabsFor(section, market);
 
     const pageFeed = market === "india" ? PAGE_FEEDS[this.state.currentPage] : null;
     if (pageFeed) page = <StoppedGrey feed={pageFeed}>{page}</StoppedGrey>;

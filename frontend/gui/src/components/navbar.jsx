@@ -22,7 +22,7 @@ export const SECTIONS = {
   scanner: [["money-flow", "Money Flow", "money-flow"], ["intraday", "Intraday scanner", "intraday"]],
   options: [["option-chain", "Option chain", "chain"], ["oi-analysis", "OI Analysis", "oi"], ["straddles", "Straddle Chart", "straddle"],
     ["index-options", "Index Options", "index-options"], ["equity", "Equity futures and options", "equity"]],
-  charts: [["charts", "Live Charts", ""]],
+  charts: [["charts", "Live Charts", ""], ["footprint", "Footprint candles", "footprint"]],
   trading: [["trading", "My Trading", ""]],
   tools: [["tools", "Calculators and watchlist", "calculators"], ["holidays", "Market Holidays", "holidays"]],
   news: [["news", "News and company filings", ""]],
@@ -57,7 +57,9 @@ export const OWN_REFRESH = PAGES.filter(page => page !== "index-analysis");
 export const MOBILE_ITEMS = ["dashboard", "options", "scanner", "charts", "trading"];
 // Pages about NSE/BSE stocks and index options; the Commodity market hides them.
 export const INDIA_ONLY_SECTIONS = ["indices", "scanner", "options"];
-export const INDIA_ONLY = INDIA_ONLY_SECTIONS.flatMap(section => SECTIONS[section].map(([id]) => id));
+// Footprint candles are index futures, so that tab leaves with them.
+export const INDIA_ONLY = [...INDIA_ONLY_SECTIONS.flatMap(section => SECTIONS[section].map(([id]) => id)), "footprint"];
+export const tabsFor = (section, market) => (SECTIONS[section] || []).filter(([id]) => market !== "commodity" || !INDIA_ONLY.includes(id));
 const COMMODITY_MOBILE_ITEMS = ["dashboard", "charts", "trading", "tools"];
 export const navItemsFor = market => market === "commodity" ? NAV_ITEMS.filter(([id]) => !INDIA_ONLY_SECTIONS.includes(id)) : NAV_ITEMS;
 export const mobileItemsFor = market => market === "commodity" ? COMMODITY_MOBILE_ITEMS : MOBILE_ITEMS;

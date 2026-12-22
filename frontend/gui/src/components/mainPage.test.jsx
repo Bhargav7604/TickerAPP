@@ -14,6 +14,7 @@ jest.mock("./settings", () => ({ __esModule: true, default: () => <h1>Settings</
 jest.mock("./equity", () => ({ __esModule: true, default: ({ indexOptions, api, straddleApi }) => <><h1>{indexOptions ? "Index Options" : "Equity"} / {api.name}</h1>{straddleApi && <p>Straddles tab</p>}</> }));
 jest.mock("./oiAnalysis", () => ({ __esModule: true, default: ({ api, initialTab }) => <h1>OI Analysis / {api.name} / {initialTab}</h1> }));
 jest.mock("./liveDashboard", () => ({ __esModule: true, default: ({ api }) => <h1>Live Charts / {api.name}</h1> }));
+jest.mock("./footprint", () => ({ __esModule: true, default: ({ api }) => <h1>Footprint / {api.name}</h1> }));
 jest.mock("./marketPage", () => ({ __esModule: true, default: ({ api }) => <h1>Market / {api.name}</h1> }));
 jest.mock("./moneyFlow", () => ({ __esModule: true, default: ({ api }) => <h1>Money Flow / {api.name}</h1> }));
 jest.mock("./intraday", () => ({ __esModule: true, default: ({ api, part }) => <h1>Intraday / {api.name} / {part}</h1> }));
@@ -29,7 +30,7 @@ const openMenu = async () => {
 };
 
 const ALL = { equityApi: { name: "stocks" }, indexOptionsApi: { name: "indices" }, boardApi: { name: "board" }, oiApi: { name: "oi" },
-  straddleApi: { name: "straddles" }, dashboardApi: { name: "charts" }, indexStocksApi: { name: "constituents" }, newsApi: { name: "feeds" } };
+  straddleApi: { name: "straddles" }, dashboardApi: { name: "charts" }, indexStocksApi: { name: "constituents" }, newsApi: { name: "feeds" }, footprintApi: { name: "volume" } };
 const tabsOf = name => within(screen.getByRole("tablist", { name: `${name} tabs` })).getAllByRole("tab").map(tab => tab.textContent);
 const openTab = name => fireEvent.click(screen.getByRole("tab", { name }));
 
@@ -229,4 +230,18 @@ test("C6: the first-time guide has five steps, Skip, and appears once", async ()
   expect(await screen.findByRole("heading", { name: "Market / board" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   localStorage.removeItem("samatryx-guide-seen");
+});
+
+test("Footprint candles is a tab of Charts and leaves with the Indian market", async () => {
+  window.history.replaceState(null, "", "/#charts");
+  render(<MainPage username="demo" {...ALL} />);
+  expect(await screen.findByRole("heading", { name: "Live Charts / charts" })).toBeInTheDocument();
+  expect(tabsOf("Charts")).toEqual(["Live Charts", "Footprint candles"]);
+  openTab("Footprint candles");
+  expect(await screen.findByRole("heading", { name: "Footprint / volume" })).toBeInTheDocument();
+  expect(window.location.hash).toBe("#charts/footprint");
+  openTab("Live Charts");
+  fireEvent.click(screen.getByRole("button", { name: "Commodity" }));
+  expect(await screen.findByRole("heading", { name: "Live Charts / charts" })).toBeInTheDocument();
+  expect(screen.queryByRole("tablist", { name: "Charts tabs" })).not.toBeInTheDocument();
 });

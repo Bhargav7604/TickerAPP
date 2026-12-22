@@ -1,0 +1,40 @@
+/* Footprint candles. Five strengths a side: 1 is the quietest cell of a candle, 5 its busiest. Sell is crimson, buy is green. */
+:root {
+  --fp-s0: rgba(196, 40, 75, 0.05); --fp-s1: rgba(196, 40, 75, 0.11); --fp-s2: rgba(196, 40, 75, 0.20); --fp-s3: rgba(196, 40, 75, 0.32); --fp-s4: rgba(196, 40, 75, 0.50); --fp-s5: #C4284B;
+  --fp-b0: rgba(9, 122, 87, 0.05); --fp-b1: rgba(9, 122, 87, 0.12); --fp-b2: rgba(9, 122, 87, 0.22); --fp-b3: rgba(9, 122, 87, 0.34); --fp-b4: rgba(9, 122, 87, 0.50); --fp-b5: #097A57;
+  --fp-s5-ink: #FFFFFF; --fp-b5-ink: #FFFFFF;
+  --fp-top: rgba(255, 255, 255, 0.45); --fp-side: rgba(15, 27, 51, 0.22);
+}
+[data-theme="dark"] {
+  --fp-s0: rgba(229, 82, 107, 0.09); --fp-s1: rgba(229, 82, 107, 0.18); --fp-s2: rgba(229, 82, 107, 0.28); --fp-s3: rgba(229, 82, 107, 0.40); --fp-s4: rgba(229, 82, 107, 0.56); --fp-s5: #D3365A;
+  --fp-b0: rgba(43, 217, 155, 0.08); --fp-b1: rgba(43, 217, 155, 0.16); --fp-b2: rgba(43, 217, 155, 0.24); --fp-b3: rgba(43, 217, 155, 0.34); --fp-b4: rgba(43, 217, 155, 0.46); --fp-b5: #2BD99B;
+  --fp-s5-ink: #FFFFFF; --fp-b5-ink: #0F1B33;
+  --fp-top: rgba(255, 255, 255, 0.20); --fp-side: rgba(0, 0, 0, 0.42);
+}
+.fp-cell { color: var(--ui-ink); font-family: var(--ui-mono); font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.fp-s0 { background-color: var(--fp-s0); } .fp-s1 { background-color: var(--fp-s1); } .fp-s2 { background-color: var(--fp-s2); }
+.fp-s3 { background-color: var(--fp-s3); } .fp-s4 { background-color: var(--fp-s4); } .fp-s5 { background-color: var(--fp-s5); color: var(--fp-s5-ink); font-weight: 800; }
+.fp-b0 { background-color: var(--fp-b0); } .fp-b1 { background-color: var(--fp-b1); } .fp-b2 { background-color: var(--fp-b2); }
+.fp-b3 { background-color: var(--fp-b3); } .fp-b4 { background-color: var(--fp-b4); } .fp-b5 { background-color: var(--fp-b5); color: var(--fp-b5-ink); font-weight: 800; }
+.fp-s0, .fp-b0 { color: var(--ui-muted); }
+.fp-up { background-color: var(--ui-up); } .fp-down { background-color: var(--ui-down); }
+
+/* The big candle: solid blocks with a top and a right face. */
+.fp-block { position: relative; font-size: 13px; font-weight: 700; transition: background-color 220ms ease; }
+.fp-block::before, .fp-block::after { content: ""; position: absolute; background-color: inherit; }
+.fp-block::before { left: 0; right: 0; bottom: 100%; height: 5px; transform: skewX(-45deg); transform-origin: bottom; background-image: linear-gradient(var(--fp-top), var(--fp-top)); }
+.fp-block::after { top: 0; bottom: 0; left: 100%; width: 5px; transform: skewY(-45deg); transform-origin: left; background-image: linear-gradient(var(--fp-side), var(--fp-side)); }
+.fp-block.fp-s5 { box-shadow: 0 0 18px -2px var(--fp-s5); } .fp-block.fp-b5 { box-shadow: 0 0 18px -2px var(--fp-b5); }
+.fp-body { position: absolute; transition: top 220ms ease, height 220ms ease; }
+.fp-row:hover .fp-price, .fp-price.fp-most { color: var(--ui-ink); font-weight: 800; }
+
+/* The recent candles. */
+.fp-column { position: relative; border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 8px; display: block; text-align: center; }
+.fp-column:hover { background: var(--ui-hover); }
+.fp-column[aria-pressed="true"] { background: var(--ui-selected); }
+.fp-column:focus-visible { outline: 2px solid var(--ui-mark); outline-offset: -2px; }
+.fp-column .fp-cell { position: absolute; font-size: 10.5px; border-radius: 2px; }
+.fp-column .fp-stick { position: absolute; left: 50%; border-radius: 1px; transform: translateX(-50%); }
+.fp-column .fp-foot { display: block; font-family: var(--ui-mono); font-variant-numeric: tabular-nums; font-size: 11px; line-height: 18px; white-space: nowrap; }
+.fp-gridline { position: absolute; left: 0; right: 0; height: 1px; background: var(--ui-grid); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .fp-block, .fp-body { transition: none; } }

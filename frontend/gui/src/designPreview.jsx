@@ -5,6 +5,7 @@ import { makeEquityPreviewApi } from "./equityFixtures";
 import { makeBoardPreviewApi, makeIndexStocksPreviewApi } from "./boardFixtures";
 import { makeNewsPreviewApi } from "./newsFixtures";
 import { makeStraddlePreviewApi } from "./straddleFixtures";
+import { makeFootprintPreviewApi } from "./footprintFixtures";
 import { makeDashboardPreviewApi, makeDecisionPreviewApi, makeOiPreviewApi } from "./overviewFixtures";
 
 export default function DesignPreview() {
@@ -14,6 +15,7 @@ export default function DesignPreview() {
   const [indexStocksApi] = useState(makeIndexStocksPreviewApi);
   const [newsApi] = useState(makeNewsPreviewApi);
   const [straddleApi] = useState(makeStraddlePreviewApi);
+  const [footprintApi] = useState(makeFootprintPreviewApi);
   const [oiApi] = useState(makeOiPreviewApi);
   const [decisionApi] = useState(makeDecisionPreviewApi);
   const [dashboardApi] = useState(makeDashboardPreviewApi);
@@ -32,7 +34,7 @@ export default function DesignPreview() {
   const data = makeDesignData(month);
   return <>
     {notice && <div role="status" className="design-preview-notice">{notice}</div>}
-    <MainPage {...data} equityApi={equityApi} indexOptionsApi={indexOptionsApi} boardApi={boardApi} indexStocksApi={indexStocksApi} newsApi={newsApi} straddleApi={straddleApi} oiApi={oiApi} decisionApi={decisionApi} dashboardApi={dashboardApi} accountApi={accountApi} username="Design preview" settings={{ ...data.settings, ...draft }}
+    <MainPage {...data} equityApi={equityApi} indexOptionsApi={indexOptionsApi} boardApi={boardApi} indexStocksApi={indexStocksApi} newsApi={newsApi} straddleApi={straddleApi} footprintApi={footprintApi} oiApi={oiApi} decisionApi={decisionApi} dashboardApi={dashboardApi} accountApi={accountApi} username="Design preview" settings={{ ...data.settings, ...draft }}
       handleContractMonthChange={setMonth}
       handleMarketColumnsSave={async marketColumns => {
         localStorage.setItem("index-tool-preview-columns", JSON.stringify(marketColumns));

@@ -289,6 +289,28 @@ class StraddleMinute(models.Model):
         indexes = [models.Index(fields=["index_key", "expiry", "minute"])]
 
 
+class FootprintMinute(models.Model):
+    """Estimated buy and sell volume at each price of an index future, one row a minute (minute is naive IST).
+
+    cells is [[row price, sell quantity, buy quantity], ...]; buy and sell are their sums. See footprint.py for the estimate.
+    """
+
+    index_key = models.CharField(max_length=20)
+    symbol = models.CharField(max_length=60)
+    minute = models.DateTimeField()
+    open = models.FloatField()
+    high = models.FloatField()
+    low = models.FloatField()
+    close = models.FloatField()
+    buy = models.BigIntegerField(default=0)
+    sell = models.BigIntegerField(default=0)
+    cells = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["index_key", "symbol", "minute"], name="unique_footprint_minute")]
+        indexes = [models.Index(fields=["index_key", "minute"])]
+
+
 class MarketNote(models.Model):
     """An admin-written 'Must know today' item, such as big news or a rule change."""
 

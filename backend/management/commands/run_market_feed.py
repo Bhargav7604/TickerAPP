@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from twisted.internet import reactor
 
+from backend.footprint import FootprintRecorder
 from backend.live_feed import SharedMarketFeed
 from backend.master_contract_updater import fetch_master_contract
 from backend.oi_recorder import record_option_oi
@@ -31,7 +32,8 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         stopped = threading.Event()
         tracker = BoardTracker()
-        feed = SharedMarketFeed(reactor.callFromThread, tracker=tracker)
+        footprint = FootprintRecorder()
+        feed = SharedMarketFeed(reactor.callFromThread, tracker=tracker, footprint=footprint)
         if not feed.renew_lease():
             raise CommandError("A market-feed worker is already running for this database.")
 
@@ -66,6 +68,8 @@ class Command(BaseCommand):
         # Straddle Chart: every index's ATM straddle and strangles for its three nearest expiries, each minute.
         scheduler.add_job(guarded, "cron", minute="*", second=50,
                           args=[record_straddles], coalesce=True, max_instances=1)
+        # Footprint candles: each finished minute of buy and sell volume by price goes to the database.
+        scheduler.add_job(guarded, "cron", minute="*", second=3, args=[footprint.save], coalesce=True, max_instances=1)
         scheduler.add_job(guarded, "cron", day_of_week="mon-fri", hour=8, minute=40, args=[sync_index_constituents])
         scheduler.add_job(guarded, "date", args=[refresh_stock_history])
         # Market, Money Flow and Intraday pages: cap lists, quotes, missed minute bars and daily stats; then the scanner.
@@ -118,9 +122,17 @@ class Command(BaseCommand):
                     tracker.publish_snapshot()
                 except Exception as exc:
                     self.stderr.write(f"Board snapshot unavailable ({type(exc).__name__}).")
+                try:
+                    footprint.publish()
+                except Exception as exc:
+                    self.stderr.write(f"Footprint candles unavailable ({type(exc).__name__}).")
                 stopped.wait(1)
         finally:
             scheduler.shutdown(wait=True)
+            try:
+                footprint.save(everything=True)   # the minute in progress, picked up again by the next worker
+            except Exception as exc:
+                self.stderr.write(f"Footprint candles not saved ({type(exc).__name__}).")
             feed.stop()
             reactor.callFromThread(reactor.stop)
             thread.join(timeout=5)

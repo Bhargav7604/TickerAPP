@@ -1,4 +1,5 @@
 """One broker connection, shared through the database by every web worker."""
+import logging
 import math
 import threading
 import time
@@ -15,6 +16,8 @@ from .live_cache import publish_feed
 from .market_contracts import contract_to_payload, get_master_contract, resolve_contract_rows
 from .models import KiteSettings, LiveMarketFeed
 
+
+logger = logging.getLogger(__name__)
 
 LEASE_SECONDS = 30
 FEED_DB_EVERY = 5  # seconds between Postgres copies of the tick feed; the shared cache gets every second
@@ -40,9 +43,11 @@ def public_tick(tick):
 
 
 class SharedMarketFeed:
-    def __init__(self, dispatch, ticker_factory=KiteTicker, tracker=None):
+    def __init__(self, dispatch, ticker_factory=KiteTicker, tracker=None, footprint=None):
         self.owner = uuid.uuid4().hex
         self.tracker = tracker
+        self.footprint = footprint
+        self.footprint_failed = False
         self.extra_tokens = {}
         self.dispatch = dispatch
         self.ticker_factory = ticker_factory
@@ -127,6 +132,8 @@ class SharedMarketFeed:
             self.contracts = contracts
             self.spot_tokens = spots
             self.price_names = names
+            if self.footprint is not None:
+                self.footprint.configure(contracts)
             if signature == self.signature and not self.exhausted:
                 return
         self.disconnect()
@@ -160,6 +167,8 @@ class SharedMarketFeed:
                 ticker.set_mode(ticker.MODE_QUOTE, quote)
             self.connected = True
             self.last_message = time.time()
+            if self.footprint is not None:
+                self.footprint.reset()   # trades made while the feed was away have no price
 
     def on_ticks(self, ticker, ticks):
         with self.lock:
@@ -179,6 +188,13 @@ class SharedMarketFeed:
                 self.tracker.on_ticks(ticks)
             except Exception:
                 pass  # the board must never stop the index feed
+        if self.footprint is not None:
+            try:
+                self.footprint.on_ticks(ticks)
+            except Exception:   # nor may the footprint candles; the first failure is logged, not one every second
+                if not self.footprint_failed:
+                    self.footprint_failed = True
+                    logger.exception("footprint candles could not use a tick")
 
     def on_message(self, ticker, payload, is_binary):
         with self.lock:
