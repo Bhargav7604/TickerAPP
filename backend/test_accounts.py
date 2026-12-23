@@ -292,6 +292,19 @@ class JoinWithCouponTests(ApiCase):
         self.assertIsNotNone(User.objects.get(email=SIGNUP["email"]).community_joined_at)
         self.assertFalse(self.client.get("/api/current-user/", **headers).json()["community"]["required"])
 
+    def test_vayuv_and_bnioptimus_work_like_tidi_academy(self):
+        # Migration 0050 (24 Dec 2026): 30 days free, the WhatsApp step, no last day and no limit on uses.
+        tidi = Coupon.objects.get(key="TIDIACADEMY")
+        terms = lambda coupon: (coupon.free_days, coupon.community_link, coupon.active, coupon.valid_until, coupon.max_uses)
+        _, headers = self.join()
+        day = dt.datetime.now(MARKET_TZ).date()
+        for code, typed in (("VAYUV", "vayuv"), ("BNIOPTIMUS", " BNI Optimus ")):
+            self.assertEqual(terms(Coupon.objects.get(code=code)), terms(tidi))
+            User.objects.filter(email=SIGNUP["email"]).update(valid_until=dt.date(2026, 1, 1))
+            used = self.post("/api/plans/coupon/", {"code": typed}, headers)
+            self.assertEqual((used.status_code, used.json()["accessUntil"]), (200, (day + dt.timedelta(days=29)).isoformat()), used.content)
+            self.assertTrue(used.json()["community"]["required"])
+
     def test_coupon_limits(self):
         _, headers = self.join()
         Coupon.objects.create(code="old one", active=False)

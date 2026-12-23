@@ -19,6 +19,7 @@ function expectFooter() {
   const links = within(within(footer).getByRole("navigation", { name: "Legal pages" })).getAllByRole("link");
   expect(links.map(link => link.textContent)).toEqual(NAMES);
   expect(links.map(link => link.getAttribute("href"))).toEqual(HREFS);
+  expect(footer.lastElementChild).toHaveTextContent(/^Powered by Keerthana Advisory$/);   // the last line of the page
 }
 
 test("A7: the footer text is exactly the file's wording", () => {

@@ -78,6 +78,11 @@ class PageTests(TestCase):
                     self.assertIn("FAQPage", ld_types(html))
                 self.assertNotIn("Zerodha", html)
 
+    def test_the_last_line_of_the_footer_is_the_powered_by_line(self):
+        for path in ("/pricing/", "/tools/option-chain/", "/faq/"):
+            footer = self.client.get(path).content.decode().split('<footer class="foot">')[1].split("</footer>")[0]
+            self.assertTrue(footer.rstrip().endswith("Powered by Keerthana Advisory</p>"), path)
+
     def test_hubs_list_their_pages_and_empty_hubs_are_never_linked(self):
         from frontend.public_pages.views import hub_pages
         footer = self.client.get("/pricing/").content.decode()

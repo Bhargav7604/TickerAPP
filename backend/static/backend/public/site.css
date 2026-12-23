@@ -138,6 +138,7 @@ tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 .foot-contact a, .foot-profiles a { color: #fff; }
 .foot-profiles a { margin-right: 12px; }
 .foot-risk { border-top: 1px solid rgba(255, 255, 255, 0.12); margin-top: 26px; padding-top: 16px; font-size: 13.5px; color: #9FB0CC; }
+.foot-powered { margin-top: 12px; margin-bottom: 0; font-size: 13.5px; font-weight: 700; color: #C9D3E4; }
 /* contact buttons: sticky bar on phones, floating button on wide screens */
 .mobile-bar { display: none; }
 .wa-float { position: fixed; right: 18px; bottom: 18px; z-index: 15; background: #0E7F43; color: #fff; font-weight: 800; text-decoration: none; padding: 12px 18px; border-radius: 999px; box-shadow: 0 10px 26px rgba(14, 127, 67, 0.35); }
