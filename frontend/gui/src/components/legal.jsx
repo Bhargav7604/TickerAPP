@@ -14,7 +14,7 @@ export const LEGAL_PAGES = [
 ];
 export const FOOTER_TEXT = "Samatryx Terminal is a market-data and analytics tool. It does not give investment advice or buy or sell recommendations. "
   + "F&O trading is high risk.";
-export const POWERED_BY = "Powered by Keerthana Advisory";   // 24 Dec 2026: the last line of every page
+export const POWERED_BY = "Powered by Kirtan Advisory Pvt Ltd.";   // 24 Dec 2026: the last line of every page
 const PREFIX = "#legal/";
 
 export const legalHref = key => `${PREFIX}${key}`;
