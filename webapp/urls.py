@@ -16,7 +16,12 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from backend import index_desk
+
 urlpatterns = [
+    path("admin/research-analyst/", admin.site.admin_view(index_desk.admin_frame), name="internal_page_frame"),
+    path("backend/research-analyst", index_desk.research_page, name="internal_page"),
+    path("index-desk.html", index_desk.public_page, name="index_desk"),
     path("admin/", admin.site.urls),
     path("", include("frontend.urls")),
     path("api/", include("backend.urls"))

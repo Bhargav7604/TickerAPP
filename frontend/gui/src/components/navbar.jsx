@@ -3,6 +3,7 @@ import { AppBar, Box, IconButton, Toolbar, Tooltip } from "@mui/material";
 import { Gauge, House, Layers, LayoutDashboard, Moon, Newspaper, RefreshCw, Sun, WalletCards, Wrench, Zap } from "lucide-react";
 import logo from "../assets/brand/samatryx_horizontal_colour-on-dark.svg";
 import { NavyArea, useTheme } from "../theme";
+import { getSwitches } from "../switches";
 
 // C5: eight menu pages. Each holds the old pages as tabs; old links open the new place.
 export const NAV_ITEMS = [
@@ -18,7 +19,7 @@ export const NAV_ITEMS = [
 // Tabs of each menu page: [page id, tab name, address after the page name]. Settings opens from the profile button.
 export const SECTIONS = {
   dashboard: [["dashboard", "Dashboard", ""]],
-  indices: [["index-analysis", "Index Analysis", "analysis"], ["index-stocks", "Index Stocks", "stocks"], ["levels", "Levels and session phases", "levels"]],
+  indices: [["index-analysis", "Index Analysis", "analysis"], ["index-desk", "Index desk", "desk"], ["index-stocks", "Index Stocks", "stocks"], ["levels", "Levels and session phases", "levels"]],
   scanner: [["money-flow", "Money Flow", "money-flow"], ["intraday", "Intraday scanner", "intraday"]],
   options: [["option-chain", "Option chain", "chain"], ["oi-analysis", "OI Analysis", "oi"], ["straddles", "Straddle Chart", "straddle"],
     ["index-options", "Index Options", "index-options"], ["equity", "Equity futures and options", "equity"]],
@@ -28,6 +29,9 @@ export const SECTIONS = {
   news: [["news", "News and company filings", ""]],
   settings: [["settings", "Settings", ""], ["plans", "Plans", "plans"]],
 };
+// Pages that show only while their admin switch is on.
+const SWITCHED_PAGES = { "index-desk": "indexDesk" };
+export const pageOn = (page, switches = getSwitches()) => !SWITCHED_PAGES[page] || Boolean(switches[SWITCHED_PAGES[page]]);
 export const PAGES = Object.values(SECTIONS).flat().map(([id]) => id);
 export const sectionOf = page => SECTIONS[page] ? page : Object.keys(SECTIONS).find(section => SECTIONS[section].some(([id]) => id === page)) || "dashboard";
 export const firstPage = section => (SECTIONS[section] || SECTIONS.dashboard)[0][0];
@@ -59,13 +63,13 @@ export const MOBILE_ITEMS = ["dashboard", "options", "scanner", "charts", "tradi
 export const INDIA_ONLY_SECTIONS = ["indices", "scanner", "options"];
 // Footprint candles are index futures, so that tab leaves with them.
 export const INDIA_ONLY = [...INDIA_ONLY_SECTIONS.flatMap(section => SECTIONS[section].map(([id]) => id)), "footprint"];
-export const tabsFor = (section, market) => (SECTIONS[section] || []).filter(([id]) => market !== "commodity" || !INDIA_ONLY.includes(id));
+export const tabsFor = (section, market) => (SECTIONS[section] || []).filter(([id]) => pageOn(id) && (market !== "commodity" || !INDIA_ONLY.includes(id)));
 const COMMODITY_MOBILE_ITEMS = ["dashboard", "charts", "trading", "tools"];
 export const navItemsFor = market => market === "commodity" ? NAV_ITEMS.filter(([id]) => !INDIA_ONLY_SECTIONS.includes(id)) : NAV_ITEMS;
 export const mobileItemsFor = market => market === "commodity" ? COMMODITY_MOBILE_ITEMS : MOBILE_ITEMS;
 // Search in the menu also finds the tabs by their old page names.
 export const searchTabs = (items, words) => !words ? [] : items.flatMap(([section, , , Icon]) => (SECTIONS[section] || [])
-  .filter(([id, label]) => SECTIONS[section].length > 1 && label.toLowerCase().includes(words) && id !== section).map(([id, label]) => [id, label, label, Icon]));
+  .filter(([id, label]) => pageOn(id) && SECTIONS[section].length > 1 && label.toLowerCase().includes(words) && id !== section).map(([id, label]) => [id, label, label, Icon]));
 
 // Three uneven lines that even out on hover.
 export function BurgerIcon() {

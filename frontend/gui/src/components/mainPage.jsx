@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense } from "react";
 
 import { BottomNavigation, BottomNavigationAction, Box, Paper, Tab, Tabs, Typography } from "@mui/material";
-import Navbar, { INDIA_ONLY, SECTIONS, firstPage, mobileItemsFor, navItemsFor, pageFromPath, pagePath, sectionOf, tabsFor } from "./navbar.jsx";
+import Navbar, { INDIA_ONLY, SECTIONS, firstPage, mobileItemsFor, navItemsFor, pageFromPath, pageOn, pagePath, sectionOf, tabsFor } from "./navbar.jsx";
 import { Segmented } from "../ui/Glass";
 import Sidebar, { MobileMenu } from "./sidebar.jsx";
 import Settings from "./settings.jsx";
@@ -48,6 +48,7 @@ const News = lazy(() => import("./news.jsx"));
 const CommodityDetails = lazy(() => import("./commodityDetails.jsx"));
 const StraddleChart = lazy(() => import("./straddleChart.jsx"));
 const Footprint = lazy(() => import("./footprint.jsx"));
+const IndexDesk = lazy(() => import("./indexDesk.jsx"));
 const Plans = lazy(() => import("./plans.jsx"));
 
 class MainPage extends Component {
@@ -61,6 +62,7 @@ class MainPage extends Component {
       // A link to an Indian-market page opens the Indian market even if Commodity was chosen last time.
       market: INDIA_ONLY.includes(currentPage) || !getSwitches().mcx ? "india" : readMarket(),
       mcx: getSwitches().mcx,
+      indexDesk: getSwitches().indexDesk,
       guideOpen: Boolean(props.showGuide) && !guideSeen(),   // C6: once after sign-in, then from Settings
     }
     this.equityApi = props.equityApi || makeEquityApi(props.request);
@@ -85,7 +87,7 @@ class MainPage extends Component {
     window.addEventListener("hashchange", this.syncPage);
     // A1: with MCX switched off the Commodity market disappears and the Indian market shows.
     this.unsubscribeSwitches = subscribeSwitches(values => {
-      this.setState(state => ({ mcx: values.mcx, market: values.mcx ? state.market : "india" }));
+      this.setState(state => ({ mcx: values.mcx, indexDesk: values.indexDesk, market: values.mcx ? state.market : "india" }));
     });
   }
   componentWillUnmount() { window.removeEventListener("hashchange", this.syncPage); this.unsubscribeSwitches?.(); }
@@ -118,16 +120,18 @@ class MainPage extends Component {
   render() {
     let page;
     const market = this.state.market;
+    // A saved link to a page that is switched off opens the first tab of the same menu page.
+    const currentPage = pageOn(this.state.currentPage) ? this.state.currentPage : firstPage(sectionOf(this.state.currentPage));
     const items = navItemsFor(market);
     const mobileItems = mobileItemsFor(market);
 
-    if (this.state.currentPage === "dashboard" && this.state.market === "commodity") {
+    if (currentPage === "dashboard" && this.state.market === "commodity") {
       page = <Home key="commodity" api={this.commodityHomeApi} market="commodity"
         details={<Suspense fallback={null}><CommodityDetails api={this.commodityApi} /></Suspense>} />;
-    } else if (this.state.currentPage === "dashboard") {
+    } else if (currentPage === "dashboard") {
       // Home in the Indian market is the Market page: indices, mood, movers, sectors and global cues.
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Market...</div>}><MarketPage api={this.boardApi} /></Suspense>;
-    } else if (this.state.currentPage === "index-analysis") {
+    } else if (currentPage === "index-analysis") {
       // The index futures signals that used to be Home.
       const swingAlerts = this.props.swingAlerts || [];
       page = <Home key="india" api={this.decisionApi} market="india" onOpenStocks={this.openStocks}
@@ -151,35 +155,37 @@ class MainPage extends Component {
         loadCandles={this.decisionApi.candles}
       />} />
 
-    } else if (this.state.currentPage === "straddles") {
+    } else if (currentPage === "index-desk") {
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading Index desk...</div>}><IndexDesk /></Suspense>;
+    } else if (currentPage === "straddles") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Straddle Chart...</div>}><StraddleChart api={this.straddleApi} alertsApi={this.traderApi} /></Suspense>;
-    } else if (this.state.currentPage === "levels") {
+    } else if (currentPage === "levels") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Levels...</div>}><Intraday api={this.boardApi} part="levels" /></Suspense>;
-    } else if (this.state.currentPage === "money-flow") {
+    } else if (currentPage === "money-flow") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Money Flow...</div>}><MoneyFlow api={this.boardApi} /></Suspense>;
-    } else if (this.state.currentPage === "intraday") {
+    } else if (currentPage === "intraday") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Intraday...</div>}><Intraday api={this.boardApi} part="scanner" /></Suspense>;
-    } else if (this.state.currentPage === "tools") {
+    } else if (currentPage === "tools") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Tools...</div>}><Tools api={this.boardApi} /></Suspense>;
-    } else if (this.state.currentPage === "news") {
+    } else if (currentPage === "news") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading News...</div>}><News api={this.newsApi} boardApi={this.boardApi} /></Suspense>;
-    } else if (this.state.currentPage === "holidays") {
+    } else if (currentPage === "holidays") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Market Holidays...</div>}><MarketHolidays /></Suspense>;
-    } else if (this.state.currentPage === "charts") {
+    } else if (currentPage === "charts") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Dashboard...</div>}><LiveDashboard api={this.dashboardApi} /></Suspense>;
-    } else if (this.state.currentPage === "footprint") {
+    } else if (currentPage === "footprint") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Footprint candles...</div>}><Footprint api={this.footprintApi} /></Suspense>;
-    } else if (this.state.currentPage === "index-stocks") {
+    } else if (currentPage === "index-stocks") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Index Stocks...</div>}><IndexStocks api={this.indexStocksApi} /></Suspense>;
-    } else if (["equity", "index-options"].includes(this.state.currentPage)) {
-      const indexOptions = this.state.currentPage === "index-options";
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading {indexOptions ? "Index Options" : "Equity"}...</div>}><Equity key={`${this.props.username}:${this.state.currentPage}`} username={this.props.username} indexOptions={indexOptions} api={indexOptions ? this.indexOptionsApi : this.equityApi} /></Suspense>;
-    } else if (["oi-analysis", "option-chain"].includes(this.state.currentPage)) {
-      const chain = this.state.currentPage === "option-chain";
-      page = <Suspense fallback={<div className="eq-empty" role="status">Loading OI Analysis...</div>}><OiAnalysis key={this.state.currentPage} api={this.oiApi} boardApi={this.boardApi} initialTab={chain ? "chain" : "trend"} /></Suspense>;
-    } else if (this.state.currentPage === "trading") {
+    } else if (["equity", "index-options"].includes(currentPage)) {
+      const indexOptions = currentPage === "index-options";
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading {indexOptions ? "Index Options" : "Equity"}...</div>}><Equity key={`${this.props.username}:${currentPage}`} username={this.props.username} indexOptions={indexOptions} api={indexOptions ? this.indexOptionsApi : this.equityApi} /></Suspense>;
+    } else if (["oi-analysis", "option-chain"].includes(currentPage)) {
+      const chain = currentPage === "option-chain";
+      page = <Suspense fallback={<div className="eq-empty" role="status">Loading OI Analysis...</div>}><OiAnalysis key={currentPage} api={this.oiApi} boardApi={this.boardApi} initialTab={chain ? "chain" : "trend"} /></Suspense>;
+    } else if (currentPage === "trading") {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading My trading...</div>}><TraderDesk api={this.traderApi} /></Suspense>;
-    } else if (this.state.currentPage === "settings") {
+    } else if (currentPage === "settings") {
       page = <Settings
         api={this.traderApi}
         settings={this.props.settings}
@@ -192,13 +198,13 @@ class MainPage extends Component {
       />
     }
     // C2: plans page; after the paid date it is the only page that opens, besides Settings.
-    if (this.state.currentPage === "plans" || (this.props.planRequired && !["settings", "plans"].includes(this.state.currentPage))) {
+    if (currentPage === "plans" || (this.props.planRequired && !["settings", "plans"].includes(currentPage))) {
       page = <Suspense fallback={<div className="eq-empty" role="status">Loading Plans...</div>}><Plans api={this.accountApi} planRequired={this.props.planRequired} onPaid={this.props.onPlanChange} onCoupon={this.props.onCoupon} /></Suspense>;
     }
-    const section = sectionOf(this.state.currentPage);
+    const section = sectionOf(currentPage);
     const tabs = tabsFor(section, market);
 
-    const pageFeed = market === "india" ? PAGE_FEEDS[this.state.currentPage] : null;
+    const pageFeed = market === "india" ? PAGE_FEEDS[currentPage] : null;
     if (pageFeed) page = <StoppedGrey feed={pageFeed}>{page}</StoppedGrey>;
 
     return (
@@ -206,9 +212,9 @@ class MainPage extends Component {
       <Box className="has-section-nav" sx={{ display: "flex", minHeight: "100vh" }}>
         <Guide open={this.state.guideOpen} onClose={() => this.setState({ guideOpen: false })} />
         <Sidebar username={this.props.username} handleLogout={this.props.handleLogout} changePage={this.changePage} items={items}
-          currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
+          currentPage={currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Navbar changePage={this.changePage} currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh}
+          <Navbar changePage={this.changePage} currentPage={currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh}
             onMenu={() => this.setState({ menuOpen: true })} menuOpen={this.state.menuOpen} />
           <Box component="nav" aria-label="Market" sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 12px", px: { xs: 2, md: 3 }, pt: { xs: 1.5, md: 2 } }}>
             {this.state.mcx && <Segmented label="Choose market" value={market} onChange={this.changeMarket} options={MARKETS} highlight />}
@@ -216,7 +222,7 @@ class MainPage extends Component {
               {market === "commodity" ? "MCX futures · 09:00–23:30/23:55 IST" : "NSE · BSE 09:15–15:30 · F&O to 15:45 IST"}
             </Typography>
           </Box>
-          {tabs.length > 1 && <Tabs value={this.state.currentPage} onChange={(_, next) => this.changePage(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
+          {tabs.length > 1 && <Tabs value={currentPage} onChange={(_, next) => this.changePage(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
             aria-label={`${(items.find(([id]) => id === section) || [null, "Settings"])[1]} tabs`} sx={{ px: { xs: 1, md: 2 }, minHeight: 40, "& .MuiTab-root": { minHeight: 40, textTransform: "none", fontWeight: 700 } }}>
             {tabs.map(([id, label]) => <Tab key={id} value={id} label={label} />)}
           </Tabs>}
@@ -224,7 +230,7 @@ class MainPage extends Component {
           <LegalFooter />
         </Box>
         <MobileMenu open={this.state.menuOpen} onClose={() => this.setState({ menuOpen: false })} username={this.props.username} handleLogout={this.props.handleLogout} changePage={this.changePage} items={items}
-          currentPage={this.state.currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
+          currentPage={currentPage} handleDashboardRefresh={this.props.handleDashboardRefresh} />
         <Paper component="nav" aria-label="Mobile section navigation" elevation={0} square
           sx={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 1100, display: { xs: "block", md: "none" }, pb: "env(safe-area-inset-bottom, 0px)", borderRadius: 0 }}>
           <BottomNavigation showLabels value={mobileItems.includes(section) ? section : false}

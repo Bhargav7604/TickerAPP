@@ -11,6 +11,9 @@ db.sqlite3
 log.txt
 *.log
 
+# Server-only files: the internal Research Analyst page must never enter the repository.
+runtime/
+
 frontend/gui/node_modules/
 frontend/gui/build/
 frontend/gui/.env

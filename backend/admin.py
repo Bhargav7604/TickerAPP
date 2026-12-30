@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.auth import get_user_model
 from django.http import HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils import timezone
@@ -382,13 +383,50 @@ class DataBadgeSettingsAdmin(admin.ModelAdmin):
 @admin.register(models.FeatureSwitches)
 class FeatureSwitchesAdmin(admin.ModelAdmin):
     """One row of on/off switches. Turning a data segment off removes its numbers from every screen and API."""
-    list_display = ("__str__", "nse_shares", "nse_fno", "bse", "mcx", "global_prices", "practice_mode", "swing_alerts", "updated_at")
+    list_display = ("__str__", "nse_shares", "nse_fno", "bse", "mcx", "global_prices", "practice_mode", "swing_alerts", "index_desk", "updated_at")
     fieldsets = (("Market data", {"fields": ("nse_shares", "nse_fno", "bse", "mcx", "global_prices")}),
-                 ("Features", {"fields": ("practice_mode", "swing_alerts")}),
+                 ("Features", {"fields": ("practice_mode", "swing_alerts", "index_desk")}),
                  ("Launch", {"fields": ("signup", "payments")}))
 
     def has_add_permission(self, request):
         return not models.FeatureSwitches.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.InternalAccess)
+class InternalAccessAdmin(admin.ModelAdmin):
+    """The accounts that may open the internal page. The authenticator key never shows here: the person sees it once, on
+    their own first visit."""
+    list_display = ("user", "active", "confirmed_at", "note", "created_at")
+    fields = ("user", "active", "note", "confirmed_at")
+    readonly_fields = ("confirmed_at",)
+    actions = ["give_new_key"]
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "user":
+            kwargs["queryset"] = get_user_model().objects.filter(is_staff=True, is_active=True)
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    @admin.action(description="New authenticator key (lost or changed phone)", permissions=["change"])
+    def give_new_key(self, request, queryset):
+        for access in queryset:
+            access.new_key()
+        self.message_user(request, "Done. The page shows a new setup key at the next visit, and the old codes have stopped working.")
+
+
+@admin.register(models.InternalPageLog)
+class InternalPageLogAdmin(admin.ModelAdmin):
+    """Read-only."""
+    list_display = ("created_at", "username", "event", "address")
+    list_filter = ("event", "username")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
 
     def has_delete_permission(self, request, obj=None):
         return False

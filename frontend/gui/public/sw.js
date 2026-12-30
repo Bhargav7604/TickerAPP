@@ -1,8 +1,9 @@
 /* C4: lets Samatryx Terminal be installed on a phone. Pages load from the network first; the saved copy is used only
-   when the phone is offline. Prices and account data (/api/) and the admin site are never stored here. */
-const CACHE = "samatryx-shell-v2";
+   when the phone is offline. Prices and account data (/api/), the admin site, the internal pages (/backend/) and the
+   Index desk frame are never stored here. */
+const CACHE = "samatryx-shell-v3";
 const SHELL = ["/", "/index.html", "/site.webmanifest", "/favicon.svg", "/android-chrome-192x192.png", "/android-chrome-512x512.png", "/static/theme-init.js"];
-const SKIP = ["/api/", "/admin", "/ws", "/media/"];
+const SKIP = ["/api/", "/admin", "/backend/", "/index-desk.html", "/ws", "/media/"];
 const MAX_FILES = 80;
 
 self.addEventListener("install", event => {

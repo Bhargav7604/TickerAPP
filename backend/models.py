@@ -1,6 +1,9 @@
+import base64
 import re
+import secrets
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.contrib.auth.hashers import check_password, make_password
@@ -483,6 +486,10 @@ class FeatureSwitches(models.Model):
                                  help_text="Off until launch: the sign-in page shows no Create account link and the sign-up API refuses.")
     payments = models.BooleanField("Payments on (C2)", default=False,
                                    help_text="Off until a payment company is chosen: the plans page shows the plans and takes no payment.")
+    index_desk = models.BooleanField(
+        "Index desk", default=False,
+        help_text="Shows the Index desk tab and opens its page. It holds two demo days only. Keep it off on the live site until "
+                  "the live feed works, the exchange data licence is signed and a lawyer has read the page.")
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
@@ -496,6 +503,54 @@ class FeatureSwitches(models.Model):
     class Meta:
         verbose_name = "Feature switches"
         verbose_name_plural = "Feature switches"
+
+
+def new_authenticator_key():
+    return base64.b32encode(secrets.token_bytes(20)).decode()
+
+
+class InternalAccess(models.Model):
+    """The admin accounts the owner names for the internal page (backend/index_desk.py). Being a superuser is not enough."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="internal_access",
+                                help_text="An admin account with staff status. It needs its own password.")
+    active = models.BooleanField(default=True)
+    note = models.CharField(max_length=120, blank=True, default="", help_text="Who this is and why they need it.")
+    secret = models.CharField(max_length=32, default=new_authenticator_key, editable=False)
+    confirmed_at = models.DateTimeField("Authenticator set up", blank=True, null=True, editable=False)
+    last_step = models.BigIntegerField(default=0, editable=False)   # the last code used, so no code works twice
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def new_key(self):
+        self.secret, self.confirmed_at, self.last_step = new_authenticator_key(), None, 0
+        self.save()
+
+    def __str__(self):
+        return str(self.user)
+
+    class Meta:
+        verbose_name = "Internal page access"
+        verbose_name_plural = "Internal page access"
+
+
+class InternalPageLog(models.Model):
+    """Every opening of the internal page, and every code typed for it."""
+
+    OPENED, CODE_ACCEPTED, WRONG_CODE = "opened", "code_ok", "code_wrong"
+    EVENTS = ((OPENED, "Opened the page"), (CODE_ACCEPTED, "Code accepted"), (WRONG_CODE, "Wrong code"))
+
+    username = models.CharField(max_length=150)
+    event = models.CharField(max_length=12, choices=EVENTS)
+    address = models.CharField("Network address", max_length=45, blank=True, default="")
+    created_at = models.DateTimeField("When", auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.username}: {self.get_event_display()}"
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Internal page log"
+        verbose_name_plural = "Internal page log"
 
 
 class PriceAlertRule(models.Model):

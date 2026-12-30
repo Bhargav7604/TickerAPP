@@ -2,7 +2,7 @@
 // Screens hide what is switched off; the server refuses it as well.
 import { useEffect, useState } from "react";
 
-export const DEFAULT_SWITCHES = { nseShares: true, nseFno: true, bse: true, mcx: true, globalPrices: true, practice: false, swingAlerts: false };
+export const DEFAULT_SWITCHES = { nseShares: true, nseFno: true, bse: true, mcx: true, globalPrices: true, practice: false, swingAlerts: false, indexDesk: false };
 const BSE_INDEXES = ["sensex", "bankex"];
 let current = { ...DEFAULT_SWITCHES };
 const listeners = new Set();

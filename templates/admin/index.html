@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
+{% load i18n index_desk_tags %}
 
 {% block content %}
 <div class="ql-console">
@@ -53,6 +53,16 @@
       </span>
       <span class="ql-command-arrow" aria-hidden="true"></span>
     </a>
+    {% internal_page_open as internal_page %}
+    {% if internal_page %}<a class="ql-command-card" href="{% url 'internal_page_frame' %}">
+      <span class="ql-command-icon ql-icon-chart" aria-hidden="true"></span>
+      <span class="ql-command-copy">
+        <span>Internal</span>
+        <strong>Research Analyst</strong>
+        <small>View only, for the named team</small>
+      </span>
+      <span class="ql-command-arrow" aria-hidden="true"></span>
+    </a>{% endif %}
   </section>
 
   <section class="ql-content-grid">
