@@ -17,7 +17,8 @@ import { DataBadge, useBadge } from "./dataBadge";
 
 const TREND_REFRESH_MS = 30000;
 const LIVE_REFRESH_MS = 3000;
-const TABS = [["trend", "OI Trend"], ["chain", "Option Chain"], ["stocks", "Stock F&O"]];
+// The option chain is a page of its own (Options → Option chain), so OI Analysis holds only these two views.
+const TABS = [["trend", "OI Trend"], ["stocks", "Stock F&O"]];
 
 function Stat({ label, value, tone, note, noteTone }) {
   return <div className="oi-stat"><span>{label}</span><strong className={tone || ""}>{value}</strong>
@@ -156,7 +157,7 @@ function ChainSummary({ chain, indexLabel }) {
 
 function OiAnalysis({ api, boardApi, initialTab = "trend" }) {
   const [index, setIndex] = useState("nifty");
-  const [tab, setTab] = useState(initialTab);   // C5: Options → Option chain opens the chain tab
+  const [tab, setTab] = useState(initialTab);   // "chain" is the Option chain page, which has no other views
   const [meta, setMeta] = useState({ expiries: [], recorded: [], intervals: [3, 6, 15, 30, 60], strikeWindows: [5, 7, 10, 15] });
   const [expiry, setExpiry] = useState("");
   const [intervalMinutes, setIntervalMinutes] = useState(3);
@@ -302,9 +303,9 @@ function OiAnalysis({ api, boardApi, initialTab = "trend" }) {
       </div>}
     </header>
 
-    <div className="oi-tabs" role="tablist" aria-label="OI views">
+    {tab !== "chain" && <div className="oi-tabs" role="tablist" aria-label="OI views">
       {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>)}
-    </div>
+    </div>}
     </div>
 
     {error && <p className="oi-notice oi-error" role="alert">{error}</p>}

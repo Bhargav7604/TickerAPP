@@ -45,10 +45,24 @@ function chainData() {
       totals: { callOi: 1300000, putOi: 1600000, callOiChange: 70000, putOiChange: 29000 }, maxCallOiStrike: 22600, maxPutOiStrike: 22550, message: "" };
 }
 
-async function renderPage(api = makeApi()) {
-  await act(async () => { render(<OiAnalysis api={api} />); });
+async function renderPage(api = makeApi(), props = {}) {
+  await act(async () => { render(<OiAnalysis api={api} {...props} />); });
   return api;
 }
+const renderChain = api => renderPage(api, { initialTab: "chain" });   // Options → Option chain
+
+test("the option chain is only on its own page, and OI Analysis holds OI Trend and Stock F&O", async () => {
+  const { unmount } = render(<OiAnalysis api={makeApi()} />);
+  await act(async () => {});
+  expect(screen.getByRole("heading", { name: "OI Analysis" })).toBeInTheDocument();
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["OI Trend", "Stock F&O"]);
+  unmount();
+  const api = await renderChain();
+  expect(screen.getByRole("heading", { name: "Option chain" })).toBeInTheDocument();
+  expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  expect(screen.queryByText(/OI Trend|Stock F&O/)).not.toBeInTheDocument();
+  expect(api.trend).not.toHaveBeenCalled();
+});
 
 test("shows the live OI summary, chart and trending rows for the first recorded expiry", async () => {
   const api = await renderPage();
@@ -73,8 +87,7 @@ test("changing interval or index requests fresh data", async () => {
 });
 
 test("option chain streams live quotes with build-up labels, ATM row and OI bars", async () => {
-  const api = await renderPage();
-  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  const api = await renderChain();
   expect(api.liveChain).toHaveBeenCalledWith("nifty", "2026-10-27", 15, "atm", expect.anything());
   expect(api.chain).not.toHaveBeenCalled();
   expect(screen.getByText("LIVE")).toBeInTheDocument();
@@ -121,8 +134,7 @@ test("shows the recorder message when an expiry has no data", async () => {
 test("falls back to the recorded chain when live quotes are unavailable", async () => {
   const api = makeApi();
   api.liveChain.mockResolvedValue({ rows: [], live: false, message: "Live prices are not available right now." });
-  await renderPage(api);
-  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  await renderChain(api);
   expect(api.chain).toHaveBeenCalledWith("nifty", "2026-10-27", 15, "atm", expect.anything());
   // The last recorded chain shows with its time; no "unavailable" notice.
   expect(screen.queryByText(/not available right now|unavailable/)).not.toBeInTheDocument();
@@ -133,8 +145,7 @@ test("falls back to the recorded chain when live quotes are unavailable", async 
 test("no notice about when OI change appears, even before today's recording starts", async () => {
   const api = makeApi();
   api.liveChain.mockResolvedValue({ ...chainData(), live: true, retryAfterMs: null, baseline: "unavailable" });
-  await renderPage(api);
-  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  await renderChain(api);
   expect(screen.getByRole("table", { name: "Option chain with OI build-up" })).toBeInTheDocument();
   expect(screen.queryByText(/OI change appears once/)).not.toBeInTheDocument();
 });
@@ -148,8 +159,7 @@ test("live ticks flash the cells whose LTP or OI moved", () => {
 });
 
 test("build-up window and strike range change the chain and are remembered", async () => {
-  const api = await renderPage();
-  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  const api = await renderChain();
   const windows = screen.getByRole("group", { name: "Build-up window" });
   expect(within(windows).getAllByRole("button").map(button => button.textContent)).toEqual(["3m", "6m", "15m", "30m", "1h"]);
   expect(within(windows).getByRole("button", { name: "15m" })).toHaveAttribute("aria-pressed", "true");
@@ -180,8 +190,7 @@ test("the Stock F&O tab shows stock futures build-up without the option controls
 });
 
 test("B7: the option chain names every PCR and shows the expiry and time with each", async () => {
-  await renderPage();
-  await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Option Chain" })); });
+  await renderChain();
   const summary = screen.getByRole("region", { name: "Option chain summary" });
   [["PCR (all strikes)", "1.04"], ["PCR (ATM ±2)", "1.23"], ["PCR (change in OI)", "Not available"]].forEach(([label, value]) => {
     const stat = within(summary).getByText(label).closest(".oi-stat");

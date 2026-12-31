@@ -48,7 +48,7 @@ export const makeOiPreviewApi = () => ({
   expiries: async () => ({ type: "success", expiries: ["2026-11-24", "2026-12-01"], recorded: ["2026-11-24"], intervals: [3, 6, 15, 30, 60], strikeWindows: [5, 7, 10, 15] }),
   liveChain: async () => makeChainPayload(),
   chain: async () => makeChainPayload({ live: false }),
-  trend: async () => { throw new Error("The OI trend is not in the sample data. Open the Option Chain tab."); },
+  trend: async () => { throw new Error("The OI trend is not in the sample data. Open the Option chain page."); },
 });
 export const makeDecisionPreviewApi = () => ({
   decision: async () => makeDecisionPayload(),
